@@ -11,6 +11,7 @@ import {
   Heart,
   HelpCircle,
   Lock,
+  Menu,
   MessageCircleHeart,
   Moon,
   Plus,
@@ -125,6 +126,8 @@ function App() {
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [whyQuoteOpen, setWhyQuoteOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [sidebarGiveOpen, setSidebarGiveOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => {
@@ -185,7 +188,7 @@ function App() {
   }, [authUser, currentProfile, room.tourSeenByUid]);
 
   useEffect(() => {
-    if (!me) return;
+    if (!me || !activeTab) return;
     const tabTypeMap = { feed: null, cart: 'cart', pickup: 'pickup', asel: 'asel', ai: 'naatamai' };
     if (!(activeTab in tabTypeMap)) return;
     roomStore.markNotificationsByType(roomId, me, tabTypeMap[activeTab]);
@@ -218,16 +221,18 @@ function App() {
     ...room.proposals.filter((item) => {
       if (item.status !== 'game' || ![item.proposedBy, item.proposedFor].includes(me)) return false;
       const g = item.game;
-      if (!g || g.winner) return false;
-      return g.type === 'tictactoe' ? g.turn === me : !g.moves?.[me];
+      return g && !g.winner && !g.resultText;
     }),
     ...room.gameSessions.filter((item) => {
       if (item.status !== 'game' || !item.players?.includes(me)) return false;
       const g = item.game;
-      if (!g || g.winner) return false;
-      return g.type === 'tictactoe' ? g.turn === me : !g.moves?.[me];
+      return g && !g.winner && !g.resultText;
     })
   ];
+  const myTurnGames = gameForMe.filter((item) => {
+    const g = item.game;
+    return (g.type === 'tictactoe' || g.type === 'ludo') ? g.turn === me : !g.moves?.[me];
+  });
   const myPunishments = room.loggedCrimes.filter((item) => item.against === me);
   const activePunishments = myPunishments.filter(isActivePunishment);
   const crimeRate = myPunishments.length ? Math.round((activePunishments.length / myPunishments.length) * 100) : 0;
@@ -235,177 +240,226 @@ function App() {
 
   const metrics = [
     { label: 'Pending proposals', value: pendingForMe.length, icon: Clock3, tab: 'proposals' },
-    { label: 'Live games', value: gameForMe.length, icon: Gamepad2, tab: 'games' },
+    { label: 'My turn games', value: myTurnGames.length, icon: Gamepad2, tab: 'games' },
     { label: 'Crime rate', value: `${crimeRate}%`, icon: Shield, tab: 'dashboard' },
     { label: 'Bonus', value: room.bonus[me] ?? '-', icon: Sparkles, tab: null }
   ];
 
+  const getBadge = (tabId) => {
+    const unreadOfType = (type) => me
+      ? room.notifications.filter((n) => n.type === type && (n.target === 'both' || n.target === me) && !n.readBy?.includes(me)).length
+      : 0;
+    if (tabId === 'proposals') return pendingForMe.length;
+    if (tabId === 'games') return myTurnGames.length;
+    if (tabId === 'feed') return unreadCount;
+    if (tabId === 'cart') return unreadOfType('cart');
+    if (tabId === 'pickup') return unreadOfType('pickup');
+    if (tabId === 'asel') return unreadOfType('asel');
+    if (tabId === 'ai') return unreadOfType('naatamai');
+    return 0;
+  };
+
   return (
-    <main className={`app-shell theme-${currentProfile.gender || 'neutral'} role-${me}`}>
+    <div className={`app-layout theme-${currentProfile.gender || 'neutral'} role-${me}`}>
+      <FloatingHearts />
       {welcomeOpen ? <WelcomePreloader gender={currentProfile.gender} nickname={currentProfile.nickname} /> : null}
       {tourOpen ? <AppTour onClose={() => closeTour(roomId, authUser.uid, setTourOpen)} /> : null}
       {whyQuoteOpen ? <WhyMaamooModal quote={room.whyMaamooQuote?.text} onClose={() => setWhyQuoteOpen(false)} /> : null}
       <ToastRack toasts={toasts} />
 
-      <section className="hero-panel maamoo-hero">
-        <LoveDoodles />
-        <div className="brand-lockup">
-          <img className="app-icon" src="/app-icon.png" alt="maamOo app icon" />
-          <div>
-            <p className="eyebrow">Being cringe personally</p>
-            <h1>maamOo</h1>
-            {isAdmin && !actingAs ? <p className="soft-copy">Admin control, but still cute.</p> : (
-              <p className="soft-copy">
-                Welcome, {displayMe}.{' '}
-                {partner ? (
-                  <span className="presence-inline">
-                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: (room.presence?.[partner] || 0) > Date.now() - 90000 ? '#22c55e' : '#d1d5db', display: 'inline-block', verticalAlign: 'middle', marginRight: 4 }} />
-                    {personName(room, partner)} {formatPresence(room.presence?.[partner])}
-                  </span>
-                ) : null}
-              </p>
-            )}
-            {activeProfile?.gender === 'female' ? (
-              <button
-                className={`why-button ${room.whyMaamooQuote?.seenBy?.includes(authUser.uid) ? '' : 'fresh'}`}
-                onClick={() => {
-                  markWhyMaamooQuoteSeen(roomId, authUser.uid);
-                  setWhyQuoteOpen(true);
-                }}
-              >
-                <Heart size={16} /> Why maamOo
+      {/* ── Left sidebar ── */}
+      <aside className="app-sidebar">
+        {/* Brand */}
+        <div className="sidebar-brand">
+          <img className="app-icon-sm" src="/app-icon.png" alt="maamOo" />
+          <div className="sidebar-brand-text">
+            <span className="sidebar-app-name">maamOo</span>
+            <span className="sidebar-user-name">{displayMe}</span>
+          </div>
+        </div>
+
+        {/* Presence */}
+        {partner ? (
+          <div className="sidebar-presence">
+            <span className="sidebar-presence-dot" style={{ background: (room.presence?.[partner] || 0) > Date.now() - 90000 ? '#22c55e' : '#d1d5db' }} />
+            <span className="sidebar-presence-text">{personName(room, partner)} · {formatPresence(room.presence?.[partner])}</span>
+          </div>
+        ) : null}
+
+        {/* Nav tabs */}
+        <nav className="sidebar-nav">
+          {tabs.map((tab) => {
+            const badge = getBadge(tab.id);
+            return (
+              <button key={tab.id} className={`sidebar-nav-item ${activeTab === tab.id ? 'active' : ''}`} onClick={() => setActiveTab(tab.id)}>
+                <tab.icon size={19} />
+                <span className="sidebar-nav-label">{tab.label}</span>
+                {badge > 0 ? <b className="sidebar-badge">{badge}</b> : null}
               </button>
+            );
+          })}
+        </nav>
+
+        {/* Sidebar widgets — compact, below nav */}
+        <div className="sidebar-widgets">
+          {/* Partner snapshot */}
+          {partner ? (
+            <div className="sidebar-partner-snap">
+              <div className="sidebar-snap-row">
+                <span className="sidebar-snap-dot" style={{ background: (room.presence?.[partner] || 0) > Date.now() - 90000 ? '#22c55e' : '#d1d5db' }} />
+                <span className="sidebar-snap-name">{personName(room, partner)}</span>
+                <span className="sidebar-snap-time">{formatPresence(room.presence?.[partner])}</span>
+              </div>
+              <div className="sidebar-snap-row">
+                <Shield size={12} />
+                <span>{room.loggedCrimes.filter(c => c.against === partner && isActivePunishment(c)).length} active crimes</span>
+              </div>
+              <div className="sidebar-snap-row">
+                <Sparkles size={12} />
+                <span>{room.bonus[partner] || 0} bonus pts</span>
+              </div>
+            </div>
+          ) : null}
+
+          {/* My bonus */}
+          <div className="sidebar-bonus-snap">
+            <div className="sidebar-snap-row">
+              <Sparkles size={12} />
+              <span>My bonus: <strong>{room.bonus[me] ?? 0}</strong></span>
+            </div>
+            {partner ? (
+              <button className="sidebar-give-btn" onClick={() => setSidebarGiveOpen((v) => !v)}>
+                <Gift size={13} /> Give to {personName(room, partner)}
+              </button>
+            ) : null}
+            {sidebarGiveOpen && partner ? (
+              <form className="sidebar-give-form" onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                const pts = Math.max(1, parseInt(data.get('points'), 10) || 1);
+                giveBonus(roomId, me, partner, pts, data.get('reason').trim());
+                notify(`Gave ${pts} bonus pt${pts !== 1 ? 's' : ''} to ${personName(room, partner)}`);
+                setSidebarGiveOpen(false);
+                e.currentTarget.reset();
+              }}>
+                <input type="number" name="points" min="1" max="20" defaultValue="1" placeholder="Pts" required />
+                <input name="reason" placeholder="Reason" />
+                <button type="submit" className="mini-button success-fill"><Sparkles size={13} /></button>
+              </form>
             ) : null}
           </div>
         </div>
 
-        <div className="room-controls">
-          <label>
-            Love nest
-            <RoomIdInput value={roomId} onChange={setRoomId} />
-          </label>
-          <div className="segmented" aria-label="Current login">
-            {isAdmin ? (
-              <>
-                <button className={!actingAs ? 'active' : ''} onClick={() => setActingAs('')}>
-                  <Lock size={16} /> Admin
-                </button>
-                <button className={actingAs === 'partnerA' ? 'active' : ''} onClick={() => setActingAs('partnerA')}>
-                  <UserRound size={16} /> Act {personName(room, 'partnerA')}
-                </button>
-                <button className={actingAs === 'partnerB' ? 'active' : ''} onClick={() => setActingAs('partnerB')}>
-                  <Moon size={16} /> Act {personName(room, 'partnerB')}
-                </button>
-              </>
-            ) : (
-              <button className="active">
-                <UserRound size={16} /> {currentProfile.nickname}
-              </button>
-            )}
-            <button onClick={() => setTourOpen(true)}>
-              <HelpCircle size={16} /> Tour
+        {/* Footer */}
+        <div className="sidebar-footer">
+          <div className="sidebar-room">
+            <label>Love nest
+              <RoomIdInput value={roomId} onChange={setRoomId} />
+            </label>
+          </div>
+
+          {isAdmin ? (
+            <div className="sidebar-admin-acts">
+              <button className={!actingAs ? 'active' : ''} onClick={() => setActingAs('')}><Lock size={13} /> Admin</button>
+              <button className={actingAs === 'partnerA' ? 'active' : ''} onClick={() => setActingAs('partnerA')}><UserRound size={13} /> {personName(room, 'partnerA')}</button>
+              <button className={actingAs === 'partnerB' ? 'active' : ''} onClick={() => setActingAs('partnerB')}><Moon size={13} /> {personName(room, 'partnerB')}</button>
+            </div>
+          ) : null}
+
+          {activeProfile?.gender === 'female' ? (
+            <button className={`why-button sidebar-why ${room.whyMaamooQuote?.seenBy?.includes(authUser.uid) ? '' : 'fresh'}`} onClick={() => { markWhyMaamooQuoteSeen(roomId, authUser.uid); setWhyQuoteOpen(true); }}>
+              <Heart size={14} /> Why maamOo
             </button>
-            <button onClick={logoutAuth}>
-              <X size={16} /> Logout
-            </button>
+          ) : null}
+
+          {activeProfile?.gender === 'male' && partner ? (
+            <div className="sidebar-why-editor">
+              <WhyMaamooEditor room={room} roomId={roomId} actor={me} notify={(message) => toast(setToasts, message)} />
+            </div>
+          ) : null}
+
+          <div className="sidebar-actions">
+            <button className="sidebar-action-btn" onClick={() => setTourOpen(true)}><HelpCircle size={15} /> Tour</button>
+            <button className="sidebar-action-btn danger" onClick={logoutAuth}><X size={15} /> Logout</button>
           </div>
         </div>
-      </section>
+      </aside>
 
-      <section className="metric-grid">
-        {metrics.map((metric) => (
-          <article
-            className="metric-card romantic-card"
-            key={metric.label}
-            style={metric.tab ? { cursor: 'pointer' } : {}}
-            onClick={() => metric.tab && setActiveTab(metric.tab)}
-          >
-            <metric.icon size={20} />
-            <span>{metric.label}</span>
-            <strong>{metric.value}</strong>
-          </article>
-        ))}
-      </section>
+      {/* ── Right content panel ── */}
+      <div className="app-content">
+        {!activeTab && (
+          <div className="no-tab-state">
+            <div className="no-tab-hero">
+              <div className="no-tab-heart">♥</div>
+              <div className="no-tab-title">maamOo</div>
+              <div className="no-tab-sub">Pick a section from the left to get started</div>
+            </div>
+            <div className="no-tab-summary-grid">
+              {metrics.map((metric) => (
+                <article className="no-tab-stat" key={metric.label} style={metric.tab ? { cursor: 'pointer' } : {}} onClick={() => metric.tab && setActiveTab(metric.tab)}>
+                  <metric.icon size={18} />
+                  <strong>{metric.value}</strong>
+                  <span>{metric.label}</span>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
 
-      <nav className="tabbar" aria-label="Primary views">
-        {tabs.map((tab) => {
-          const unreadOfType = (type) => me
-            ? room.notifications.filter((n) => n.type === type && (n.target === 'both' || n.target === me) && !n.readBy?.includes(me)).length
-            : 0;
-          const badge =
-            tab.id === 'proposals' ? pendingForMe.length :
-            tab.id === 'games' ? gameForMe.length :
-            tab.id === 'feed' ? unreadCount :
-            tab.id === 'cart' ? unreadOfType('cart') :
-            tab.id === 'pickup' ? unreadOfType('pickup') :
-            tab.id === 'asel' ? unreadOfType('asel') :
-            tab.id === 'ai' ? unreadOfType('naatamai') : 0;
-          return (
-            <button key={tab.id} className={activeTab === tab.id ? 'active' : ''} onClick={() => setActiveTab(tab.id)}>
-              <tab.icon size={18} />
-              <span>{tab.label}</span>
-              {badge > 0 ? <b>{badge}</b> : null}
-            </button>
-          );
-        })}
-      </nav>
+        {activeTab && (
+          <div className="tab-page">
+            {/* Per-tab summary bar */}
+            <div className="tab-summary-bar">
+              {activeTab === 'dashboard' && <>
+                <div className="tsb-chip"><Shield size={14}/><span>{crimeRate}% trouble rate</span></div>
+                <div className="tsb-chip"><Sparkles size={14}/><span>{room.bonus[me] ?? 0} bonus</span></div>
+                <div className="tsb-chip"><Check size={14}/><span>{room.loggedCrimes.filter(c=>c.against===me&&c.status==='completed').length} completed</span></div>
+              </>}
+              {activeTab === 'proposals' && <>
+                <div className="tsb-chip accent"><Clock3 size={14}/><span>{pendingForMe.length} pending for me</span></div>
+                <div className="tsb-chip"><Shield size={14}/><span>{room.proposals.length} total</span></div>
+              </>}
+              {activeTab === 'cart' && <>
+                <div className="tsb-chip accent"><Trophy size={14}/><span>{room.cartItems?.length ?? 0} items in cart</span></div>
+                <div className="tsb-chip"><Sparkles size={14}/><span>{room.bonus[me] ?? 0} bonus pts</span></div>
+              </>}
+              {activeTab === 'games' && <>
+                {myTurnGames.length > 0 && <div className="tsb-chip accent"><Gamepad2 size={14}/><span>{myTurnGames.length} need my move</span></div>}
+                <div className="tsb-chip"><Gamepad2 size={14}/><span>{gameForMe.length} active games</span></div>
+                <div className="tsb-chip"><Trophy size={14}/><span>{room.gameSessions?.length ?? 0} sessions</span></div>
+              </>}
+              {activeTab === 'pickup' && <>
+                <div className="tsb-chip"><MessageCircleHeart size={14}/><span>{room.pickupLines?.length ?? 0} lines sent</span></div>
+                <div className="tsb-chip"><Sparkles size={14}/><span>{room.bonus[me] ?? 0} bonus pts</span></div>
+              </>}
+              {activeTab === 'ai' && <>
+                <div className="tsb-chip"><Zap size={14}/><span>Panchayat — AI fight resolver</span></div>
+              </>}
+              {activeTab === 'asel' && <>
+                <div className="tsb-chip"><Lock size={14}/><span>{room.dreams?.length ?? 0} dreams tracked</span></div>
+              </>}
+              {activeTab === 'feed' && <>
+                <div className="tsb-chip accent"><Bell size={14}/><span>{unreadCount} unread</span></div>
+                <div className="tsb-chip"><Heart size={14}/><span>{room.stories?.length ?? 0} stories</span></div>
+              </>}
+            </div>
 
-      <div className="workspace">
-        <section className="primary-column">
-          {activeTab === 'dashboard' && (
+            {/* Main content — full width, no side column */}
             <MotionView>
-              {isAdmin && !actingAs ? <AdminDashboard room={room} /> : <Dashboard room={room} me={me} roomId={roomId} auditActor={auditActor} notify={(message) => toast(setToasts, message)} />}
+              {activeTab === 'dashboard' && (isAdmin && !actingAs ? <AdminDashboard room={room} /> : <Dashboard room={room} me={me} roomId={roomId} auditActor={auditActor} notify={(message) => toast(setToasts, message)} />)}
+              {activeTab === 'proposals' && <ProposalCenter room={room} me={me} roomId={roomId} auditActor={auditActor} notify={(message) => toast(setToasts, message)} />}
+              {activeTab === 'cart' && <CrimeCart room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />}
+              {activeTab === 'games' && <GamesHub room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />}
+              {activeTab === 'pickup' && <PickupLines room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />}
+              {activeTab === 'asel' && <AselCorner room={room} me={me} roomId={roomId} unlocked={aselUnlocked} onUnlock={() => setAselUnlocked(true)} />}
+              {activeTab === 'ai' && <AICorner room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />}
+              {activeTab === 'feed' && <StoryFeed room={room} me={me} roomId={roomId} />}
             </MotionView>
-          )}
-          {activeTab === 'proposals' && (
-            <MotionView>
-              <ProposalCenter room={room} me={me} roomId={roomId} auditActor={auditActor} notify={(message) => toast(setToasts, message)} />
-            </MotionView>
-          )}
-          {activeTab === 'cart' && (
-            <MotionView>
-              <CrimeCart room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />
-            </MotionView>
-          )}
-          {activeTab === 'games' && (
-            <MotionView>
-              <GamesHub room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />
-            </MotionView>
-          )}
-          {activeTab === 'pickup' && (
-            <MotionView>
-              <PickupLines room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />
-            </MotionView>
-          )}
-          {activeTab === 'asel' && (
-            <MotionView>
-              <AselCorner room={room} me={me} roomId={roomId} unlocked={aselUnlocked} onUnlock={() => setAselUnlocked(true)} />
-            </MotionView>
-          )}
-          {activeTab === 'ai' && (
-            <MotionView>
-              <AICorner room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />
-            </MotionView>
-          )}
-          {activeTab === 'feed' && (
-            <MotionView>
-              <StoryFeed room={room} me={me} roomId={roomId} />
-            </MotionView>
-          )}
-        </section>
 
-        <aside className="side-column">
-          {activeProfile?.gender === 'male' && people[me]?.partner ? (
-            <WhyMaamooEditor room={room} roomId={roomId} actor={me} notify={(message) => toast(setToasts, message)} />
-          ) : null}
-          {isAdmin && actingAs ? <InfoPanel title={`Acting as ${personName(room, actingAs)}`} eyebrow="admin magic"><p>Actions are recorded as Admin acting mode.</p></InfoPanel> : null}
-          <BonusPanel room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />
-          <ActiveGames room={room} me={me} roomId={roomId} notify={(message) => toast(setToasts, message)} />
-          <ActivityFeed room={room} activities={room.activities} />
-          {partner ? <PartnerSnapshot room={room} partner={partner} /> : <AdminSnapshot room={room} />}
-        </aside>
+          </div>
+        )}
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -682,6 +736,24 @@ function ToastRack({ toasts }) {
   );
 }
 
+const HEART_EMOJIS = ['❤️', '💕', '💖', '💗', '💝', '🌸', '✨', '💫'];
+function FloatingHearts() {
+  const hearts = useMemo(() => Array.from({ length: 8 }, (_, i) => ({
+    id: i,
+    left: `${10 + i * 11}%`,
+    delay: `${i * 3.1}s`,
+    duration: `${14 + (i % 4) * 4}s`,
+    emoji: HEART_EMOJIS[i % HEART_EMOJIS.length],
+  })), []);
+  return (
+    <div className="floating-hearts" aria-hidden="true">
+      {hearts.map((h) => (
+        <span key={h.id} className="floating-heart" style={{ left: h.left, animationDelay: h.delay, animationDuration: h.duration }}>{h.emoji}</span>
+      ))}
+    </div>
+  );
+}
+
 function AppTour({ onClose }) {
   const steps = [
     ['Home', 'Touch Home to see crime rate, punishments, bonus points, and partner status.'],
@@ -719,56 +791,138 @@ function MotionView({ children }) {
 
 function Dashboard({ room, me, roomId, auditActor, notify }) {
   const partner = people[me].partner;
-  const myRules = room.crimeLists[me] || [];
-  const partnerRules = room.crimeLists[partner] || [];
   const myPunishments = room.loggedCrimes.filter((item) => item.against === me);
   const active = myPunishments.filter(isActivePunishment);
   const completed = myPunishments.filter((item) => item.status === 'completed');
-  const removed = myPunishments.filter((item) => item.status === 'removed_by_bonus');
-  const onlinePending = active.filter((item) => item.punishmentType === 'online' && item.status !== 'meet_pending');
-  const offlinePending = active.filter((item) => item.punishmentType === 'offline' || item.status === 'meet_pending');
-  const waitingForMyReview = room.loggedCrimes.filter((item) => item.loggedBy === me && item.status === 'claimed_completed');
+  const partnerBonus = room.bonus[partner] || 0;
+  const myBonus = room.bonus[me] || 0;
   const rate = myPunishments.length ? Math.round((active.length / myPunishments.length) * 100) : 0;
+  const partnerAActive = room.loggedCrimes.filter((item) => item.against === 'partnerA' && isActivePunishment(item)).length;
+  const partnerBActive = room.loggedCrimes.filter((item) => item.against === 'partnerB' && isActivePunishment(item)).length;
+  const recentActivity = (room.activities || []).slice(0, 4);
+  const isOnline = (room.presence?.[partner] || 0) > Date.now() - 90000;
+  const pendingProposals = room.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)).length;
+  const liveGames = [
+    ...room.proposals.filter((p) => p.status === 'game' && [p.proposedBy, p.proposedFor].includes(me)),
+    ...room.gameSessions.filter((g) => g.status === 'game' && g.players?.includes(me))
+  ].length;
 
   return (
-    <div className="stack">
-      <section className="panel dashboard-hero romantic-band">
-        <MiniCartoonScene room={room} me={me} />
-        <div>
-          <p className="eyebrow">{personName(room, me)} status</p>
-          <h2>{rate}% tiny trouble rate</h2>
-          <p>Complete punishments, collect bonus points, and keep the personal cringe under control.</p>
+    <div className="home-page">
+      {/* ── Hero header — slides in from left+right and merges ── */}
+      <div className="home-hero-wrap">
+        <div className="home-hero-left">
+          <div className="home-avatar-pill">
+            <div className="home-avatar you">{personName(room, me).slice(0, 1).toUpperCase()}</div>
+            <div>
+              <div className="home-avatar-name">{personName(room, me)}</div>
+              <div className="home-avatar-sub">{myBonus} bonus pts</div>
+            </div>
+          </div>
         </div>
-        <div className="rate-meter"><span style={{ width: `${Math.min(rate, 100)}%` }} /></div>
-      </section>
+        <div className="home-hero-center">
+          <div className="home-heart-drop">♥</div>
+          <div className="home-app-label">maamOo</div>
+        </div>
+        <div className="home-hero-right">
+          <div className="home-avatar-pill reverse">
+            <div>
+              <div className="home-avatar-name">{personName(room, partner)}</div>
+              <div className="home-avatar-sub" style={{ textAlign: 'right' }}>
+                <span className="home-online-dot" style={{ background: isOnline ? '#22c55e' : '#d1d5db' }} />
+                {isOnline ? 'Active now' : formatPresence(room.presence?.[partner])}
+              </div>
+            </div>
+            <div className="home-avatar them">{personName(room, partner).slice(0, 1).toUpperCase()}</div>
+          </div>
+        </div>
+      </div>
 
-      <CrimeScale room={room} />
+      {/* ── Summary grid ── */}
+      <div className="home-summary-grid">
+        <div className="home-stat-card">
+          <Shield size={20} />
+          <div className="home-stat-value">{active.length}</div>
+          <div className="home-stat-label">Active punishments</div>
+        </div>
+        <div className="home-stat-card">
+          <Check size={20} />
+          <div className="home-stat-value">{completed.length}</div>
+          <div className="home-stat-label">Completed</div>
+        </div>
+        <div className="home-stat-card accent">
+          <Gamepad2 size={20} />
+          <div className="home-stat-value">{liveGames}</div>
+          <div className="home-stat-label">Live games</div>
+        </div>
+        <div className="home-stat-card">
+          <Clock3 size={20} />
+          <div className="home-stat-value">{pendingProposals}</div>
+          <div className="home-stat-label">Pending proposals</div>
+        </div>
+        <div className="home-stat-card">
+          <Sparkles size={20} />
+          <div className="home-stat-value">{myBonus}</div>
+          <div className="home-stat-label">My bonus</div>
+        </div>
+        <div className="home-stat-card">
+          <Gift size={20} />
+          <div className="home-stat-value">{partnerBonus}</div>
+          <div className="home-stat-label">{personName(room, partner)}'s bonus</div>
+        </div>
+      </div>
 
-      <section className="split-grid">
-        <InfoPanel title="My accepted crime list" eyebrow={`${myRules.length} reusable rules`}>
-          {myRules.map((rule) => <RuleRow key={rule.id} rule={rule} owner={me} me={me} room={room} roomId={roomId} auditActor={auditActor} notify={notify} />)}
-        </InfoPanel>
-        <InfoPanel title={`${personName(room, partner)} crime list`} eyebrow={`${partnerRules.length} partner rules`}>
-          {partnerRules.map((rule) => <RuleRow key={rule.id} rule={rule} owner={partner} me={me} room={room} roomId={roomId} auditActor={auditActor} notify={notify} />)}
-        </InfoPanel>
-      </section>
+      {/* ── Crime rate bar ── */}
+      <div className="home-rate-card">
+        <div className="home-rate-header">
+          <span className="home-rate-label">Your trouble rate</span>
+          <span className="home-rate-pct">{rate}%</span>
+        </div>
+        <div className="home-rate-bar">
+          <div className="home-rate-fill" style={{ width: `${Math.min(rate, 100)}%` }} />
+        </div>
+        <div className="home-rate-sub">
+          {rate === 0 ? '🌟 Clean record!' : rate < 30 ? '✨ Pretty good!' : rate < 60 ? '⚠️ Keep it up' : '🔥 Sort it out!'}
+        </div>
+      </div>
 
-      <section className="split-grid">
-        <InfoPanel title="Online pending" eyebrow={`${onlinePending.length} now-ish`}>
-          {onlinePending.map((item) => <PunishmentRow key={item.id} item={item} room={room} roomId={roomId} viewer={me} notify={notify} />)}
-        </InfoPanel>
-        <InfoPanel title="When-we-meet pending" eyebrow={`${offlinePending.length} later-ish`}>
-          {offlinePending.map((item) => <PunishmentRow key={item.id} item={item} room={room} roomId={roomId} viewer={me} notify={notify} />)}
-        </InfoPanel>
-      </section>
+      {/* ── Crime scale ── */}
+      <div className="home-scale-card">
+        <div className="home-scale-header">
+          <span className="home-scale-label">Crime balance</span>
+        </div>
+        <div className="home-scale-row">
+          <div className="home-scale-side a">
+            <span className="home-scale-name">{personName(room, 'partnerA')}</span>
+            <span className="home-scale-count">{partnerAActive} active</span>
+          </div>
+          <div className="home-scale-bar-wrap">
+            <div className="home-scale-bar">
+              <div className="home-scale-fill-a" style={{ width: `${partnerAActive / Math.max(1, partnerAActive + partnerBActive) * 100}%` }} />
+              <div className="home-scale-fill-b" style={{ width: `${partnerBActive / Math.max(1, partnerAActive + partnerBActive) * 100}%` }} />
+            </div>
+          </div>
+          <div className="home-scale-side b">
+            <span className="home-scale-name">{personName(room, 'partnerB')}</span>
+            <span className="home-scale-count">{partnerBActive} active</span>
+          </div>
+        </div>
+      </div>
 
-      <InfoPanel title="All my punishments" eyebrow={`${active.length} active / ${completed.length} done / ${removed.length} bonus removed`}>
-        {myPunishments.map((item) => <PunishmentRow key={item.id} item={item} room={room} roomId={roomId} viewer={me} notify={notify} />)}
-      </InfoPanel>
-
-      <InfoPanel title="Completion claims for me to review" eyebrow={`${waitingForMyReview.length} waiting`}>
-        {waitingForMyReview.map((item) => <PunishmentRow key={item.id} item={item} room={room} roomId={roomId} viewer={me} notify={notify} />)}
-      </InfoPanel>
+      {/* ── Recent activity ── */}
+      {recentActivity.length > 0 && (
+        <div className="home-activity-card">
+          <div className="home-section-title">Recent activity</div>
+          <div className="home-activity-list">
+            {recentActivity.map((a) => (
+              <div key={a.id} className="home-activity-row">
+                <RefreshCw size={13} />
+                <span>{a.text.replaceAll('MaaN', personName(room, 'partnerA')).replaceAll('MoON', personName(room, 'partnerB'))}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -776,12 +930,31 @@ function Dashboard({ room, me, roomId, auditActor, notify }) {
 function ProposalCenter({ room, me, roomId, auditActor, notify }) {
   const partner = people[me]?.partner;
   if (!partner) return <AdminOnlyCopy />;
+  const pending = room.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status));
+  const [view, setView] = useState(pending.length > 0 ? 'history' : 'form');
+
   return (
     <div className="stack">
       <ProposalForm room={room} me={me} target={partner} roomId={roomId} notify={notify} />
-      <InfoPanel title="Pending and challenged proposals" eyebrow="accept, game, edit, or deny">
-        {room.proposals.map((proposal) => <ProposalCard key={proposal.id} proposal={proposal} room={room} me={me} roomId={roomId} auditActor={auditActor} notify={notify} />)}
-      </InfoPanel>
+
+      {/* Sub-tab bar */}
+      <div className="sub-tab-bar">
+        <button className={`sub-tab-btn ${view === 'history' ? 'active' : ''}`} onClick={() => setView((v) => v === 'history' ? 'form' : 'history')}>
+          History
+          {pending.length > 0 && <b className="sub-tab-badge">{pending.length}</b>}
+        </button>
+      </div>
+
+      {view === 'history' && (
+        <div className="stack">
+          {room.proposals.length === 0
+            ? <EmptyState text="No proposals yet. Send one above." />
+            : room.proposals.map((proposal) => (
+                <ProposalCard key={proposal.id} proposal={proposal} room={room} me={me} roomId={roomId} auditActor={auditActor} notify={notify} />
+              ))
+          }
+        </div>
+      )}
     </div>
   );
 }
@@ -893,10 +1066,70 @@ function GameChooser({ onChoose, disabled }) {
   );
 }
 
+function LudoBoard({ game, me, room, onMove }) {
+  const FINISH = 20;
+  const opponent = otherPartner(me);
+  const myPos = game.positions?.[me] || 0;
+  const oppPos = game.positions?.[opponent] || 0;
+  const myRoll = game.lastRoll?.[me];
+  const oppRoll = game.lastRoll?.[opponent];
+  const isMyTurn = game.turn === me && !game.winner;
+
+  return (
+    <div className="ludo-wrap">
+      <div className="ludo-players">
+        <div className={`ludo-player ${game.turn === me ? 'active-turn' : ''}`}>
+          <span className="ludo-avatar">🧡</span>
+          <span className="ludo-name">{personName(room, me)}</span>
+          {myRoll ? <span className="ludo-roll">rolled {myRoll}</span> : null}
+        </div>
+        <div className={`ludo-player ${game.turn === opponent ? 'active-turn' : ''}`}>
+          <span className="ludo-avatar">💜</span>
+          <span className="ludo-name">{personName(room, opponent)}</span>
+          {oppRoll ? <span className="ludo-roll">rolled {oppRoll}</span> : null}
+        </div>
+      </div>
+
+      <div className="ludo-track">
+        {Array.from({ length: FINISH }, (_, i) => {
+          const step = i + 1;
+          const meHere = myPos === step;
+          const oppHere = oppPos === step;
+          return (
+            <div key={step} className={`ludo-cell ${step % 5 === 0 ? 'ludo-milestone' : ''}`}>
+              <span className="ludo-step">{step}</span>
+              {meHere && <span className="ludo-token me">🧡</span>}
+              {oppHere && <span className="ludo-token opp">💜</span>}
+            </div>
+          );
+        })}
+        <div className="ludo-cell ludo-finish">
+          🏁
+          {myPos >= FINISH && <span className="ludo-token me">🧡</span>}
+          {oppPos >= FINISH && <span className="ludo-token opp">💜</span>}
+        </div>
+      </div>
+
+      <div className="ludo-status">
+        <span>🧡 {personName(room, me)}: step {myPos}/{FINISH}</span>
+        <span>💜 {personName(room, opponent)}: step {oppPos}/{FINISH}</span>
+      </div>
+
+      {isMyTurn ? (
+        <button className="primary-button ludo-roll-btn" onClick={() => onMove('roll')}>
+          🎲 Roll dice — your turn!
+        </button>
+      ) : !game.winner ? (
+        <p className="hint-line">Waiting for {personName(room, opponent)} to roll…</p>
+      ) : null}
+    </div>
+  );
+}
+
 function GamePlayer({ game = {}, room, me, onMove, onReset }) {
-  const opponent = game.startedBy === me ? otherPartner(me) : game.startedBy || otherPartner(me);
+  const opponent = otherPartner(me);
   const myMove = game.moves?.[me];
-  const canPlay = !game.winner && (game.type !== 'tictactoe' ? !myMove : game.turn === me);
+  const canPlay = !game.winner && (game.type === 'tictactoe' || game.type === 'ludo' ? game.turn === me : !myMove);
   const choices = game.choices || ['rock', 'paper', 'scissors'];
 
   return (
@@ -906,6 +1139,8 @@ function GamePlayer({ game = {}, room, me, onMove, onReset }) {
         <div className="tictactoe-board">
           {(game.board || Array(9).fill(null)).map((cell, index) => <button key={index} disabled={!canPlay || cell} onClick={() => onMove(String(index))}>{cell || ''}</button>)}
         </div>
+      ) : game.type === 'ludo' ? (
+        <LudoBoard game={game} me={me} room={room} onMove={onMove} />
       ) : (
         <div className="duel-grid">
           <span>You <strong>{myMove ? displayGameValue(game, game.revealed?.[me] || myMove) : 'waiting'}</strong></span>
@@ -916,7 +1151,7 @@ function GamePlayer({ game = {}, room, me, onMove, onReset }) {
       {game.targetWord ? <p className="hint-line">Pick the right word before your partner does.</p> : null}
       {game.targetPair ? <p className="hint-line">Find the secret matching pair.</p> : null}
       {game.resultText ? <p className="game-result">{game.resultText}</p> : null}
-      {canPlay && game.type !== 'tictactoe' ? (
+      {canPlay && game.type !== 'tictactoe' && game.type !== 'ludo' ? (
         <div className="rps-grid">
           {choices.map((move) => <button className="mini-button" key={move} onClick={() => onMove(move)}>{game.mode === 'roll' ? 'Roll dice' : game.mode === 'draw' ? 'Draw card' : move}</button>)}
         </div>
@@ -951,21 +1186,42 @@ function CrimeCart({ room, me, roomId, notify }) {
 function GamesHub({ room, me, roomId, notify }) {
   const partner = people[me]?.partner;
   if (!partner) return <AdminOnlyCopy />;
+  const [view, setView] = useState('invite');
   const sessions = room.gameSessions.filter((item) => item.players?.includes(me));
+  const proposalGames = room.proposals.filter((p) => p.status === 'game' && [p.proposedBy, p.proposedFor].includes(me));
+  const totalHistory = sessions.length + proposalGames.length;
+
   return (
     <div className="stack">
       <InfoPanel title={`Invite ${personName(room, partner)} to play`} eyebrow="casual online games">
         <CartoonBanner title="Game date time" text="Choose a duel and let the loser act cute about it." />
         <GameChooser onChoose={(gameType) => { createCasualGame(roomId, me, gameType); notify('Game invite sent'); }} />
       </InfoPanel>
-      <InfoPanel title="Casual game room" eyebrow={`${sessions.length} invites and matches`}>
-        {sessions.length ? sessions.map((session) => (
-          <article className="crime-card wide-card" key={session.id}>
-            <div className="card-topline"><span className={`status-pill ${session.status}`}>{session.status}</span><span>{personName(room, session.invitedBy)} invited {personName(room, session.invitedFor)}</span></div>
-            <GamePlayer game={session.game} room={room} me={me} onMove={(move) => playCasualGameMove(roomId, session.id, me, move)} />
-          </article>
-        )) : <EmptyState text="No casual games yet. Invite them and pretend it is serious." />}
-      </InfoPanel>
+
+      <div className="sub-tab-bar">
+        <button className={`sub-tab-btn ${view === 'history' ? 'active' : ''}`} onClick={() => setView((v) => v === 'history' ? 'invite' : 'history')}>
+          History
+          {totalHistory > 0 && <b className="sub-tab-badge">{totalHistory}</b>}
+        </button>
+      </div>
+
+      {view === 'history' && (
+        <div className="stack">
+          {proposalGames.map((p) => (
+            <article className="crime-card wide-card" key={p.id}>
+              <div className="card-topline"><span className="status-pill game">Challenge game</span><span>{p.crimeName}</span></div>
+              <GamePlayer game={p.game} room={room} me={me} onMove={(move) => playProposalMove(roomId, p.id, me, move)} onReset={() => resetProposalGame(roomId, p.id, me, p.game?.type)} />
+            </article>
+          ))}
+          {sessions.length ? sessions.map((session) => (
+            <article className="crime-card wide-card" key={session.id}>
+              <div className="card-topline"><span className={`status-pill ${session.status}`}>{session.status}</span><span>{personName(room, session.invitedBy)} invited {personName(room, session.invitedFor)}</span></div>
+              <GamePlayer game={session.game} room={room} me={me} onMove={(move) => playCasualGameMove(roomId, session.id, me, move)} />
+            </article>
+          )) : null}
+          {totalHistory === 0 && <EmptyState text="No games yet. Invite them and pretend it is serious." />}
+        </div>
+      )}
     </div>
   );
 }
@@ -1024,6 +1280,8 @@ function PickupLines({ room, me, roomId, notify }) {
   const partner = people[me]?.partner;
   if (!partner) return <AdminOnlyCopy />;
   const [type, setType] = useState('question');
+  const [view, setView] = useState('form');
+
   return (
     <div className="stack">
       <form className="composer" onSubmit={(event) => {
@@ -1035,12 +1293,15 @@ function PickupLines({ room, me, roomId, notify }) {
       }}>
         <LoveDoodles />
         <div><p className="eyebrow">Pick-up line</p><h2>Make {personName(room, partner)} blush or laugh</h2></div>
-        <div className="segmented inline"><button type="button" className={type === 'question' ? 'active' : ''} onClick={() => setType('question')}>Question</button><button type="button" className={type === 'quote' ? 'active' : ''} onClick={() => setType('quote')}>Quote</button></div>
+        <div className="segmented inline">
+          <button type="button" className={type === 'question' ? 'active' : ''} onClick={() => setType('question')}>Question</button>
+          <button type="button" className={type === 'quote' ? 'active' : ''} onClick={() => setType('quote')}>Quote</button>
+        </div>
         <div className="form-grid">
           <label>Text<input name="text" placeholder={type === 'question' ? 'Do you believe in love at first sight?' : 'Your quote goes here'} required /></label>
           {type === 'question' ? (
             <>
-              <label>Punchline <small style={{ opacity: 0.6 }}>(revealed instantly when tapped)</small><input name="punchline" placeholder="The reveal or punchline..." /></label>
+              <label>Punchline <small style={{ opacity: 0.6 }}>(revealed instantly)</small><input name="punchline" placeholder="The reveal or punchline..." /></label>
               <label>Button label<input name="promptLabel" placeholder="Why?" /></label>
             </>
           ) : null}
@@ -1049,9 +1310,22 @@ function PickupLines({ room, me, roomId, notify }) {
         </div>
         <div className="form-actions"><button className="primary-button"><Send size={16} /> Post</button></div>
       </form>
-      <InfoPanel title="Pick-up line room" eyebrow="positive rating gives bonus">
-        {room.pickupLines.map((line) => <PickupCard key={line.id} line={line} room={room} me={me} roomId={roomId} notify={notify} />)}
-      </InfoPanel>
+
+      <div className="sub-tab-bar">
+        <button className={`sub-tab-btn ${view === 'history' ? 'active' : ''}`} onClick={() => setView((v) => v === 'history' ? 'form' : 'history')}>
+          History
+          {room.pickupLines.length > 0 && <b className="sub-tab-badge">{room.pickupLines.length}</b>}
+        </button>
+      </div>
+
+      {view === 'history' && (
+        <div className="stack">
+          {room.pickupLines.length === 0
+            ? <EmptyState text="No pick-up lines yet. Make them blush!" />
+            : room.pickupLines.map((line) => <PickupCard key={line.id} line={line} room={room} me={me} roomId={roomId} notify={notify} />)
+          }
+        </div>
+      )}
     </div>
   );
 }
@@ -1322,6 +1596,11 @@ function Panchayat({ room, me, roomId, partner }) {
 }
 
 function StoryFeed({ room, me, roomId }) {
+  const [showNotifs, setShowNotifs] = useState(false);
+  const unreadCount = room.notifications.filter(
+    (n) => (n.target === 'both' || n.target === me) && !n.readBy?.includes(me)
+  ).length;
+
   return (
     <div className="stack">
       {people[me]?.partner ? (
@@ -1339,10 +1618,24 @@ function StoryFeed({ room, me, roomId }) {
           <div className="form-actions"><button className="primary-button">Post story</button></div>
         </form>
       ) : null}
+
+      <div className="sub-tab-bar">
+        <button className={`sub-tab-btn ${showNotifs ? 'active' : ''}`} onClick={() => setShowNotifs((v) => !v)}>
+          <Bell size={14} /> Notifications
+          {unreadCount > 0 && <b className="sub-tab-badge">{unreadCount}</b>}
+        </button>
+      </div>
+
+      {showNotifs && (
+        <NotificationCenter notifications={room.notifications} room={room} me={me} roomId={roomId} />
+      )}
+
       <InfoPanel title="Diary stories" eyebrow="stays permanent">
-        {room.stories.map((story) => <StoryCard key={story.id} story={story} room={room} me={me} roomId={roomId} />)}
+        {room.stories.length === 0
+          ? <EmptyState text="No stories yet. Post your first one above." />
+          : room.stories.map((story) => <StoryCard key={story.id} story={story} room={room} me={me} roomId={roomId} />)
+        }
       </InfoPanel>
-      <NotificationCenter notifications={room.notifications} room={room} me={me} roomId={roomId} />
     </div>
   );
 }
@@ -1446,13 +1739,20 @@ function ActivityFeed({ room, activities }) {
 
 function NotificationCenter({ notifications, room, me, roomId }) {
   const visible = notifications.filter((item) => item.target === 'both' || item.target === me);
+  if (visible.length === 0) return <EmptyState text="No notifications yet." />;
   return (
-    <InfoPanel title="Notifications" eyebrow="tap to mark read">
+    <div className="stack tight">
       {visible.map((item) => {
         const unread = !item.readBy?.includes(me);
-        return <button className={`notification-row ${unread ? 'unread' : ''}`} key={item.id} onClick={() => roomStore.markNotificationRead(roomId, item.id, me)}><Bell size={18} /><span><strong>{item.title}</strong><small>{item.message}</small></span></button>;
+        return (
+          <button className={`notification-row ${unread ? 'unread' : ''}`} key={item.id} onClick={() => roomStore.markNotificationRead(roomId, item.id, me)}>
+            <Bell size={16} />
+            <span><strong>{item.title}</strong><small>{item.message}</small></span>
+            {unread && <span className="notif-dot" />}
+          </button>
+        );
       })}
-    </InfoPanel>
+    </div>
   );
 }
 

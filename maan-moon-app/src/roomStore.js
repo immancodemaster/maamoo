@@ -40,7 +40,8 @@ export const gameCatalog = [
   { type: 'quicktap', title: 'Quick Tap', choices: ['tap'], mode: 'speed' },
   { type: 'loveguess', title: 'Love Meter Guess', choices: ['25', '50', '75', '100'], mode: 'choice' },
   { type: 'scramble', title: 'Word Scramble Race', choices: ['cringe', 'cuddle', 'forever', 'silly'], mode: 'choice' },
-  { type: 'memory', title: 'Memory Pair Duel', choices: ['heart', 'ring', 'coffee', 'star'], mode: 'choice' }
+  { type: 'memory', title: 'Memory Pair Duel', choices: ['heart', 'ring', 'coffee', 'star'], mode: 'choice' },
+  { type: 'ludo', title: 'Ludo Race', choices: ['roll'], mode: 'ludo' }
 ];
 
 export const starterTemplates = {
@@ -679,7 +680,7 @@ export function playCasualGameMove(roomId, sessionId, actor, move) {
     return {
       ...room,
       bonus: nextBonus,
-      gameSessions: room.gameSessions.map((item) => (item.id === sessionId ? { ...item, game: resultGame, status: resultGame.winner ? 'finished' : 'game' } : item)),
+      gameSessions: room.gameSessions.map((item) => (item.id === sessionId ? { ...item, game: resultGame, status: (resultGame.winner || resultGame.resultText) ? 'finished' : 'game' } : item)),
       notifications: resultGame.resultText ? addNotice(room.notifications, { title: result.winner === actor ? 'You won! +1 bonus' : result.winner ? 'Sorry, you lose' : 'Game update', message: resultGame.resultText, target: 'both', type: 'game' }) : room.notifications,
       activities: resultGame.resultText ? addActivity(room.activities, resultGame.resultText + (result.winner ? ` +1 bonus to ${displayName(room, result.winner)}.` : ''), result.winner || actor) : room.activities
     };
@@ -1073,6 +1074,8 @@ function createId(prefix) {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`;
 }
 
+const LUDO_FINISH = 20;
+
 function createGame(gameType, actor) {
   const base = gameCatalog.find((item) => item.type === gameType) || gameCatalog[0];
   return {
@@ -1086,12 +1089,15 @@ function createGame(gameType, actor) {
     resultText: '',
     targetNumber: gameType === 'loveguess' ? Math.ceil(Math.random() * 100) : gameType === 'number' ? Math.ceil(Math.random() * 5) : null,
     targetWord: gameType === 'scramble' ? ['cringe', 'cuddle', 'forever', 'silly'][Math.floor(Math.random() * 4)] : null,
-    targetPair: gameType === 'memory' ? ['heart', 'ring', 'coffee', 'star'][Math.floor(Math.random() * 4)] : null
+    targetPair: gameType === 'memory' ? ['heart', 'ring', 'coffee', 'star'][Math.floor(Math.random() * 4)] : null,
+    positions: gameType === 'ludo' ? { partnerA: 0, partnerB: 0 } : null,
+    lastRoll: gameType === 'ludo' ? {} : null
   };
 }
 
 function applyGameMove(game, actor, move, firstPlayer, secondPlayer) {
   if (game.type === 'tictactoe') return applyBoardMove(game, actor, move, firstPlayer, secondPlayer);
+  if (game.type === 'ludo') return applyLudoMove(game, actor, firstPlayer, secondPlayer);
   const moveValue = resolveMoveValue(game, move);
   const moves = { ...game.moves, [actor]: move };
   const revealed = { ...(game.revealed || {}), [actor]: moveValue };
@@ -1119,6 +1125,31 @@ function labelGameResult(room, game, winner, firstPlayer, secondPlayer) {
   if (!winner) return { ...game, resultText: `${game.title} is a draw. Play again.` };
   const loser = winner === firstPlayer ? secondPlayer : firstPlayer;
   return { ...game, resultText: `${displayName(room, winner)} won ${game.title}. ${displayName(room, loser)} gets: Sorry, you lose.` };
+}
+
+function applyLudoMove(game, actor, firstPlayer, secondPlayer) {
+  if (game.turn !== actor) return { winner: null, revealedMove: 0, game };
+  const roll = Math.floor(Math.random() * 6) + 1;
+  const opponent = actor === firstPlayer ? secondPlayer : firstPlayer;
+  const positions = { ...game.positions };
+  positions[actor] = Math.min((positions[actor] || 0) + roll, LUDO_FINISH);
+  const won = positions[actor] >= LUDO_FINISH;
+  const winner = won ? actor : null;
+  const resultText = won
+    ? `${displayName(null, actor)} reached the finish! 🏁 Winner!`
+    : '';
+  return {
+    winner,
+    revealedMove: roll,
+    game: {
+      ...game,
+      positions,
+      lastRoll: { ...game.lastRoll, [actor]: roll },
+      turn: won ? actor : opponent,
+      winner,
+      resultText
+    }
+  };
 }
 
 function applyBoardMove(game, actor, move, firstPlayer, secondPlayer) {
