@@ -1,3 +1,5 @@
+> **Note (Dec 2026):** this log describes v1. v2 is a full rebuild — see `HANDOFF.md` and `STATUS.md`.
+
 # maamOo Conversation Log
 
 ## Project

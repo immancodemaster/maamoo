@@ -1,0 +1,201 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookHeart, Gamepad2, Home as HomeIcon, LayoutGrid, MessagesSquare } from 'lucide-react';
+import { firebaseReady } from './lib/firebase.js';
+import { watchAuth, watchUserDoc } from './lib/account.js';
+import { levelInfo, makeActions, otherSlot, slotForUid, subscribeCouple } from './lib/couple.js';
+import { Blobs, buzz, Confetti, DeerMoon, MaamooContext, ToastRack, useToasts, Wordmark } from './ui/kit.jsx';
+import { AuthScreen, PairScreen, ProfileSetup, WaitingForPartner } from './screens/Auth.jsx';
+import Home from './screens/Home.jsx';
+import Proposals from './screens/Proposals.jsx';
+import Games from './screens/Games.jsx';
+import Stories from './screens/Stories.jsx';
+import More from './screens/More.jsx';
+import Punishments from './screens/Punishments.jsx';
+import Pickup from './screens/Pickup.jsx';
+import Naatamai from './screens/Naatamai.jsx';
+import Dreams from './screens/Dreams.jsx';
+import { Notifications, Settings } from './screens/Settings.jsx';
+import Tour from './screens/Tour.jsx';
+
+const TABS = [
+  { id: 'home', label: 'Home', icon: HomeIcon },
+  { id: 'proposals', label: 'Proposals', icon: MessagesSquare },
+  { id: 'games', label: 'Games', icon: Gamepad2 },
+  { id: 'stories', label: 'Stories', icon: BookHeart },
+  { id: 'more', label: 'More', icon: LayoutGrid }
+];
+
+const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings };
+
+export default function App() {
+  const [authUser, setAuthUser] = useState(undefined);
+  const [userDoc, setUserDoc] = useState(undefined);
+  const [couple, setCouple] = useState(undefined);
+  const [toasts, toast] = useToasts();
+  const [burst, setBurst] = useState(0);
+  const celebrate = useCallback(() => { setBurst(Date.now()); buzz('success'); }, []);
+
+  useEffect(() => watchAuth((user) => { setAuthUser(user); if (!user) { setUserDoc(undefined); setCouple(undefined); } }), []);
+  useEffect(() => (authUser ? watchUserDoc(authUser.uid, setUserDoc) : undefined), [authUser]);
+  const coupleId = userDoc?.coupleId || null;
+  const hasUserDoc = Boolean(userDoc);
+  useEffect(() => {
+    if (!coupleId) { setCouple(hasUserDoc ? null : undefined); return undefined; }
+    setCouple(undefined);
+    return subscribeCouple(coupleId, setCouple, () => setCouple(null));
+  }, [coupleId, hasUserDoc]);
+
+  const shell = (child) => (
+    <div className="app-shell">
+      <Blobs />
+      {child}
+      <ToastRack toasts={toasts} />
+      <Confetti burstKey={burst} />
+    </div>
+  );
+
+  const ctxBase = useMemo(() => ({ toast, celebrate, authUser, userDoc }), [toast, celebrate, authUser, userDoc]);
+
+  if (!firebaseReady) return shell(<SetupNeeded />);
+  if (authUser === undefined || (authUser && userDoc === undefined)) return shell(<Splash />);
+  if (!authUser) return shell(<MaamooContext.Provider value={ctxBase}><AuthScreen /></MaamooContext.Provider>);
+  if (!userDoc?.nickname) return shell(<MaamooContext.Provider value={ctxBase}><ProfileSetup /></MaamooContext.Provider>);
+  if (userDoc.coupleId && couple === undefined) return shell(<Splash text="Opening your room…" />);
+  if (!userDoc.coupleId || !couple) return shell(<MaamooContext.Provider value={ctxBase}><PairScreen roomGone={Boolean(userDoc.coupleId && couple === null)} /></MaamooContext.Provider>);
+  if (!couple.slots.partnerB) return shell(<MaamooContext.Provider value={{ ...ctxBase, couple }}><WaitingForPartner couple={couple} /></MaamooContext.Provider>);
+
+  if (!slotForUid(couple, authUser.uid)) return shell(<MaamooContext.Provider value={ctxBase}><PairScreen roomGone /></MaamooContext.Provider>);
+  return shell(<Room couple={couple} base={ctxBase} />);
+}
+
+function Room({ couple, base }) {
+  const uid = base.authUser.uid;
+  const me = slotForUid(couple, uid);
+  const partner = otherSlot(me);
+  const actions = useMemo(() => makeActions(couple.id, me), [couple.id, me]);
+  const [tab, setTab] = useState('home');
+  const [sub, setSub] = useState(null);
+  const [tourOpen, setTourOpen] = useState(false);
+  const [levelUp, setLevelUp] = useState(null);
+  const scrollRef = useRef(null);
+
+  const go = useCallback((target) => {
+    buzz();
+    if (SUBPAGES[target]) setSub(target);
+    else { setSub(null); setTab(target); }
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, []);
+
+  // presence heartbeat
+  useEffect(() => {
+    actions.touchPresence();
+    const id = window.setInterval(() => actions.touchPresence(), 60000);
+    const onVis = () => { if (!document.hidden) actions.touchPresence(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
+  }, [actions]);
+
+  // colour theme from my profile
+  const myTheme = couple.profiles?.[me]?.theme || 'rose';
+  useEffect(() => { document.documentElement.dataset.theme = myTheme; }, [myTheme]);
+
+  // first-time tour
+  useEffect(() => { if (!couple.tourSeen?.[uid]) setTourOpen(true); }, [couple.tourSeen, uid]);
+
+  // level-up celebration
+  const myXp = couple.stats?.[me]?.xp || 0;
+  const lastLevel = useRef(levelInfo(myXp).level);
+  useEffect(() => {
+    const { level, title } = levelInfo(myXp);
+    if (level > lastLevel.current) { setLevelUp({ level, title }); base.celebrate(); }
+    lastLevel.current = level;
+  }, [myXp, base]);
+
+  // Android hardware back button
+  useEffect(() => {
+    let handle = null;
+    let disposed = false;
+    import('@capacitor/app').then(async ({ App: CapApp }) => {
+      const h = await CapApp.addListener('backButton', () => {
+        const backdrop = document.querySelector('.sheet-backdrop, .levelup-backdrop, .tour-backdrop');
+        if (backdrop) { backdrop.click(); return; }
+        if (sub) { setSub(null); return; }
+        if (tab !== 'home') { setTab('home'); return; }
+        CapApp.minimizeApp();
+      });
+      if (disposed) h.remove(); else handle = h;
+    }).catch(() => {});
+    return () => { disposed = true; handle?.remove(); };
+  }, [sub, tab]);
+
+  const unread = couple.notifications.filter((n) => (n.target === 'both' || n.target === me) && !n.readBy?.includes(me));
+  const badges = {
+    proposals: couple.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)).length,
+    games: [...couple.proposals.filter((p) => p.status === 'game' && p.game && !p.game.finished), ...couple.gameSessions.filter((s) => s.game && !s.game.finished)]
+      .filter((x) => { const g = x.game; return g.type === 'tictactoe' || g.type === 'ludo' ? g.turn === me : !g.moves?.[me]; }).length,
+    stories: unread.filter((n) => n.type === 'story').length,
+    more: unread.filter((n) => !['story', 'proposal', 'game'].includes(n.type)).length
+  };
+
+  const ctx = { ...base, couple, me, partner, uid, actions, go, unread, openTour: () => setTourOpen(true) };
+  const SubPage = sub ? SUBPAGES[sub] : null;
+  const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
+  const Screen = screens[tab];
+
+  return (
+    <MaamooContext.Provider value={ctx}>
+      <main className="room" ref={scrollRef}>
+        <div className="room-inner" key={sub || tab}>
+          {SubPage ? <SubPage onBack={() => setSub(null)} /> : <Screen />}
+        </div>
+      </main>
+      <nav className="bottom-nav" aria-label="Main">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = !sub && tab === t.id;
+          return (
+            <button key={t.id} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => go(t.id)}>
+              <Icon size={19} className={active ? 'anim-bob' : ''} />
+              <span>{t.label}</span>
+              {badges[t.id] ? <b className="nav-badge anim-beat">{badges[t.id]}</b> : null}
+            </button>
+          );
+        })}
+      </nav>
+      {tourOpen ? <Tour onClose={() => { setTourOpen(false); actions.markTourSeen(uid); }} /> : null}
+      {levelUp ? (
+        <div className="levelup-backdrop" onClick={() => setLevelUp(null)}>
+          <div className="levelup pop-in" role="dialog" aria-label="Level up">
+            <div className="levelup-badge anim-beat">LV {levelUp.level}</div>
+            <h2>Level up!</h2>
+            <p>You are now a <strong>{levelUp.title}</strong></p>
+            <button className="btn btn-primary" onClick={() => setLevelUp(null)}>Semma! 🎉</button>
+          </div>
+        </div>
+      ) : null}
+    </MaamooContext.Provider>
+  );
+}
+
+function Splash({ text = 'Loading the cringe…' }) {
+  return (
+    <div className="center-screen">
+      <DeerMoon size={96} />
+      <Wordmark size={34} />
+      <p className="muted">{text}</p>
+    </div>
+  );
+}
+
+function SetupNeeded() {
+  return (
+    <div className="center-screen">
+      <DeerMoon size={80} />
+      <Wordmark size={30} />
+      <div className="glass setup-card">
+        <h2>Firebase setup needed</h2>
+        <p>Copy <code>.env.example</code> to <code>.env</code>, fill in your Firebase web config, then restart <code>npm run dev</code>.</p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { Copy, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus } from 'lucide-react';
+import { createCouple, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
+import { Button, DeerMoon, Field, Glass, Segmented, useMaamoo, Wordmark } from '../ui/kit.jsx';
+
+export const THEMES = [
+  { value: 'rose', label: 'Rose', color: '#e8577e' },
+  { value: 'lilac', label: 'Lilac', color: '#7d6bff' },
+  { value: 'mint', label: 'Mint', color: '#1f9d74' },
+  { value: 'sunset', label: 'Sunset', color: '#f0743e' }
+];
+
+function friendlyAuthError(error) {
+  const code = error?.code || '';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password thappu. Check pannunga.';
+  if (code.includes('email-already-in-use')) return 'Indha email already account irukku. Login pannunga.';
+  if (code.includes('weak-password')) return 'Password at least 6 characters venum.';
+  if (code.includes('invalid-email')) return 'Email format sariyilla.';
+  if (code.includes('too-many-requests')) return 'Romba try pannitinga. Konjam neram kazhichu try pannunga.';
+  if (code.includes('network')) return 'Internet illa pola. Connection check pannunga.';
+  return error?.message || 'Something went wrong.';
+}
+
+export function AuthScreen() {
+  const [mode, setMode] = useState('signup');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
+
+  async function submit(e) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    setError(''); setInfo(''); setBusy(true);
+    try {
+      if (mode === 'signup') {
+        if (!data.get('agree')) throw new Error('Privacy policy-ku ok sollunga.');
+        await signUp(data.get('email'), data.get('password'));
+      } else if (mode === 'login') {
+        await logIn(data.get('email'), data.get('password'));
+      } else {
+        await resetPassword(data.get('email'));
+        setInfo('Reset link anuppittom. Inbox (and spam) check pannunga.');
+      }
+    } catch (err) {
+      setError(friendlyAuthError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-hero pop-in">
+        <DeerMoon size={104} />
+        <Wordmark size={40} />
+        <p className="tagline">Being cringe, personally.</p>
+        <p className="muted auth-blurb">Rules, playful crimes, cute punishments and tiny games — a private room just for you two.</p>
+      </div>
+      <Glass className="auth-card" delay={0.1}>
+        {mode !== 'reset' ? (
+          <Segmented value={mode} onChange={(v) => { setMode(v); setError(''); }} options={[{ value: 'signup', label: 'Create account' }, { value: 'login', label: 'Login' }]} />
+        ) : <h2>Reset password</h2>}
+        <form className="stack" onSubmit={submit}>
+          <Field label="Email"><input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></Field>
+          {mode !== 'reset' ? (
+            <Field label="Password" hint={mode === 'signup' ? 'min 6 characters' : null}>
+              <input name="password" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={6} required />
+            </Field>
+          ) : null}
+          {mode === 'signup' ? (
+            <label className="check">
+              <input type="checkbox" name="agree" />
+              <span>I am 18+ and agree to the <a href={import.meta.env.VITE_PRIVACY_URL || "/privacy.html"} target="_blank" rel="noreferrer">privacy policy</a>.</span>
+            </label>
+          ) : null}
+          {error ? <p className="error">{error}</p> : null}
+          {info ? <p className="success">{info}</p> : null}
+          <Button type="submit" disabled={busy}>{busy ? 'Wait pannunga…' : mode === 'signup' ? 'Create account' : mode === 'login' ? 'Login' : 'Send reset link'}</Button>
+        </form>
+        {mode === 'login' ? <button className="link" onClick={() => setMode('reset')}>Forgot password?</button> : null}
+        {mode === 'reset' ? <button className="link" onClick={() => setMode('login')}>Back to login</button> : null}
+      </Glass>
+    </div>
+  );
+}
+
+export function ThemePicker({ value, onChange }) {
+  return (
+    <div className="theme-picker" role="radiogroup" aria-label="Theme colour">
+      {THEMES.map((t) => (
+        <button type="button" key={t.value} role="radio" aria-checked={value === t.value} className={value === t.value ? 'active' : ''} onClick={() => onChange(t.value)}>
+          <span style={{ background: t.color }} />{t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ProfileSetup() {
+  const { authUser, userDoc, toast } = useMaamoo();
+  const [theme, setTheme] = useState(userDoc?.theme || 'rose');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await saveUserProfile(authUser.uid, { nickname: new FormData(e.currentTarget).get('nickname'), theme });
+    } catch (err) {
+      toast(err.message, 'error');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="auth-screen" data-theme={theme}>
+      <div className="auth-hero pop-in">
+        <DeerMoon size={84} />
+        <h1 className="hero-title">Unga peru enna?</h1>
+        <p className="muted">Your partner will see this nickname everywhere.</p>
+      </div>
+      <Glass className="auth-card" delay={0.1}>
+        <form className="stack" onSubmit={submit}>
+          <Field label="Nickname"><input name="nickname" maxLength={24} placeholder="Kutty, Chellam, Bujji…" defaultValue={userDoc?.nickname || ''} required /></Field>
+          <Field label="Pick your colour"><ThemePicker value={theme} onChange={setTheme} /></Field>
+          <Button type="submit" disabled={busy}><Sparkles size={18} /> Continue</Button>
+        </form>
+        <button className="link" onClick={logOut}>Use a different account</button>
+      </Glass>
+    </div>
+  );
+}
+
+export function PairScreen({ roomGone }) {
+  const { authUser, userDoc, toast } = useMaamoo();
+  const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState('');
+
+  async function create() {
+    setBusy(true);
+    try { await createCouple(authUser, userDoc); } catch (err) { toast(err.message, 'error'); setBusy(false); }
+  }
+  async function join(e) {
+    e.preventDefault();
+    setBusy(true);
+    try { await joinWithCode(authUser, userDoc, code); } catch (err) { toast(err.message, 'error'); setBusy(false); }
+  }
+
+  return (
+    <div className="auth-screen" data-theme={userDoc.theme}>
+      <div className="auth-hero pop-in">
+        <DeerMoon size={84} />
+        <h1 className="hero-title">Hi {userDoc.nickname}!</h1>
+        <p className="muted">{roomGone ? 'Your old room was deleted by your partner. Start a new one or join theirs.' : 'Connect with your partner to open your private room.'}</p>
+      </div>
+      <Glass className="pair-card" delay={0.08}>
+        <div className="pair-icon"><HeartIcon size={22} /></div>
+        <h2>Start a new room</h2>
+        <p className="muted">You get a 6-letter invite code to send your partner.</p>
+        <Button onClick={create} disabled={busy}>Create our room</Button>
+      </Glass>
+      <div className="or">or</div>
+      <Glass className="pair-card" delay={0.16}>
+        <div className="pair-icon lilac"><UserPlus size={22} /></div>
+        <h2>Join your partner</h2>
+        <form className="stack" onSubmit={join}>
+          <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123" aria-label="Invite code" autoCapitalize="characters" />
+          <Button type="submit" variant="dark" disabled={busy || code.trim().length !== 6}>Join room</Button>
+        </form>
+      </Glass>
+      <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
+    </div>
+  );
+}
+
+export function WaitingForPartner({ couple }) {
+  const { authUser, toast } = useMaamoo();
+  const code = couple.inviteCode;
+  const shareText = `Join me on maamOo 💘 Our room code: ${code}`;
+
+  async function share() {
+    try {
+      const { Share } = await import('@capacitor/share').catch(() => ({}));
+      if (Share) { await Share.share({ text: shareText }); return; }
+    } catch { /* fall through */ }
+    if (navigator.share) { navigator.share({ text: shareText }).catch(() => {}); return; }
+    copy();
+  }
+  function copy() {
+    navigator.clipboard?.writeText(code).then(() => toast('Code copied!')).catch(() => toast(code));
+  }
+
+  return (
+    <div className="auth-screen" data-theme={couple.profiles.partnerA?.theme}>
+      <div className="auth-hero pop-in">
+        <DeerMoon size={84} />
+        <h1 className="hero-title">Waiting for your partner…</h1>
+        <p className="muted">Send them this code. They create an account and tap <b>Join</b>.</p>
+      </div>
+      <Glass className="code-card" delay={0.1}>
+        <div className="code-display anim-beat-soft" aria-label={`Invite code ${code}`}>{code || '······'}</div>
+        <div className="row">
+          <Button onClick={share}><Share2 size={18} /> Share</Button>
+          <Button variant="ghost" onClick={copy}><Copy size={18} /> Copy</Button>
+        </div>
+      </Glass>
+      <p className="muted small center">This screen opens your room automatically when they join.</p>
+      <button className="link" onClick={async () => { await unpairAndDeleteRoom(authUser.uid, couple); }}>Cancel and delete this room</button>
+      <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
+    </div>
+  );
+}

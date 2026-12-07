@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { nameOf } from '../lib/couple.js';
+import { canPlayGame, displayGameValue, gameCatalog, getGameMeta, LUDO_FINISH } from '../lib/games.js';
+import { Button, EmptyState, Glass, PageHeader, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+
+export default function Games() {
+  const { couple, me, partner, actions } = useMaamoo();
+  const run = useRunner();
+  const recent = (g) => g && (!g.finished || Date.now() - (g.finishedAt || 0) < 10 * 60000);
+  const live = [
+    ...couple.proposals.filter((p) => recent(p.game)).map((p) => ({ id: p.id, kind: 'proposal', title: `For "${p.crimeName}"`, game: p.game, players: [p.proposedBy, p.proposedFor], at: p.createdAt })),
+    ...couple.gameSessions.filter((s) => recent(s.game)).map((s) => ({ id: s.id, kind: 'casual', title: 'Just for fun', game: s.game, players: s.players, at: s.createdAt }))
+  ].sort((a, b) => Number(canPlayGame(b.game, me)) - Number(canPlayGame(a.game, me)));
+  const history = couple.gameSessions.filter((s) => s.game?.finished);
+  const wins = (slot) => [...couple.gameSessions, ...couple.proposals].filter((x) => x.game?.finished && x.game.winner === slot).length;
+  const [view, setView] = useState(live.length ? 'live' : 'new');
+
+  const move = (item) => (mv) => run(() => (item.kind === 'proposal' ? actions.playProposalMove(item.id, mv) : actions.playCasualMove(item.id, mv)));
+
+  return (
+    <div className="screen">
+      <PageHeader title="Games" subtitle="Settle it like adults. With dice." />
+      <Glass className="scoreboard" delay={0.05}>
+        <div><span className="muted small">{nameOf(couple, me)}</span><strong className="big">{wins(me)}</strong></div>
+        <span className="vs anim-beat">VS</span>
+        <div><span className="muted small">{nameOf(couple, partner)}</span><strong className="big">{wins(partner)}</strong></div>
+      </Glass>
+      <Segmented value={view} onChange={setView} options={[{ value: 'live', label: 'Live', badge: live.filter((l) => canPlayGame(l.game, me)).length }, { value: 'new', label: 'New game' }, { value: 'history', label: 'History' }]} />
+
+      {view === 'new' ? (
+        <>
+          <p className="muted small">Pick a game. {nameOf(couple, partner)} gets an invite. Winner gets +1 bonus & +15 XP.</p>
+          <GameChooser onChoose={(type) => { run(() => actions.inviteGame(type), { ok: 'Game invite sent' }); setView('live'); }} />
+        </>
+      ) : null}
+
+      {view === 'live' ? (
+        live.length === 0 ? <EmptyState emoji="🎮" title="No live games" text="Start one and pretend it's serious." action={<Button onClick={() => setView('new')}>New game</Button>} /> : (
+          <div className="stack">
+            {live.map((item, i) => (
+              <Glass key={item.id} className="card" delay={i * 0.05}>
+                <div className="row between"><Pill tone={item.kind === 'proposal' ? 'rose' : 'lilac'}>{item.title}</Pill><span className="muted small">{timeAgo(item.at)}</span></div>
+                <GamePlayer game={item.game} players={item.players} onMove={move(item)} onReplay={item.kind === 'proposal' ? () => run(() => actions.replayProposalGame(item.id)) : () => run(() => actions.inviteGame(item.game.type), { ok: 'Rematch sent!' })} />
+              </Glass>
+            ))}
+          </div>
+        )
+      ) : null}
+
+      {view === 'history' ? (
+        history.length === 0 ? <EmptyState emoji="🏆" title="No finished games yet" /> : (
+          <Glass className="card">
+            <ul className="history">
+              {history.map((s) => (
+                <li key={s.id}><span>{getGameMeta(s.game.type).emoji}</span><span className="grow">{s.game.title}</span><strong>{s.game.winner ? `${nameOf(couple, s.game.winner)} won` : 'Draw'}</strong><span className="muted small">{timeAgo(s.createdAt)}</span></li>
+              ))}
+            </ul>
+          </Glass>
+        )
+      ) : null}
+    </div>
+  );
+}
+
+export function GameChooser({ onChoose }) {
+  return (
+    <div className="game-grid">
+      {gameCatalog.map((g, i) => (
+        <button key={g.type} className="glass game-tile pop-in" style={{ animationDelay: `${i * 0.03}s` }} onClick={() => onChoose(g.type)}>
+          <span className="game-emoji anim-bob" style={{ animationDelay: `${i * 0.2}s` }}>{g.emoji}</span>
+          <strong>{g.title}</strong>
+          <span className="muted small">{g.blurb}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const CHOICE_LABEL = { rock: '✊ Rock', paper: '✋ Paper', scissors: '✌️ Scissors', heads: '🙂 Heads', tails: '🪙 Tails', heart: '💗', ring: '💍', coffee: '☕', star: '⭐', roll: '🎲 Roll', draw: '🃏 Draw', tap: '⚡ TAP!' };
+
+export function GamePlayer({ game, players, onMove, onReplay }) {
+  const { couple, me, celebrate } = useMaamoo();
+  const cheered = useRef(false);
+  useEffect(() => {
+    if (game.finished && game.winner === me && !cheered.current && Date.now() - (game.finishedAt || 0) < 20000) {
+      cheered.current = true;
+      celebrate();
+    }
+  }, [game.finished, game.winner, game.finishedAt, me, celebrate]);
+  const opponent = players.find((p) => p !== me);
+  const meta = getGameMeta(game.type);
+  const myTurn = canPlayGame(game, me);
+  const iPlayed = Boolean(game.moves?.[me]);
+
+  let result = null;
+  if (game.finished) {
+    if (game.draw || !game.winner) result = { text: "It's a draw! Play again 🔁", tone: 'draw' };
+    else if (game.winner === me) result = { text: 'You won! 🎉', tone: 'win' };
+    else result = { text: `${nameOf(couple, game.winner)} won. Sorry, you lose 😭`, tone: 'lose' };
+  }
+
+  return (
+    <div className={`game-box ${myTurn ? 'my-turn' : ''}`}>
+      <div className="row between"><strong>{meta.emoji} {game.title}</strong>{!game.finished ? <Pill tone={myTurn ? 'rose' : ''}>{myTurn ? 'Your move!' : 'Their move'}</Pill> : null}</div>
+
+      {game.type === 'tictactoe' ? (
+        <div className="ttt" role="grid" aria-label="Tic tac toe board">
+          {(game.board || Array(9).fill(null)).map((cell, i) => (
+            <button key={i} className={cell ? `ttt-${cell}` : ''} disabled={!myTurn || Boolean(cell)} onClick={() => onMove(String(i))} aria-label={`Cell ${i + 1} ${cell || 'empty'}`}>{cell || ''}</button>
+          ))}
+        </div>
+      ) : game.type === 'ludo' ? (
+        <Ludo game={game} me={me} opponent={opponent} myTurn={myTurn} onMove={onMove} />
+      ) : (
+        <div className="duel">
+          <div><span className="muted small">You</span><strong>{iPlayed ? displayGameValue(game, game.revealed?.[me]) : '…'}</strong></div>
+          <span className="vs">vs</span>
+          <div><span className="muted small">{nameOf(couple, opponent)}</span><strong>{game.finished ? displayGameValue(game, game.revealed?.[opponent]) : game.moves?.[opponent] ? '✓ played' : '…'}</strong></div>
+        </div>
+      )}
+
+      {game.finished && game.targetNumber ? <p className="muted small">Secret was {game.targetNumber}</p> : null}
+      {game.finished && game.targetWord ? <p className="muted small">Hidden word: {game.targetWord}</p> : null}
+      {game.finished && game.targetPair ? <p className="muted small">Secret pair: {CHOICE_LABEL[game.targetPair]}</p> : null}
+
+      {myTurn && !['tictactoe', 'ludo'].includes(game.type) ? (
+        <div className={`choices ${game.type === 'quicktap' ? 'quick' : ''}`}>
+          {meta.choices.map((c) => <button key={c} className="choice pop-in" onClick={() => onMove(c)}>{CHOICE_LABEL[c] || c}</button>)}
+        </div>
+      ) : null}
+
+      {result ? <div className={`result result-${result.tone} pop-in`}>{result.text}</div> : null}
+      {game.finished && game.draw && onReplay ? <Button variant="ghost" onClick={onReplay}><RefreshCw size={15} /> Play again</Button> : null}
+    </div>
+  );
+}
+
+function Ludo({ game, me, opponent, myTurn, onMove }) {
+  const { couple } = useMaamoo();
+  const mine = game.positions?.[me] || 0;
+  const theirs = game.positions?.[opponent] || 0;
+  return (
+    <div className="ludo">
+      <div className="ludo-track">
+        {Array.from({ length: LUDO_FINISH }, (_, i) => i + 1).map((step) => (
+          <div key={step} className={`ludo-cell ${step % 5 === 0 ? 'milestone' : ''}`}>
+            <span>{step}</span>
+            {mine === step ? <i className="token me" /> : null}
+            {theirs === step ? <i className="token them" /> : null}
+          </div>
+        ))}
+      </div>
+      <p className="muted small">You: {mine}/{LUDO_FINISH} {game.lastRoll?.[me] ? `(rolled ${game.lastRoll[me]})` : ''} · {nameOf(couple, opponent)}: {theirs}/{LUDO_FINISH} {game.lastRoll?.[opponent] ? `(rolled ${game.lastRoll[opponent]})` : ''}</p>
+      {myTurn ? <Button onClick={() => onMove('roll')}>🎲 Roll — your turn!</Button> : null}
+    </div>
+  );
+}

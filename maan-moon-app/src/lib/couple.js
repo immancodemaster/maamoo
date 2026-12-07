@@ -1,0 +1,447 @@
+// The couple ("room") document: one private Firestore doc per pair, members = [uidA, uidB].
+// Every change goes through a Firestore transaction that reads the LATEST server copy,
+// so two partners editing at the same time can no longer overwrite each other.
+import { doc, onSnapshot, runTransaction, updateDoc } from 'firebase/firestore';
+import { db } from './firebase.js';
+import { applyGameMove, createGame, getGameMeta } from './games.js';
+
+export const SLOTS = ['partnerA', 'partnerB'];
+export const otherSlot = (slot) => (slot === 'partnerA' ? 'partnerB' : 'partnerA');
+
+export const XP_PER_LEVEL = 200;
+export const LEVEL_TITLES = [
+  'Cute Newbie', 'Cringe Apprentice', 'Drama Rookie', 'Sweet Talker', 'Cringe Champion',
+  'Love Lawyer', 'Panchayat Pro', 'Romance Ranger', 'Legendary Couple'
+];
+export function levelInfo(xp = 0) {
+  const level = 1 + Math.floor(xp / XP_PER_LEVEL);
+  return { level, title: LEVEL_TITLES[Math.min(level - 1, LEVEL_TITLES.length - 1)], inLevel: xp % XP_PER_LEVEL, pct: Math.round(((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100) };
+}
+
+export const XP = {
+  propose: 5, accept: 20, gameWin: 15, gameLose: 5, punishmentDone: 30, reviewer: 5,
+  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3
+};
+
+export const starterTemplates = [
+  { crimeName: 'Called me bro', rule: 'Use my nickname, not bro.', punishment: 'Send one sweet voice note', punishmentType: 'online' },
+  { crimeName: 'Forgot goodnight', rule: 'Goodnight text should never be missed.', punishment: 'Send a 30-sec goodnight voice note', punishmentType: 'online' },
+  { crimeName: 'Ignored my call', rule: 'Call back when free after missing a call.', punishment: 'Plan a small date idea', punishmentType: 'online' },
+  { crimeName: 'Late reply', rule: 'Reply within a reasonable time.', punishment: 'Write 3 compliments', punishmentType: 'online' },
+  { crimeName: 'Seen-zoned me', rule: 'Do not leave me on seen.', punishment: 'Buy my favourite snack', punishmentType: 'offline' }
+];
+
+export function emptyCouple(uid, profile) {
+  const now = Date.now();
+  return {
+    appName: 'maamOo',
+    version: 2,
+    members: [uid],
+    slots: { partnerA: uid, partnerB: null },
+    profiles: { partnerA: profile, partnerB: null },
+    createdAt: now,
+    updatedAt: now,
+    tourSeen: {},
+    loveNotes: { partnerA: null, partnerB: null },
+    bonus: { partnerA: 0, partnerB: 0 },
+    stats: { partnerA: { xp: 0 }, partnerB: { xp: 0 }, streak: { count: 0, lastDay: '' } },
+    proposals: [],
+    crimeLists: { partnerA: [], partnerB: [] },
+    carts: { partnerA: [], partnerB: [] },
+    loggedCrimes: [],
+    gameSessions: [],
+    pickupLines: [],
+    dreams: [],
+    dreamHistory: [],
+    notifications: [],
+    activities: [],
+    presence: {},
+    panchayat: [],
+    aselLock: null
+  };
+}
+
+export function normalizeCouple(data = {}) {
+  const base = emptyCouple(null, null);
+  return {
+    ...base,
+    ...data,
+    slots: { ...base.slots, ...(data.slots || {}) },
+    profiles: { ...base.profiles, ...(data.profiles || {}) },
+    loveNotes: { ...base.loveNotes, ...(data.loveNotes || {}) },
+    bonus: { ...base.bonus, ...(data.bonus || {}) },
+    stats: {
+      partnerA: { xp: 0, ...(data.stats?.partnerA || {}) },
+      partnerB: { xp: 0, ...(data.stats?.partnerB || {}) },
+      streak: { count: 0, lastDay: '', ...(data.stats?.streak || {}) }
+    },
+    crimeLists: { partnerA: [], partnerB: [], ...(data.crimeLists || {}) },
+    carts: { partnerA: [], partnerB: [], ...(data.carts || {}) },
+    tourSeen: data.tourSeen || {},
+    presence: data.presence || {}
+  };
+}
+
+export function slotForUid(couple, uid) {
+  if (!couple || !uid) return null;
+  return SLOTS.find((slot) => couple.slots?.[slot] === uid) || null;
+}
+
+export function nameOf(couple, slot) {
+  return couple?.profiles?.[slot]?.nickname || (slot === 'partnerA' ? 'Partner A' : 'Partner B');
+}
+
+export function subscribeCouple(coupleId, onData, onError) {
+  return onSnapshot(
+    doc(db, 'couples', coupleId),
+    (snap) => onData(snap.exists() ? { id: snap.id, ...normalizeCouple(snap.data()) } : null),
+    onError
+  );
+}
+
+// ---------- internal helpers ----------
+export const createId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36)}`;
+
+function localDay(ts = Date.now()) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function bumpStreak(stats) {
+  const today = localDay();
+  const yesterday = localDay(Date.now() - 86400000);
+  const streak = stats.streak || { count: 0, lastDay: '' };
+  if (streak.lastDay === today) return stats;
+  const count = streak.lastDay === yesterday ? streak.count + 1 : 1;
+  return { ...stats, streak: { count, lastDay: today, best: Math.max(count, streak.best || 0) } };
+}
+
+function addXp(c, slot, amount) {
+  if (!slot || !amount) return c;
+  const cur = c.stats[slot]?.xp || 0;
+  return { ...c, stats: { ...c.stats, [slot]: { ...c.stats[slot], xp: cur + amount } } };
+}
+
+function notice(c, payload) {
+  return { ...c, notifications: [{ id: createId('n'), readBy: [], createdAt: Date.now(), ...payload }, ...c.notifications].slice(0, 50) };
+}
+
+function activity(c, text, actor) {
+  return { ...c, activities: [{ id: createId('a'), text, actor, createdAt: Date.now() }, ...c.activities].slice(0, 30) };
+}
+
+const FINAL_PROPOSAL = ['accepted', 'denied'];
+const isActive = (item) => !['completed', 'removed_by_bonus'].includes(item.status);
+export const isActivePunishment = isActive;
+
+function trim(c) {
+  const openProps = c.proposals.filter((p) => !FINAL_PROPOSAL.includes(p.status));
+  const doneProps = c.proposals.filter((p) => FINAL_PROPOSAL.includes(p.status)).slice(0, 150);
+  const activeLogs = c.loggedCrimes.filter(isActive);
+  const doneLogs = c.loggedCrimes.filter((l) => !isActive(l)).slice(0, 200);
+  return {
+    ...c,
+    proposals: [...openProps, ...doneProps].sort((a, b) => b.createdAt - a.createdAt),
+    loggedCrimes: [...activeLogs, ...doneLogs].sort((a, b) => b.createdAt - a.createdAt),
+    gameSessions: c.gameSessions.slice(0, 20),
+    pickupLines: c.pickupLines.slice(0, 150),
+    dreamHistory: c.dreamHistory.slice(0, 100),
+    panchayat: c.panchayat.slice(-150)
+  };
+}
+
+async function mutate(coupleId, producer) {
+  if (!db) throw new Error('Firebase is not configured.');
+  const ref = doc(db, 'couples', coupleId);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Your room was not found.');
+    const raw = snap.data();
+    const current = normalizeCouple(raw);
+    const next = producer(current);
+    if (!next || next === current) return false;
+    const finished = trim({ ...next, stats: bumpStreak(next.stats) });
+    tx.set(ref, { ...finished, members: raw.members, slots: raw.slots, updatedAt: Date.now() });
+    return true;
+  });
+}
+
+// ---------- public actions (bound to a couple + the acting slot) ----------
+export function makeActions(coupleId, me) {
+  const partner = otherSlot(me);
+  const m = (producer) => mutate(coupleId, producer);
+
+  const finishGameRewards = (c, game, players) => {
+    if (!game.finished || !game.winner) return c;
+    const loser = game.winner === players[0] ? players[1] : players[0];
+    let next = addXp(c, game.winner, XP.gameWin);
+    next = addXp(next, loser, XP.gameLose);
+    next = { ...next, bonus: { ...next.bonus, [game.winner]: (next.bonus[game.winner] || 0) + 1 } };
+    return next;
+  };
+
+  return {
+    me,
+    partner,
+
+    touchPresence: () => updateDoc(doc(db, 'couples', coupleId), { [`presence.${me}`]: Date.now() }).catch(() => {}),
+
+    markTourSeen: (uid) => updateDoc(doc(db, 'couples', coupleId), { [`tourSeen.${uid}`]: true }).catch(() => {}),
+
+    updateMyProfile: (patch) => m((c) => ({ ...c, profiles: { ...c.profiles, [me]: { ...c.profiles[me], ...patch } } })),
+
+    markNotificationsRead: (type = null) => m((c) => {
+      let changed = false;
+      const notifications = c.notifications.map((n) => {
+        const visible = (n.target === 'both' || n.target === me) && !n.readBy?.includes(me);
+        if (!visible || (type && n.type !== type)) return n;
+        changed = true;
+        return { ...n, readBy: [...(n.readBy || []), me] };
+      });
+      return changed ? { ...c, notifications } : c;
+    }),
+
+    // Proposals ------------------------------------------------------------
+    propose: (payload) => m((c) => {
+      const proposal = {
+        id: createId('p'), status: 'pending', createdAt: Date.now(), proposedBy: me, proposedFor: partner,
+        crimeName: payload.crimeName, rule: payload.rule, punishment: payload.punishment,
+        punishmentType: payload.punishmentType || 'online', severity: payload.severity || 'minor',
+        history: [{ actor: me, text: 'Proposed', at: Date.now() }]
+      };
+      let next = { ...c, proposals: [proposal, ...c.proposals] };
+      next = addXp(next, me, XP.propose);
+      next = notice(next, { title: 'New proposal', message: `${nameOf(c, me)} proposed "${proposal.crimeName}"`, target: partner, type: 'proposal' });
+      return activity(next, `${nameOf(c, me)} proposed "${proposal.crimeName}"`, me);
+    }),
+
+    acceptProposal: (proposalId, editedPunishment) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p || p.proposedFor !== me || !['pending', 'receiver_won'].includes(p.status)) return c;
+      const edited = typeof editedPunishment === 'string' ? editedPunishment.trim() : '';
+      if (edited && edited === p.punishment) return c;
+      const accepted = { ...p, punishment: edited || p.punishment, status: 'accepted', acceptedAt: Date.now(), editedBy: edited ? me : null };
+      const rule = {
+        id: createId('r'), crimeName: accepted.crimeName, rule: accepted.rule, punishment: accepted.punishment,
+        punishmentType: accepted.punishmentType, createdBy: p.proposedBy, acceptedAt: Date.now(), method: edited ? 'edited' : p.game ? 'game' : 'direct'
+      };
+      let next = {
+        ...c,
+        proposals: c.proposals.map((x) => (x.id === proposalId ? { ...accepted, history: [{ actor: me, text: edited ? 'Edited & accepted' : 'Accepted', at: Date.now() }, ...(x.history || [])] } : x)),
+        crimeLists: { ...c.crimeLists, [me]: [rule, ...(c.crimeLists[me] || [])] }
+      };
+      next = addXp(next, me, XP.accept);
+      next = notice(next, { title: edited ? 'Edited and accepted' : 'Accepted with tiny drama', message: `${nameOf(c, me)} accepted "${p.crimeName}"`, target: partner, type: 'proposal' });
+      return activity(next, `${nameOf(c, me)} accepted "${p.crimeName}"`, me);
+    }),
+
+    denyProposal: (proposalId) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p || p.proposedFor !== me || p.status !== 'receiver_won') return c;
+      let next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'denied', deniedAt: Date.now() } : x)) };
+      next = notice(next, { title: 'Proposal denied', message: `${nameOf(c, me)} won the game and denied "${p.crimeName}"`, target: partner, type: 'proposal' });
+      return activity(next, `${nameOf(c, me)} denied "${p.crimeName}" with dramatic dignity`, me);
+    }),
+
+    challengeProposal: (proposalId, gameType) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p || p.proposedFor !== me || p.status !== 'pending') return c;
+      const game = createGame(gameType, me);
+      let next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'game', game } : x)) };
+      next = notice(next, { title: 'Game challenge!', message: `${nameOf(c, me)} wants to fight "${p.crimeName}" with ${game.title}`, target: partner, type: 'game' });
+      return activity(next, `${nameOf(c, me)} challenged "${p.crimeName}" with ${game.title}`, me);
+    }),
+
+    playProposalMove: (proposalId, move) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p?.game || p.game.finished) return c;
+      const players = [p.proposedBy, p.proposedFor];
+      const game = applyGameMove(p.game, me, move, players);
+      if (game === p.game) return c;
+      let status = 'game';
+      let crimeLists = c.crimeLists;
+      if (game.finished && game.winner === p.proposedBy) {
+        status = 'accepted';
+        const rule = { id: createId('r'), crimeName: p.crimeName, rule: p.rule, punishment: p.punishment, punishmentType: p.punishmentType, createdBy: p.proposedBy, acceptedAt: Date.now(), method: 'game' };
+        crimeLists = { ...c.crimeLists, [p.proposedFor]: [rule, ...(c.crimeLists[p.proposedFor] || [])] };
+      } else if (game.finished && game.winner === p.proposedFor) {
+        status = 'receiver_won';
+      }
+      let next = { ...c, crimeLists, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game, status, ...(status === 'accepted' ? { acceptedAt: Date.now() } : {}) } : x)) };
+      next = finishGameRewards(next, game, players);
+      if (game.finished) {
+        const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} for "${p.crimeName}"` : `${game.title} was a draw — play again`;
+        next = notice(next, { title: game.winner ? 'Game over' : 'Draw!', message: text, target: 'both', type: 'game' });
+        next = activity(next, text, game.winner || me);
+      }
+      return next;
+    }),
+
+    replayProposalGame: (proposalId) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p?.game || !p.game.draw) return c;
+      return { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game: createGame(p.game.type, me) } : x)) };
+    }),
+
+    deleteRule: (owner, ruleId) => m((c) => {
+      const rule = c.crimeLists[owner]?.find((r) => r.id === ruleId);
+      if (!rule || rule.createdBy !== me) return c;
+      return activity({ ...c, crimeLists: { ...c.crimeLists, [owner]: c.crimeLists[owner].filter((r) => r.id !== ruleId) } }, `${nameOf(c, me)} deleted the rule "${rule.crimeName}"`, me);
+    }),
+
+    // Casual games ---------------------------------------------------------
+    inviteGame: (gameType) => m((c) => {
+      const game = createGame(gameType, me);
+      const session = { id: createId('g'), invitedBy: me, players: [me, partner], game, createdAt: Date.now() };
+      let next = { ...c, gameSessions: [session, ...c.gameSessions] };
+      next = notice(next, { title: 'Game invite', message: `${nameOf(c, me)} invited you to ${game.title}`, target: partner, type: 'game' });
+      return activity(next, `${nameOf(c, me)} started ${game.title}`, me);
+    }),
+
+    playCasualMove: (sessionId, move) => m((c) => {
+      const s = c.gameSessions.find((x) => x.id === sessionId);
+      if (!s?.game || s.game.finished) return c;
+      const game = applyGameMove(s.game, me, move, s.players);
+      if (game === s.game) return c;
+      let next = { ...c, gameSessions: c.gameSessions.map((x) => (x.id === sessionId ? { ...x, game } : x)) };
+      next = finishGameRewards(next, game, s.players);
+      if (game.finished) {
+        const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} (+1 bonus)` : `${game.title} ended in a draw`;
+        next = notice(next, { title: 'Game over', message: text, target: 'both', type: 'game' });
+        next = activity(next, text, game.winner || me);
+      }
+      return next;
+    }),
+
+    // Crime cart + punishments --------------------------------------------
+    addToCart: (template) => m((c) => {
+      const item = { id: createId('c'), crimeName: template.crimeName, rule: template.rule || '', punishment: template.punishment, punishmentType: template.punishmentType || 'online', createdAt: Date.now() };
+      return { ...c, carts: { ...c.carts, [me]: [item, ...(c.carts[me] || [])] } };
+    }),
+
+    removeFromCart: (itemId) => m((c) => ({ ...c, carts: { ...c.carts, [me]: (c.carts[me] || []).filter((i) => i.id !== itemId) } })),
+
+    submitCart: () => m((c) => {
+      const items = c.carts[me] || [];
+      if (!items.length) return c;
+      const logs = items.map((i) => ({ ...i, id: createId('l'), loggedBy: me, against: partner, status: 'pending', createdAt: Date.now() }));
+      let next = { ...c, carts: { ...c.carts, [me]: [] }, loggedCrimes: [...logs, ...c.loggedCrimes] };
+      next = addXp(next, me, XP.cart);
+      next = notice(next, { title: 'Crimes logged 🚨', message: `${nameOf(c, me)} logged ${logs.length} crime${logs.length > 1 ? 's' : ''} against you`, target: partner, type: 'crime' });
+      return activity(next, `${nameOf(c, me)} logged ${logs.length} crime${logs.length > 1 ? 's' : ''}`, me);
+    }),
+
+    claimDone: (logId) => m((c) => {
+      const log = c.loggedCrimes.find((l) => l.id === logId);
+      if (!log || log.against !== me || !['pending', 'meet_pending'].includes(log.status)) return c;
+      let next = { ...c, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: 'claimed', claimedAt: Date.now() } : l)) };
+      return notice(next, { title: 'Punishment done?', message: `${nameOf(c, me)} says "${log.punishment}" is done. Review it!`, target: log.loggedBy, type: 'punishment' });
+    }),
+
+    reviewDone: (logId, approve) => m((c) => {
+      const log = c.loggedCrimes.find((l) => l.id === logId);
+      if (!log || log.loggedBy !== me || log.status !== 'claimed') return c;
+      let next = { ...c, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: approve ? 'completed' : 'meet_pending', reviewedAt: Date.now() } : l)) };
+      if (approve) {
+        next = addXp(next, log.against, XP.punishmentDone);
+        next = addXp(next, me, XP.reviewer);
+      }
+      next = notice(next, { title: approve ? 'Punishment cleared ✅' : 'Not yet — when we meet', message: `"${log.punishment}" ${approve ? 'was approved' : 'moved to when-we-meet'}`, target: log.against, type: 'punishment' });
+      return activity(next, `${nameOf(c, me)} ${approve ? 'approved' : 'pushed to when-we-meet'} "${log.punishment}"`, me);
+    }),
+
+    useBonus: (logId) => m((c) => {
+      const log = c.loggedCrimes.find((l) => l.id === logId);
+      if (!log || log.against !== me || !isActive(log) || (c.bonus[me] || 0) < 1) return c;
+      let next = { ...c, bonus: { ...c.bonus, [me]: c.bonus[me] - 1 }, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: 'removed_by_bonus', removedAt: Date.now() } : l)) };
+      next = notice(next, { title: 'Bonus used', message: `${nameOf(c, me)} used 1 bonus to skip "${log.punishment}"`, target: partner, type: 'punishment' });
+      return activity(next, `${nameOf(c, me)} used a bonus to escape "${log.punishment}"`, me);
+    }),
+
+    giftBonus: (points, reason) => m((c) => {
+      const pts = Math.max(1, Math.min(10, Number(points) || 1));
+      let next = { ...c, bonus: { ...c.bonus, [partner]: (c.bonus[partner] || 0) + pts } };
+      next = addXp(next, me, XP.bonusGift);
+      next = notice(next, { title: `+${pts} bonus gift 🎁`, message: `${nameOf(c, me)} gifted you ${pts} bonus${reason ? ` — ${reason}` : ''}`, target: partner, type: 'bonus' });
+      return activity(next, `${nameOf(c, me)} gifted ${pts} bonus to ${nameOf(c, partner)}`, me);
+    }),
+
+    // Pick-up lines --------------------------------------------------------
+    sendPickup: (payload) => m((c) => {
+      const line = {
+        id: createId('k'), type: payload.type, author: me, target: partner, text: payload.text,
+        punchline: payload.punchline || '', promptLabel: payload.promptLabel || 'Why?',
+        status: payload.type === 'question' ? 'waiting_prompt' : 'waiting_rating', createdAt: Date.now()
+      };
+      let next = { ...c, pickupLines: [line, ...c.pickupLines] };
+      next = addXp(next, me, XP.pickupSent);
+      return notice(next, { title: 'New pick-up line 💌', message: `${nameOf(c, me)} sent you a line. Rate it!`, target: partner, type: 'pickup' });
+    }),
+
+    revealPickup: (lineId) => m((c) => ({
+      ...c,
+      pickupLines: c.pickupLines.map((l) => (l.id === lineId && l.target === me && l.status === 'waiting_prompt' ? { ...l, status: l.punchline ? 'waiting_rating' : 'waiting_reply', revealedAt: Date.now() } : l))
+    })),
+
+    replyPickup: (lineId, reply) => m((c) => ({
+      ...c,
+      pickupLines: c.pickupLines.map((l) => (l.id === lineId && l.author === me && l.status === 'waiting_reply' ? { ...l, punchline: reply, status: 'waiting_rating' } : l))
+    })),
+
+    ratePickup: (lineId, loved) => m((c) => {
+      const line = c.pickupLines.find((l) => l.id === lineId);
+      if (!line || line.target !== me || line.status !== 'waiting_rating') return c;
+      let next = { ...c, pickupLines: c.pickupLines.map((l) => (l.id === lineId ? { ...l, status: 'rated', loved, ratedAt: Date.now() } : l)) };
+      if (loved) {
+        next = { ...next, bonus: { ...next.bonus, [line.author]: (next.bonus[line.author] || 0) + 1 } };
+        next = addXp(next, line.author, XP.pickupLoved);
+        next = notice(next, { title: 'Line landed! +1 bonus', message: `${nameOf(c, me)} loved your pick-up line`, target: line.author, type: 'pickup' });
+      }
+      return next;
+    }),
+
+    // Dreams (ASEL corner) ---------------------------------------------------
+    setAselLock: (hash) => m((c) => ({ ...c, aselLock: hash ? { hash, setBy: me, at: Date.now() } : null })),
+
+    addDream: (payload) => m((c) => {
+      const dream = { id: createId('d'), ...payload, createdBy: me, updatedAt: Date.now() };
+      let next = { ...c, dreams: [dream, ...c.dreams], dreamHistory: [{ id: createId('h'), dreamId: dream.id, actor: me, field: 'created', at: Date.now() }, ...c.dreamHistory] };
+      next = addXp(next, me, XP.dream);
+      return notice(next, { title: 'New dream 🌙', message: `${nameOf(c, me)} added "${dream.goalName}"`, target: partner, type: 'asel' });
+    }),
+
+    updateDream: (dreamId, patch) => m((c) => {
+      const cur = c.dreams.find((d) => d.id === dreamId);
+      if (!cur) return c;
+      const changed = Object.keys(patch).filter((k) => (cur[k] || '') !== (patch[k] || ''));
+      if (!changed.length) return c;
+      const history = changed.map((field) => ({ id: createId('h'), dreamId, actor: me, field, at: Date.now() }));
+      let next = { ...c, dreams: c.dreams.map((d) => (d.id === dreamId ? { ...d, ...patch, updatedAt: Date.now() } : d)), dreamHistory: [...history, ...c.dreamHistory] };
+      return notice(next, { title: 'Dream updated 🌙', message: `${nameOf(c, me)} updated "${patch.goalName || cur.goalName}"`, target: partner, type: 'asel' });
+    }),
+
+    deleteDream: (dreamId) => m((c) => ({ ...c, dreams: c.dreams.filter((d) => d.id !== dreamId) })),
+
+    // Love note (replaces the old one-way "Why maamOo" quote: both partners can write one)
+    writeLoveNote: (text) => m((c) => {
+      let next = { ...c, loveNotes: { ...c.loveNotes, [me]: { text: text.trim(), updatedAt: Date.now(), seen: false } } };
+      return notice(next, { title: 'Secret love note 💌', message: `${nameOf(c, me)} left you a note. Tap the heart on Home.`, target: partner, type: 'note' });
+    }),
+
+    markLoveNoteSeen: () => updateDoc(doc(db, 'couples', coupleId), { [`loveNotes.${partner}.seen`]: true }).catch(() => {}),
+
+    // Panchayat (AI judge chat) ---------------------------------------------
+    sendPanchayat: (text, kind = 'chat', actor = me) => m((c) => {
+      let next = { ...c, panchayat: [...c.panchayat, { id: createId('m'), actor, text, kind, createdAt: Date.now() }] };
+      if (kind === 'chat') next = notice(next, { title: 'Panchayat ⚖️', message: `${nameOf(c, me)} said something in the panchayat`, target: partner, type: 'naatamai' });
+      return next;
+    }),
+
+    clearPanchayat: () => m((c) => ({ ...c, panchayat: [] })),
+
+    // Gamification helpers used by stories (stories live in a subcollection)
+    rewardStory: () => m((c) => addXp(notice(c, { title: 'New story 📖', message: `${nameOf(c, me)} posted a story`, target: partner, type: 'story' }), me, XP.story))
+  };
+}
+
+export { getGameMeta };

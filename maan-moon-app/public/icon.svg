@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="maamOo">
-  <rect width="128" height="128" rx="30" fill="#fff7ed"/>
-  <circle cx="64" cy="64" r="52" fill="#fff" stroke="#fb3f84" stroke-width="7"/>
-  <path d="M41 54c0-10 12-15 20-7 8-8 20-3 20 7 0 16-20 27-20 27S41 70 41 54Z" fill="#fb3f84"/>
-  <path d="M25 34l4 8 8 4-8 4-4 8-4-8-8-4 8-4 4-8Z" fill="#fbbf24"/>
-  <path d="M101 76l3 6 6 3-6 3-3 6-3-6-6-3 6-3 3-6Z" fill="#fbbf24"/>
-  <text x="64" y="106" text-anchor="middle" font-family="Arial, sans-serif" font-size="18" font-weight="900" fill="#241c1f">maamOo</text>
-</svg>

@@ -1,0 +1,55 @@
+import { Bell, BookOpen, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy } from 'lucide-react';
+import { levelInfo, LEVEL_TITLES, nameOf, XP_PER_LEVEL } from '../lib/couple.js';
+import { Glass, PageHeader, Pill, useMaamoo, XPBar } from '../ui/kit.jsx';
+
+export default function More() {
+  const { couple, me, partner, go, unread, openTour } = useMaamoo();
+  const count = (type) => unread.filter((n) => n.type === type).length;
+  const items = [
+    { id: 'punishments', label: 'Crimes & punishments', sub: 'Crime cart, reviews, bonus', icon: ShoppingCart, tone: 'rose', badge: count('crime') + count('punishment') + count('bonus') },
+    { id: 'pickup', label: 'Pick-up lines', sub: 'Earn bonus by making them blush', icon: MessageCircleHeart, tone: 'lilac', badge: count('pickup') },
+    { id: 'naatamai', label: 'Naatamai', sub: 'AI panchayat for fights', icon: Gavel, tone: 'butter', badge: count('naatamai') },
+    { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, PIN locked', icon: Moon, tone: 'mint', badge: count('asel') },
+    { id: 'notifications', label: 'Notifications', sub: `${unread.length} unread`, icon: Bell, tone: '', badge: unread.length },
+    { id: 'settings', label: 'Settings', sub: 'Profile, love note, account', icon: Cog, tone: '' }
+  ];
+
+  return (
+    <div className="screen">
+      <PageHeader title="More" subtitle="Everything else in your little kingdom" />
+      <div className="more-grid">
+        {items.map((it, i) => {
+          const Icon = it.icon;
+          return (
+            <button key={it.id} className={`glass ${it.tone ? `glass-${it.tone}` : ''} more-tile pop-in`} style={{ animationDelay: `${i * 0.05}s` }} onClick={() => go(it.id)}>
+              <span className="action-ic"><Icon size={20} /></span>
+              <strong>{it.label}</strong>
+              <span className="muted small">{it.sub}</span>
+              {it.badge ? <b className="tile-badge anim-beat">{it.badge}</b> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      <Glass className="card" delay={0.35}>
+        <h2 className="section-title"><Trophy size={18} /> Couple leaderboard</h2>
+        {[me, partner].map((slot) => {
+          const l = levelInfo(couple.stats[slot]?.xp || 0);
+          return (
+            <div key={slot} className="leader">
+              <div className="row between"><strong>{nameOf(couple, slot)}</strong><span className="row tight"><Pill tone={slot === me ? 'lilac' : 'rose'}>LV {l.level}</Pill><span className="muted small">{couple.stats[slot]?.xp || 0} XP</span></span></div>
+              <p className="muted small">{l.title}</p>
+              <XPBar pct={l.pct} />
+            </div>
+          );
+        })}
+        <p className="muted tiny">Best streak: {couple.stats.streak?.best || couple.stats.streak?.count || 0} days · {XP_PER_LEVEL} XP per level · {LEVEL_TITLES.length} titles to unlock</p>
+      </Glass>
+
+      <div className="row">
+        <button className="glass more-mini grow" onClick={openTour}><BookOpen size={16} /> App tour</button>
+        <a className="glass more-mini grow" href={import.meta.env.VITE_PRIVACY_URL || '/privacy.html'} target="_blank" rel="noreferrer"><HeartHandshake size={16} /> Privacy</a>
+      </div>
+    </div>
+  );
+}

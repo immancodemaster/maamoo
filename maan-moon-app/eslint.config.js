@@ -1,43 +1,31 @@
 import js from '@eslint/js';
+import globals from 'globals';
+import reactHooks from 'eslint-plugin-react-hooks';
 
 export default [
-  {
-    ignores: ['dist/**', 'node_modules/**']
-  },
+  { ignores: ['dist/**', 'node_modules/**', 'android/**'] },
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      globals: {
-        BroadcastChannel: 'readonly',
-        document: 'readonly',
-        FormData: 'readonly',
-        localStorage: 'readonly',
-        navigator: 'readonly',
-        window: 'readonly'
-      },
-      parserOptions: {
-        ecmaFeatures: {
-          jsx: true
-        }
-      }
+      globals: { ...globals.browser },
+      parserOptions: { ecmaFeatures: { jsx: true } }
     },
+    plugins: { 'react-hooks': reactHooks },
     rules: {
-      'no-unused-vars': 'off'
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      'no-unused-vars': ['warn', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^[A-Z_]' }]
     }
   },
   {
+    files: ['tests/**/*.js', 'scripts/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } }
+  },
+  {
     files: ['public/sw.js'],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      globals: {
-        caches: 'readonly',
-        fetch: 'readonly',
-        Promise: 'readonly',
-        self: 'readonly'
-      }
-    }
+    languageOptions: { globals: { ...globals.serviceworker } }
   }
 ];

@@ -1,0 +1,79 @@
+# maamOo — Project Status
+
+_Living tracker. Update the date, the board and the changelog every work session. Details and setup live in [HANDOFF.md](./HANDOFF.md)._
+
+**Last updated:** 2026-12-08 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
+
+## Where we are
+
+**Phase: v2 rebuild done → Firebase setup + Play Store closed testing next.**
+
+| Area | State |
+|---|---|
+| Security rules | ✅ Written & tested on emulators — ⏳ **not deployed yet** |
+| Pairing (invite codes) | ✅ Done, tested |
+| Core features (proposals, games, cart, punishments, bonus, pick-up, stories, dreams, panchayat) | ✅ Ported to v2 |
+| Bento + glassy + gamified UI | ✅ Done (XP, levels, streak, confetti, haptics) |
+| Logo (deer + moon) | ✅ App icon, adaptive icon, splash, PWA icons |
+| AI (Naatamai etc.) | ✅ Moved to Firebase AI Logic — ⏳ needs console enable + App Check |
+| Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
+| Privacy policy / delete-account pages | ✅ Written — ⏳ fill `[SUPPORT EMAIL]`, deploy |
+| Play Console | ⏳ Not started |
+| Push notifications | ❌ Not started (v2.1) |
+
+## Next steps (in order)
+
+1. [ ] Rotate/delete the old Gemini API key in Google AI Studio (it was public inside v1).
+2. [ ] Fill `[SUPPORT EMAIL]` in `public/privacy.html` and `public/delete-account.html`.
+3. [ ] `.env` from `.env.example` → `npm run deploy:web` (deploys rules + hosting).
+4. [ ] Both partners: sign up in v2, pair, Settings → Import from old maamOo (`maamoo_001`). Then remove the `rooms` block from `firestore.rules` and redeploy.
+5. [ ] Firebase console → AI Logic → enable Gemini Developer API; set up App Check (debug token for testing).
+6. [ ] Android Studio: first signed `.aab` (back up the keystore!). Decide final package name before upload.
+7. [ ] Play Console: create app, store listing, data safety, content rating, closed test track.
+8. [ ] Recruit **12+ testers** and keep them opted in for **14 days** (college gang).
+9. [ ] Screenshots + 1024×500 feature graphic for the listing.
+10. [ ] Apply for production access.
+
+## Backlog (v2.1+)
+
+- Push notifications (FCM via `@capacitor-firebase/messaging`) for proposals, game turns, love notes.
+- Native App Check with Play Integrity (`@capacitor-firebase/app-check`) so AI works in production Android.
+- Cloud Function referee for hidden-move games (no peeking).
+- Badges/achievements screen (first win, 7-day streak, 10 loved lines…).
+- Weekly "couple report" card to share on Instagram (marketing for college crowd).
+- Friend-gang mode (group rooms) — needs a new data model; parked.
+- Tamil UI language toggle.
+- Dark mode.
+
+## Decisions log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-08 | Public app for any couple, 2-person rooms with invite codes | Play Store target: college students |
+| 2026-12-08 | Remove couple photo logo → deer + moon mascot | Privacy; name = Maan (deer) + Moon |
+| 2026-12-08 | Bento + glassy + gamified style (Imman: "UI apro fix panikalam, recommendation-la poidalam") | Picked from 14 mockups |
+| 2026-12-08 | Capacitor 8 wrapper (not TWA/PWA) | Real app store package, native back button, haptics, share |
+| 2026-12-08 | Firebase AI Logic instead of client API key | Key was leaking in the bundle |
+| 2026-12-08 | Remove Admin role + gender-based rules | Not appropriate for a public couples app |
+| 2026-12-08 | Love notes replace one-way "Why maamOo" quote | Both partners can write one |
+
+## Risks / watch list
+
+- 🔴 Old rules still live in production until step 3 — anyone can read `rooms/*`.
+- 🟠 AI won't work in the Android build until App Check (Play Integrity) is set up.
+- 🟠 14-day closed test can't start until 12 testers are ready — start recruiting now.
+- 🟡 Keystore loss = painful. Back it up the day you create it.
+
+## Changelog
+
+### 2026-12-08 — v2.0.0 rebuild (branch `rebuild`)
+- Full rewrite into `src/lib` + `src/screens` + `src/ui`; deleted the 1,828-line `main.jsx`, `roomStore.js`, `gemini.js`.
+- New data model: `users`, `couples`, `couples/*/stories`, `invites`; transactional writes.
+- New Firestore rules + 8 passing emulator tests (`npm run test:emulators`).
+- Firebase AI Logic for Naatamai judge, AI pick-up lines, AI punishment ideas.
+- Deer + moon mascot, app icons, adaptive icon, splash (light + dark).
+- Bento glassy gamified UI: XP/levels (9 titles), streak, level-up modal, confetti, haptics, animated tiles.
+- New: love notes, couple PIN for ASEL, couple leaderboard, rematch, game scoreboard, v1 import.
+- Capacitor 8 Android project (`com.maamoo.app`, target SDK 36), back-button handling.
+- Privacy policy + account-deletion page; in-app delete account + unpair.
+- Removed Netlify/Vercel configs (Firebase Hosting only).

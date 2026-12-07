@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react';
+import { Bell, Download, Heart, LogOut, Trash2, UserX } from 'lucide-react';
+import { deleteMyAccount, importLegacyRoom, logOut, saveUserProfile, unpairAndDeleteRoom } from '../lib/account.js';
+import { nameOf } from '../lib/couple.js';
+import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { ThemePicker } from './Auth.jsx';
+
+export function Notifications({ onBack }) {
+  const { couple, me, actions } = useMaamoo();
+  const run = useRunner();
+  const list = couple.notifications.filter((n) => n.target === 'both' || n.target === me);
+  const unread = list.filter((n) => !n.readBy?.includes(me)).length;
+  return (
+    <div className="screen">
+      <PageHeader title="Notifications" subtitle={`${unread} unread`} onBack={onBack} right={unread ? <Button variant="ghost" className="sm" onClick={() => run(() => actions.markNotificationsRead())}>Mark all read</Button> : null} />
+      {list.length === 0 ? <EmptyState emoji="🔔" title="All quiet" /> : (
+        <Glass className="card" delay={0.04}>
+          <ul className="notif-list">
+            {list.map((n) => (
+              <li key={n.id} className={n.readBy?.includes(me) ? '' : 'unread'}>
+                <Bell size={16} />
+                <div className="grow"><strong>{n.title}</strong><p className="muted small">{n.message}</p></div>
+                <span className="muted tiny">{timeAgo(n.createdAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </Glass>
+      )}
+    </div>
+  );
+}
+
+export function Settings({ onBack }) {
+  const { couple, me, partner, uid, userDoc, authUser, actions, toast } = useMaamoo();
+  const run = useRunner();
+  const profile = couple.profiles[me] || {};
+  const [nickname, setNickname] = useState(profile.nickname || '');
+  const [theme, setTheme] = useState(profile.theme || 'rose');
+  const [note, setNote] = useState(couple.loveNotes?.[me]?.text || '');
+  const [danger, setDanger] = useState(null);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [legacyId, setLegacyId] = useState('');
+
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+
+  async function saveProfile(e) {
+    e.preventDefault();
+    const clean = nickname.trim().slice(0, 24);
+    if (!clean) return;
+    await run(async () => {
+      await saveUserProfile(uid, { nickname: clean, gender: userDoc?.gender, theme });
+      await actions.updateMyProfile({ nickname: clean, theme });
+    }, { ok: 'Profile saved' });
+  }
+
+  async function doDanger() {
+    setBusy(true);
+    try {
+      if (danger === 'delete') await deleteMyAccount(password, couple);
+      else await unpairAndDeleteRoom(uid, couple);
+    } catch (err) {
+      toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Password thappu.' : err.message, 'error');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="screen">
+      <PageHeader title="Settings" onBack={onBack} />
+
+      <Glass className="card" delay={0.04}>
+        <h2 className="section-title">Your profile</h2>
+        <form className="stack" onSubmit={saveProfile}>
+          <Field label="Nickname"><input value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={24} required /></Field>
+          <Field label="Colour"><ThemePicker value={theme} onChange={setTheme} /></Field>
+          <Button type="submit">Save profile</Button>
+        </form>
+      </Glass>
+
+      <Glass className="card" delay={0.08}>
+        <h2 className="section-title"><Heart size={18} /> Secret love note for {nameOf(couple, partner)}</h2>
+        <p className="muted small">They see a beating heart on Home until they open it.</p>
+        <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="maamOo happens when…" aria-label="Love note" />
+        <Button onClick={() => run(() => actions.writeLoveNote(note), { ok: 'Note hidden 💌' })} disabled={!note.trim()}>Save note</Button>
+      </Glass>
+
+      <Glass className="card" delay={0.12}>
+        <h2 className="section-title"><Download size={18} /> Import from old maamOo</h2>
+        <p className="muted small">Used the first version (room ID like <code>maamoo_001</code>)? Bring your stories, rules, dreams and bonus here. Do it once.</p>
+        <div className="row">
+          <input className="grow" value={legacyId} onChange={(e) => setLegacyId(e.target.value)} placeholder="Old room ID" aria-label="Old room ID" />
+          <Button variant="ghost" disabled={!legacyId.trim() || busy || couple.importedFrom} onClick={async () => {
+            setBusy(true);
+            await run(async () => { const r = await importLegacyRoom(legacyId, couple, uid); toast(`Imported ${r.stories} stories & ${r.proposals} proposals`); }, { celebrate: true });
+            setBusy(false);
+          }}>{couple.importedFrom ? 'Imported ✓' : 'Import'}</Button>
+        </div>
+      </Glass>
+
+      <Glass className="card" delay={0.16}>
+        <h2 className="section-title">Account</h2>
+        <p className="muted small">Signed in as {authUser?.email} · room since {new Date(couple.createdAt).toLocaleDateString()}</p>
+        <Button variant="ghost" onClick={logOut}><LogOut size={16} /> Logout</Button>
+        <Button variant="danger-ghost" onClick={() => setDanger('unpair')}><UserX size={16} /> Unpair & delete our room</Button>
+        <Button variant="danger" onClick={() => setDanger('delete')}><Trash2 size={16} /> Delete my account</Button>
+      </Glass>
+      <p className="muted tiny center">maamOo v{import.meta.env.VITE_APP_VERSION || '2.0.0'} · made with too much cringe</p>
+
+      <Sheet open={Boolean(danger)} onClose={() => { setDanger(null); setPassword(''); }} title={danger === 'delete' ? 'Delete account?' : 'Unpair & delete room?'}>
+        <div className="stack">
+          <p>{danger === 'delete'
+            ? 'This permanently deletes your login, your profile and your shared room (stories, rules, dreams, games) for both of you. This cannot be undone.'
+            : `This deletes your shared room with ${nameOf(couple, partner)} for both of you — stories, rules, dreams, everything. Your accounts stay. This cannot be undone.`}</p>
+          {danger === 'delete' ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : null}
+          <Button variant="danger" disabled={busy || (danger === 'delete' && password.length < 6)} onClick={doDanger}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>
+        </div>
+      </Sheet>
+    </div>
+  );
+}

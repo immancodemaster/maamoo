@@ -3,3 +3,11 @@ dist/
 .env
 .env.local
 *.log
+.env.local
+.env.*.local
+firebase-debug.log
+firestore-debug.log
+*.keystore
+*.jks
+keystore.properties
+.firebase/

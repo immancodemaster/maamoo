@@ -1,46 +1,23 @@
-# MaaN & MoON Webapp
+# maamOo 🦌🌙
 
-Realtime relationship room inspired by the enhancement plan:
+**Being cringe, personally.** A private, playful room for couples — make rules, catch each other's cute "crimes", fight punishments with mini games, earn bonus with pick-up lines, keep a shared diary and let the AI "Naatamai" settle fights.
 
-- Crime CRUD with creator permissions
-- Accept, reject, and challenge approval flow
-- Notification badges
-- Activity feed
-- Memories timeline
-- XP, streaks, and relationship level
-- Optional Firebase sync with local demo fallback
-- PWA manifest and service worker for hosting/install support
-
-## Run Locally
+React + Vite + Firebase, packaged for Android with Capacitor.
 
 ```bash
 npm install
+cp .env.example .env     # add your Firebase web config
 npm run dev
 ```
 
-Open the local URL printed by Vite, usually `http://localhost:5173`.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Local dev server |
+| `npm run lint` / `npm run build` | Checks + production build |
+| `npm run test:emulators` | End-to-end tests against Firebase emulators |
+| `npm run android:sync` | Build web + copy into the Android project |
+| `npm run android:open` | Open in Android Studio |
+| `npm run deploy:web` | Deploy hosting + Firestore rules |
 
-## Firebase Setup
-
-1. Create a Firebase project.
-2. Enable Firestore Database.
-3. Copy `.env.example` to `.env`.
-4. Fill in the Firebase values.
-5. Deploy or adjust `firestore.rules` for your auth model.
-6. Restart `npm run dev`.
-
-When Firebase variables are missing, the app uses browser local storage and cross-tab sync so it can still be tested immediately.
-
-## Host
-
-```bash
-npm run build
-```
-
-Deploy the generated `dist` folder to Vercel, Netlify, or Firebase Hosting.
-
-Included hosting config files:
-
-- `vercel.json`
-- `netlify.toml`
-- `firebase.json`
+- **Handoff / setup / Play Store guide:** [HANDOFF.md](./HANDOFF.md)
+- **Progress tracker:** [STATUS.md](./STATUS.md)

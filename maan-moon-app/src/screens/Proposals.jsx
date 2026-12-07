@@ -1,0 +1,180 @@
+import { useState } from 'react';
+import { Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { nameOf, starterTemplates } from '../lib/couple.js';
+import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { GameChooser, GamePlayer } from './Games.jsx';
+
+const STATUS = {
+  pending: { label: 'Waiting', tone: 'butter' },
+  game: { label: 'Game on', tone: 'lilac' },
+  receiver_won: { label: 'Receiver won', tone: 'mint' },
+  accepted: { label: 'Accepted', tone: 'rose' },
+  denied: { label: 'Denied', tone: '' }
+};
+
+export default function Proposals() {
+  const { couple, me, partner } = useMaamoo();
+  const forMe = couple.proposals.filter((p) => p.proposedFor === me);
+  const sent = couple.proposals.filter((p) => p.proposedBy === me);
+  const waiting = forMe.filter((p) => ['pending', 'receiver_won'].includes(p.status)).length;
+  const [view, setView] = useState(waiting ? 'forme' : 'sent');
+  const [composeOpen, setComposeOpen] = useState(false);
+
+  return (
+    <div className="screen">
+      <PageHeader title="Proposals" subtitle={`Rules & crimes between you and ${nameOf(couple, partner)}`} right={<Button onClick={() => setComposeOpen(true)} className="sm"><Plus size={16} /> New</Button>} />
+      <Segmented value={view} onChange={setView} options={[
+        { value: 'forme', label: 'For me', badge: waiting },
+        { value: 'sent', label: 'Sent' },
+        { value: 'rules', label: 'Rule book' }
+      ]} />
+      {view === 'rules' ? <RuleBook /> : (
+        <div className="stack">
+          {(view === 'forme' ? forMe : sent).length === 0
+            ? <EmptyState emoji={view === 'forme' ? '😇' : '📝'} title={view === 'forme' ? 'Nothing against you!' : 'No proposals sent yet'} text={view === 'forme' ? 'Enjoy the innocence while it lasts.' : 'Catch them in a cute crime and propose a punishment.'} action={view === 'sent' ? <Button onClick={() => setComposeOpen(true)}><Plus size={16} /> Propose</Button> : null} />
+            : (view === 'forme' ? forMe : sent).map((p, i) => <ProposalCard key={p.id} proposal={p} delay={i * 0.04} />)}
+        </div>
+      )}
+      <Sheet open={composeOpen} onClose={() => setComposeOpen(false)} title={`Propose to ${nameOf(couple, partner)}`}>
+        <ComposeProposal onDone={() => { setComposeOpen(false); setView('sent'); }} />
+      </Sheet>
+    </div>
+  );
+}
+
+export function ComposeProposal({ onDone }) {
+  const { actions, toast } = useMaamoo();
+  const run = useRunner();
+  const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiMode, setAiMode] = useState('funny');
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function aiSuggest() {
+    if (!form.crimeName.trim()) return;
+    setAiBusy(true);
+    try {
+      const text = await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode);
+      setForm((f) => ({ ...f, punishment: text.slice(0, 160) }));
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally { setAiBusy(false); }
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    const ok = await run(() => actions.propose({
+      crimeName: form.crimeName.trim().slice(0, 60), rule: form.rule.trim().slice(0, 200),
+      punishment: form.punishment.trim().slice(0, 200), punishmentType: form.punishmentType, severity: form.severity
+    }), { ok: 'Proposal sent', xp: 5 });
+    if (ok) onDone?.();
+  }
+
+  return (
+    <form className="stack" onSubmit={submit}>
+      <div className="chips-scroll">
+        {starterTemplates.map((t) => (
+          <button type="button" key={t.crimeName} className="chip" onClick={() => setForm((f) => ({ ...f, ...t }))}>{t.crimeName}</button>
+        ))}
+      </div>
+      <Field label="Crime"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Called me bro" required /></Field>
+      <Field label="The rule"><input value={form.rule} onChange={set('rule')} maxLength={200} placeholder="Use my nickname, not bro" required /></Field>
+      <Field label="Punishment">
+        <textarea value={form.punishment} onChange={set('punishment')} maxLength={200} rows={2} placeholder="Send one sweet voice note" required />
+      </Field>
+      <div className="ai-row">
+        <select value={aiMode} onChange={(e) => setAiMode(e.target.value)} aria-label="Suggestion style">
+          <option value="funny">Funny</option><option value="romantic">Romantic</option><option value="savage">Savage</option><option value="soft">Soft</option>
+        </select>
+        <Button type="button" variant="ghost" onClick={aiSuggest} disabled={aiBusy || !form.crimeName.trim()}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Thinking…' : 'AI suggest'}</Button>
+      </div>
+      <div className="row">
+        <Field label="Where">
+          <select value={form.punishmentType} onChange={set('punishmentType')}><option value="online">Online</option><option value="offline">When we meet</option></select>
+        </Field>
+        <Field label="Severity">
+          <select value={form.severity} onChange={set('severity')}><option value="minor">Minor</option><option value="medium">Medium</option><option value="major">Major</option></select>
+        </Field>
+      </div>
+      <Button type="submit"><Sparkles size={16} /> Send proposal · +5 XP</Button>
+    </form>
+  );
+}
+
+export function ProposalCard({ proposal: p, delay = 0 }) {
+  const { couple, me, actions } = useMaamoo();
+  const run = useRunner();
+  const [chooser, setChooser] = useState(false);
+  const [edit, setEdit] = useState(p.punishment);
+  const isReceiver = p.proposedFor === me;
+  const st = STATUS[p.status] || STATUS.pending;
+  const players = [p.proposedBy, p.proposedFor];
+
+  return (
+    <Glass className="card" delay={delay}>
+      <div className="row between">
+        <Pill tone={st.tone}>{st.label}</Pill>
+        <span className="muted small">{nameOf(couple, p.proposedBy)} → {nameOf(couple, p.proposedFor)} · {timeAgo(p.createdAt)}</span>
+      </div>
+      <h3>{p.crimeName}</h3>
+      {p.rule ? <p className="muted">{p.rule}</p> : null}
+      <div className="punish"><span>⚖️</span><strong>{p.punishment}</strong><Pill>{p.punishmentType === 'offline' ? 'when we meet' : 'online'}</Pill></div>
+
+      {p.game && (p.status === 'game' || p.game.finished) ? (
+        <GamePlayer game={p.game} players={players} onMove={(mv) => run(() => actions.playProposalMove(p.id, mv), { ok: null })} onReplay={() => run(() => actions.replayProposalGame(p.id))} />
+      ) : null}
+
+      {isReceiver && p.status === 'pending' ? (
+        <div className="row">
+          <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted with tiny drama', xp: 20, celebrate: true })}>Accept</Button>
+          <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Fight with a game</Button>
+        </div>
+      ) : null}
+
+      {isReceiver && p.status === 'receiver_won' ? (
+        <div className="win-box">
+          <strong>🏆 You won! Choose the twist:</strong>
+          <Field label="Edit punishment"><input value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={200} /></Field>
+          <div className="row wrap">
+            <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted original', xp: 20, celebrate: true })}>Accept original</Button>
+            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Edited and accepted', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
+            <Button variant="danger" className="grow" onClick={() => run(() => actions.denyProposal(p.id), { ok: 'Denied with dramatic dignity' })}>Deny</Button>
+          </div>
+        </div>
+      ) : null}
+
+      {!isReceiver && p.status === 'pending' ? <p className="muted small">Waiting for {nameOf(couple, p.proposedFor)} to accept or fight…</p> : null}
+      {!isReceiver && p.status === 'receiver_won' ? <p className="muted small">{nameOf(couple, p.proposedFor)} won the game and is deciding your fate 😬</p> : null}
+
+      <Sheet open={chooser} onClose={() => setChooser(false)} title="Pick your weapon ⚔️">
+        <p className="muted small">Win and you can edit or deny the punishment. Lose and it's accepted.</p>
+        <GameChooser onChoose={(type) => { setChooser(false); run(() => actions.challengeProposal(p.id, type), { ok: 'Game on!' }); }} />
+      </Sheet>
+    </Glass>
+  );
+}
+
+function RuleBook() {
+  const { couple, me, partner, actions } = useMaamoo();
+  const run = useRunner();
+  const sections = [[me, `${nameOf(couple, me)}'s rules (you follow)`], [partner, `${nameOf(couple, partner)}'s rules`]];
+  return (
+    <div className="stack">
+      {sections.map(([slot, title]) => (
+        <Glass key={slot} className="card">
+          <h2 className="section-title">{title}</h2>
+          {(couple.crimeLists[slot] || []).length === 0 ? <p className="muted small">No accepted rules yet.</p> : (
+            <ul className="rule-list">
+              {couple.crimeLists[slot].map((r) => (
+                <li key={r.id}>
+                  <div className="grow"><strong>{r.crimeName}</strong><p className="muted small">{r.rule}</p><p className="small">⚖️ {r.punishment}</p></div>
+                  {r.createdBy === me ? <button className="icon-btn danger" aria-label={`Delete rule ${r.crimeName}`} onClick={() => run(() => actions.deleteRule(slot, r.id), { ok: 'Rule deleted' })}><Trash2 size={16} /></button> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Glass>
+      ))}
+    </div>
+  );
+}

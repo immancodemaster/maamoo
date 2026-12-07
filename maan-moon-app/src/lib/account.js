@@ -1,0 +1,179 @@
+// Auth, user profile, pairing (invite codes) and account deletion.
+import {
+  createUserWithEmailAndPassword, deleteUser, EmailAuthProvider, onAuthStateChanged,
+  reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut
+} from 'firebase/auth';
+import {
+  arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
+} from 'firebase/firestore';
+import { auth, db } from './firebase.js';
+import { createId, emptyCouple, normalizeCouple } from './couple.js';
+
+const notReady = () => new Error('Firebase is not configured. Copy .env.example to .env and fill in your Firebase keys.');
+
+export function watchAuth(callback) {
+  if (!auth) { callback(null); return () => {}; }
+  return onAuthStateChanged(auth, callback);
+}
+
+export function watchUserDoc(uid, callback) {
+  return onSnapshot(doc(db, 'users', uid), (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+}
+
+export async function signUp(email, password) {
+  if (!auth) throw notReady();
+  return createUserWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export async function logIn(email, password) {
+  if (!auth) throw notReady();
+  return signInWithEmailAndPassword(auth, email.trim(), password);
+}
+
+export const logOut = () => (auth ? signOut(auth) : Promise.resolve());
+
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
+
+export async function saveUserProfile(uid, { nickname, gender, theme }) {
+  const clean = String(nickname || '').trim().slice(0, 24);
+  if (!clean) throw new Error('Nickname venum!');
+  await setDoc(doc(db, 'users', uid), { nickname: clean, gender: gender || 'other', theme: theme || 'rose', updatedAt: Date.now() }, { merge: true });
+}
+
+// ---------- pairing ----------
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I confusion
+const makeCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
+
+export async function createCouple(user, userDoc) {
+  const coupleId = createId('couple');
+  const profile = { nickname: userDoc.nickname, gender: userDoc.gender || 'other', theme: userDoc.theme || 'rose' };
+  await setDoc(doc(db, 'couples', coupleId), emptyCouple(user.uid, profile));
+  await updateDoc(doc(db, 'users', user.uid), { coupleId });
+  await createInvite(coupleId, user.uid);
+  return coupleId;
+}
+
+export async function createInvite(coupleId, uid) {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const code = makeCode();
+    try {
+      // setDoc on an existing code is an "update", which the rules forbid → retry with a new code.
+      await setDoc(doc(db, 'invites', code), { coupleId, createdBy: uid, createdAt: Date.now() });
+      await updateDoc(doc(db, 'couples', coupleId), { inviteCode: code });
+      return code;
+    } catch (error) {
+      if (attempt === 4) throw error;
+    }
+  }
+  return null;
+}
+
+export async function joinWithCode(user, userDoc, rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 6) throw new Error('Invite code 6 letters irukkanum.');
+  const invite = await getDoc(doc(db, 'invites', code));
+  if (!invite.exists()) throw new Error('Indha code kedaikkala. Partner kitta check pannunga.');
+  const { coupleId } = invite.data();
+  const profile = { nickname: userDoc.nickname, gender: userDoc.gender || 'other', theme: userDoc.theme || 'rose' };
+  try {
+    // We can't read the room before joining (rules), so this is a blind, rule-checked update:
+    // allowed only when the room has exactly one member and we add ourselves as partnerB.
+    await updateDoc(doc(db, 'couples', coupleId), {
+      members: arrayUnion(user.uid),
+      'slots.partnerB': user.uid,
+      'profiles.partnerB': profile,
+      updatedAt: Date.now()
+    });
+  } catch {
+    throw new Error('Indha room already full aagiduchu, illa code expire aagiduchu.');
+  }
+  await updateDoc(doc(db, 'users', user.uid), { coupleId });
+  await deleteDoc(doc(db, 'invites', code)).catch(() => {});
+  return coupleId;
+}
+
+export async function cancelInvite(code) {
+  if (code) await deleteDoc(doc(db, 'invites', code)).catch(() => {});
+}
+
+// ---------- deletion ----------
+async function deleteCoupleData(coupleId, inviteCode) {
+  const stories = await getDocs(collection(db, 'couples', coupleId, 'stories'));
+  let batch = writeBatch(db);
+  let count = 0;
+  for (const story of stories.docs) {
+    batch.delete(story.ref);
+    count += 1;
+    if (count % 400 === 0) { await batch.commit(); batch = writeBatch(db); }
+  }
+  await batch.commit();
+  await cancelInvite(inviteCode);
+  await deleteDoc(doc(db, 'couples', coupleId));
+}
+
+// Unpair: deletes the shared room for both partners (stories, rules, dreams…). Accounts stay.
+export async function unpairAndDeleteRoom(uid, couple) {
+  if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode);
+  await updateDoc(doc(db, 'users', uid), { coupleId: null });
+}
+
+// Google Play requires in-app account deletion. Deletes room + profile + login.
+export async function deleteMyAccount(password, couple) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Not signed in.');
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode).catch(() => {});
+  await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
+  await deleteUser(user);
+}
+
+// ---------- one-time import from the old single-document "rooms" app ----------
+export async function importLegacyRoom(roomId, couple, myUid) {
+  const snap = await getDoc(doc(db, 'rooms', roomId.trim()));
+  if (!snap.exists()) throw new Error('Old room kedaikkala. Room ID correct-aa?');
+  const old = snap.data();
+  const oldSlots = old.partnerSlots || {};
+  // Map old slot → new slot using the uid (same Firebase project = same accounts).
+  const slotMap = {};
+  ['partnerA', 'partnerB'].forEach((oldSlot) => {
+    const uid = oldSlots[oldSlot];
+    const newSlot = Object.keys(couple.slots).find((s) => couple.slots[s] === uid);
+    if (newSlot) slotMap[oldSlot] = newSlot;
+  });
+  if (!Object.keys(slotMap).length) throw new Error('Indha old room-la unga account illa.');
+  ['partnerA', 'partnerB'].forEach((s) => { if (!slotMap[s]) slotMap[s] = Object.values(slotMap)[0] === 'partnerA' ? 'partnerB' : 'partnerA'; });
+  const ms = (v) => (v === 'maan' ? slotMap.partnerA : v === 'moon' ? slotMap.partnerB : slotMap[v] || v);
+  const fix = (item) => {
+    const out = { ...item };
+    ['proposedBy', 'proposedFor', 'createdBy', 'loggedBy', 'against', 'author', 'target', 'actor'].forEach((k) => { if (out[k]) out[k] = ms(out[k]); });
+    delete out.game;
+    if (out.status === 'game') out.status = 'pending';
+    if (out.status === 'claimed_completed') out.status = 'claimed';
+    return out;
+  };
+  const ref = doc(db, 'couples', couple.id);
+  const current = normalizeCouple((await getDoc(ref)).data());
+  const remapLists = (obj = {}) => ({
+    partnerA: [...(current.crimeLists.partnerA || []), ...((obj[Object.keys(slotMap).find((k) => slotMap[k] === 'partnerA')] || []).map(fix))],
+    partnerB: [...(current.crimeLists.partnerB || []), ...((obj[Object.keys(slotMap).find((k) => slotMap[k] === 'partnerB')] || []).map(fix))]
+  });
+  await updateDoc(ref, {
+    proposals: [...current.proposals, ...(old.proposals || []).filter((p) => !p.id?.includes('seed')).map(fix)],
+    crimeLists: remapLists(old.crimeLists),
+    loggedCrimes: [...current.loggedCrimes, ...(old.loggedCrimes || []).filter((p) => !p.id?.includes('seed')).map(fix)],
+    pickupLines: [...current.pickupLines, ...(old.pickupLines || []).filter((p) => !p.id?.includes('seed')).map((l) => ({ ...fix(l), loved: l.rating === 'positive', punchline: l.punchline || l.reply || '' }))],
+    dreams: [...current.dreams, ...(old.dreams || [])],
+    bonus: { partnerA: (current.bonus.partnerA || 0) + (old.bonus?.[Object.keys(slotMap).find((k) => slotMap[k] === 'partnerA')] || 0), partnerB: (current.bonus.partnerB || 0) + (old.bonus?.[Object.keys(slotMap).find((k) => slotMap[k] === 'partnerB')] || 0) },
+    importedFrom: roomId,
+    updatedAt: Date.now()
+  });
+  const stories = (old.stories || []).filter((s) => !s.id?.includes('seed'));
+  for (let i = 0; i < stories.length; i += 400) {
+    const batch = writeBatch(db);
+    stories.slice(i, i + 400).forEach((s) => {
+      batch.set(doc(db, 'couples', couple.id, 'stories', s.id || createId('s')), { author: ms(s.author), authorUid: myUid, mood: String(s.mood || '').slice(0, 40), text: String(s.text || '').slice(0, 2000), createdAt: s.createdAt || Date.now(), reactions: {} });
+    });
+    await batch.commit();
+  }
+  return { stories: stories.length, proposals: (old.proposals || []).length };
+}
