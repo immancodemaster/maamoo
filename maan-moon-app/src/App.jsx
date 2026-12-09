@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookHeart, Gamepad2, Home as HomeIcon, LayoutGrid, MessagesSquare } from 'lucide-react';
 import { firebaseReady } from './lib/firebase.js';
 import { watchAuth, watchUserDoc } from './lib/account.js';
-import { levelInfo, makeActions, otherSlot, slotForUid, subscribeCouple } from './lib/couple.js';
+import { currentStreak, levelInfo, makeActions, nameOf, otherSlot, slotForUid, subscribeCouple } from './lib/couple.js';
+import { ensureFriendCode, publishPublicProfile, watchFriendships } from './lib/friends.js';
+import { bondTitle } from './lib/relations.js';
 import { Blobs, buzz, Confetti, DeerMoon, MaamooContext, ToastRack, useToasts, Wordmark } from './ui/kit.jsx';
 import { AuthScreen, PairScreen, ProfileSetup, WaitingForPartner } from './screens/Auth.jsx';
 import Home from './screens/Home.jsx';
@@ -15,6 +17,7 @@ import Pickup from './screens/Pickup.jsx';
 import Naatamai from './screens/Naatamai.jsx';
 import Dreams from './screens/Dreams.jsx';
 import { Notifications, Settings } from './screens/Settings.jsx';
+import Friends, { pokesSeenAt } from './screens/Friends.jsx';
 import Tour from './screens/Tour.jsx';
 
 const TABS = [
@@ -25,7 +28,7 @@ const TABS = [
   { id: 'more', label: 'More', icon: LayoutGrid }
 ];
 
-const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings };
+const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends };
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -95,6 +98,23 @@ function Room({ couple, base }) {
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
   }, [actions]);
 
+  // friends: my friend code + the small public card my friends can see
+  const [friendships, setFriendships] = useState([]);
+  const [pokeSeen, setPokeSeen] = useState(() => pokesSeenAt(uid));
+  useEffect(() => watchFriendships(uid, setFriendships), [uid]);
+  const friendCode = base.userDoc?.friendCode || null;
+  useEffect(() => { if (!friendCode) ensureFriendCode(uid, base.userDoc).catch(() => {}); }, [friendCode, uid, base.userDoc]);
+  const card = useMemo(() => {
+    const xp = couple.stats?.[me]?.xp || 0;
+    const bond = bondTitle(couple.profiles?.[me]?.relation, couple.profiles?.[partner]?.relation);
+    return JSON.stringify({
+      nickname: nameOf(couple, me), theme: couple.profiles?.[me]?.theme || 'rose', friendCode,
+      bond: { ...bond, partnerNickname: nameOf(couple, partner) },
+      xp, level: levelInfo(xp).level, streak: currentStreak(couple.stats?.streak), bestStreak: couple.stats?.streak?.best || 0
+    });
+  }, [couple, me, partner, friendCode]);
+  useEffect(() => { publishPublicProfile(uid, JSON.parse(card)).catch(() => {}); }, [card, uid]);
+
   // colour theme from my profile
   const myTheme = couple.profiles?.[me]?.theme || 'rose';
   useEffect(() => { document.documentElement.dataset.theme = myTheme; }, [myTheme]);
@@ -135,9 +155,10 @@ function Room({ couple, base }) {
       .filter((x) => { const g = x.game; return g.type === 'tictactoe' || g.type === 'ludo' ? g.turn === me : !g.moves?.[me]; }).length,
     stories: unread.filter((n) => n.type === 'story').length,
     more: unread.filter((n) => !['story', 'proposal', 'game'].includes(n.type)).length
+      + friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length
   };
 
-  const ctx = { ...base, couple, me, partner, uid, actions, go, unread, openTour: () => setTourOpen(true) };
+  const ctx = { ...base, couple, me, partner, uid, actions, go, unread, friendships, pokeSeen, setPokeSeen, openTour: () => setTourOpen(true) };
   const SubPage = sub ? SUBPAGES[sub] : null;
   const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
   const Screen = screens[tab];

@@ -28,7 +28,7 @@ export default function Dreams({ onBack }) {
   if (!unlocked) {
     return (
       <div className="screen">
-        <PageHeader title="ASEL corner 🌙" subtitle="Future dreams, locked with your couple PIN" onBack={onBack} />
+        <PageHeader title="ASEL corner 🌙" subtitle="Future dreams, locked with your room PIN" onBack={onBack} />
         <Glass className="card center lock-card" delay={0.05}>
           <Lock size={36} className="anim-wiggle-slow" />
           <form className="stack" onSubmit={unlock}>
@@ -80,7 +80,7 @@ export default function Dreams({ onBack }) {
         ) : null}
       </Sheet>
 
-      <Sheet open={lockSheet} onClose={() => setLockSheet(false)} title="Couple PIN">
+      <Sheet open={lockSheet} onClose={() => setLockSheet(false)} title="Room PIN">
         <form className="stack" onSubmit={async (e) => {
           e.preventDefault();
           const p = String(new FormData(e.currentTarget).get('pin') || '');

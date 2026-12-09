@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Copy, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus } from 'lucide-react';
 import { createCouple, deleteMyAccount, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
+import { cleanRelation, MAX_CUSTOM_RELATION, relationInfo, RELATIONS } from '../lib/relations.js';
 import { Button, DeerMoon, Field, Glass, Segmented, Sheet, useMaamoo, Wordmark } from '../ui/kit.jsx';
 
 export const THEMES = [
@@ -131,19 +132,44 @@ export function ProfileSetup() {
   );
 }
 
+// "Who is this person to you?" Each person answers for themselves; answers can differ.
+export function RelationPicker({ value, onChange, name = 'them' }) {
+  const type = value?.type || null;
+  return (
+    <div className="stack">
+      <div className="relation-picker" role="radiogroup" aria-label={`What is ${name} to you?`}>
+        {RELATIONS.map((r) => (
+          <button type="button" key={r.value} role="radio" aria-checked={type === r.value} className={type === r.value ? 'active' : ''}
+            onClick={() => onChange(r.value === 'custom' ? { type: 'custom', label: value?.type === 'custom' ? value.label : '' } : { type: r.value })}>
+            <span className="rel-emoji">{r.emoji}</span>
+            <strong>{r.label}</strong>
+            <span className="muted tiny">{r.hint}</span>
+          </button>
+        ))}
+      </div>
+      {type === 'custom' ? (
+        <input value={value.label || ''} maxLength={MAX_CUSTOM_RELATION} placeholder="Partner in crime, Chellakutty, Rival…" aria-label="Your own word"
+          onChange={(e) => onChange({ type: 'custom', label: e.target.value })} />
+      ) : null}
+    </div>
+  );
+}
+
 export function PairScreen({ roomGone }) {
   const { authUser, userDoc, toast } = useMaamoo();
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState('');
+  const [relation, setRelation] = useState(null);
+  const ready = Boolean(cleanRelation(relation));
 
   async function create() {
     setBusy(true);
-    try { await createCouple(authUser, userDoc); } catch (err) { toast(err.message, 'error'); setBusy(false); }
+    try { await createCouple(authUser, userDoc, relation); } catch (err) { toast(err.message, 'error'); setBusy(false); }
   }
   async function join(e) {
     e.preventDefault();
     setBusy(true);
-    try { await joinWithCode(authUser, userDoc, code); } catch (err) { toast(err.message, 'error'); setBusy(false); }
+    try { await joinWithCode(authUser, userDoc, code, relation); } catch (err) { toast(err.message, 'error'); setBusy(false); }
   }
 
   return (
@@ -151,23 +177,30 @@ export function PairScreen({ roomGone }) {
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
         <h1 className="hero-title">Hi {userDoc.nickname}!</h1>
-        <p className="muted">{roomGone ? 'Your old room was deleted by your partner. Start a new one or join theirs.' : 'Connect with your partner to open your private room.'}</p>
+        <p className="muted">{roomGone ? 'Your old room was deleted. Start a new one or join theirs.' : 'Lover, best friend, annan, thangachi, or someone you just can\'t name. Make a private room with your one special person.'}</p>
       </div>
-      <Glass className="pair-card" delay={0.08}>
+      <Glass className="pair-card" delay={0.04}>
+        <div className="pair-icon"><Sparkles size={22} /></div>
+        <h2>Step 1 · Avanga unga-ku yaaru?</h2>
+        <p className="muted small">Your pick, only from your side. They choose theirs when they join. Rendum same ah irukanum nu avasiyam illa 😉</p>
+        <RelationPicker value={relation} onChange={setRelation} />
+      </Glass>
+      <Glass className={`pair-card ${ready ? '' : 'dim'}`} delay={0.1}>
         <div className="pair-icon"><HeartIcon size={22} /></div>
-        <h2>Start a new room</h2>
-        <p className="muted">You get a 6-letter invite code to send your partner.</p>
-        <Button onClick={create} disabled={busy}>Create our room</Button>
+        <h2>Step 2 · Start a new room</h2>
+        <p className="muted">You get a 6-letter invite code to send them.</p>
+        <Button onClick={create} disabled={busy || !ready}>Create our room</Button>
       </Glass>
       <div className="or">or</div>
-      <Glass className="pair-card" delay={0.16}>
+      <Glass className={`pair-card ${ready ? '' : 'dim'}`} delay={0.16}>
         <div className="pair-icon lilac"><UserPlus size={22} /></div>
-        <h2>Join your partner</h2>
+        <h2>Step 2 · Join with their code</h2>
         <form className="stack" onSubmit={join}>
           <input className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={6} placeholder="ABC123" aria-label="Invite code" autoCapitalize="characters" />
-          <Button type="submit" variant="dark" disabled={busy || code.trim().length !== 6}>Join room</Button>
+          <Button type="submit" variant="dark" disabled={busy || !ready || code.trim().length !== 6}>Join room</Button>
         </form>
       </Glass>
+      {!ready ? <p className="muted small center">Pick step 1 first.</p> : null}
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
       <DeleteAccountLink />
     </div>
@@ -204,7 +237,8 @@ export function DeleteAccountLink({ couple = null }) {
 export function WaitingForPartner({ couple }) {
   const { authUser, toast } = useMaamoo();
   const code = couple.inviteCode;
-  const shareText = `Join me on maamOo 💘 Our room code: ${code}`;
+  const rel = relationInfo(couple.profiles.partnerA?.relation);
+  const shareText = `Join me on maamOo ${rel?.emoji || '💘'} Our room code: ${code}`;
 
   async function share() {
     try {
@@ -222,8 +256,8 @@ export function WaitingForPartner({ couple }) {
     <div className="auth-screen" data-theme={couple.profiles.partnerA?.theme}>
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
-        <h1 className="hero-title">Waiting for your partner…</h1>
-        <p className="muted">Send them this code. They create an account and tap <b>Join</b>.</p>
+        <h1 className="hero-title">Waiting for your {rel ? rel.label.toLowerCase() : 'partner'}…</h1>
+        <p className="muted">Send them this code. They create an account, pick what you are to them, and tap <b>Join</b>.</p>
       </div>
       <Glass className="code-card" delay={0.1}>
         <div className="code-display anim-beat-soft" aria-label={`Invite code ${code}`}>{code || '······'}</div>

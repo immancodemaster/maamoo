@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Bell, Gamepad2, MessageCircleHeart, Plus, ShoppingCart } from 'lucide-react';
 import { currentStreak, isActivePunishment, levelInfo, nameOf } from '../lib/couple.js';
 import { Avatar, Button, Coin, DeerMoon, Flame, Glass, Heart, IconButton, isOnline, presenceText, Sheet, timeAgo, useMaamoo, useRunner, Wordmark, XPBar } from '../ui/kit.jsx';
+import { bondTitle, relationInfo } from '../lib/relations.js';
 import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
 
@@ -33,6 +34,9 @@ export default function Home() {
   const partnerNote = couple.loveNotes?.[partner];
   const freshNote = partnerNote?.text && !partnerNote.seen;
   const segments = Math.min(5, stats.active);
+  const myRel = relationInfo(couple.profiles[me]?.relation);
+  const theirRel = relationInfo(couple.profiles[partner]?.relation);
+  const bond = bondTitle(couple.profiles[me]?.relation, couple.profiles[partner]?.relation);
 
   return (
     <div className="screen home">
@@ -50,6 +54,13 @@ export default function Home() {
           <span className={`dot ${isOnline(couple.presence?.[partner]) ? 'dot-on' : ''}`} />
           {nameOf(couple, partner)} is {presenceText(couple.presence?.[partner])}
         </p>
+        <button className="bond-line small" onClick={() => go('settings')} aria-label="Change what they are to you">
+          <span className="chip glass-chip">{bond.emoji} {bond.title}</span>
+          <span className="muted">
+            {myRel ? <>For you, {nameOf(couple, partner)} is <b>{myRel.emoji} {myRel.label}</b></> : <u>Set what {nameOf(couple, partner)} is to you</u>}
+            {theirRel ? <> · for them, you are <b>{theirRel.emoji} {theirRel.label}</b></> : null}
+          </span>
+        </button>
       </section>
 
       <Glass className="xp-card" delay={0.12}>

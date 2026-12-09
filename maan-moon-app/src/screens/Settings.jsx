@@ -3,7 +3,8 @@ import { Bell, Download, Heart, LogOut, Trash2, UserX } from 'lucide-react';
 import { deleteMyAccount, importLegacyRoom, logOut, saveUserProfile, unpairAndDeleteRoom } from '../lib/account.js';
 import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
-import { ThemePicker } from './Auth.jsx';
+import { cleanRelation } from '../lib/relations.js';
+import { RelationPicker, ThemePicker } from './Auth.jsx';
 
 export function Notifications({ onBack }) {
   const { couple, me, actions } = useMaamoo();
@@ -41,6 +42,8 @@ export function Settings({ onBack }) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [legacyId, setLegacyId] = useState('');
+  const [relation, setRelation] = useState(profile.relation || null);
+  const relationChanged = JSON.stringify(cleanRelation(relation)) !== JSON.stringify(profile.relation || null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -78,6 +81,13 @@ export function Settings({ onBack }) {
         </form>
       </Glass>
 
+      <Glass className="card" delay={0.06}>
+        <h2 className="section-title">What is {nameOf(couple, partner)} to you?</h2>
+        <p className="muted small">Only your side. {nameOf(couple, partner)} sets theirs. They can be different, adhu thappu illa.</p>
+        <RelationPicker value={relation} onChange={setRelation} name={nameOf(couple, partner)} />
+        <Button disabled={!cleanRelation(relation) || !relationChanged} onClick={() => run(() => actions.updateMyProfile({ relation: cleanRelation(relation) }), { ok: 'Relationship saved' })}>Save</Button>
+      </Glass>
+
       <Glass className="card" delay={0.08}>
         <h2 className="section-title"><Heart size={18} /> Secret love note for {nameOf(couple, partner)}</h2>
         <p className="muted small">They see a beating heart on Home until they open it.</p>
@@ -110,7 +120,7 @@ export function Settings({ onBack }) {
       <Sheet open={Boolean(danger)} onClose={() => { setDanger(null); setPassword(''); }} title={danger === 'delete' ? 'Delete account?' : 'Unpair & delete room?'}>
         <div className="stack">
           <p>{danger === 'delete'
-            ? 'This permanently deletes your login, your profile and your shared room (stories, rules, dreams, games) for both of you. This cannot be undone.'
+            ? 'This permanently deletes your login, your profile, your friends list and your shared room (stories, rules, dreams, games) for both of you. This cannot be undone.'
             : `This deletes your shared room with ${nameOf(couple, partner)} for both of you — stories, rules, dreams, everything. Your accounts stay. This cannot be undone.`}</p>
           {danger === 'delete' ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : null}
           <Button variant="danger" disabled={busy || (danger === 'delete' && password.length < 6)} onClick={doDanger}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>

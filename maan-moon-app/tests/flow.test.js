@@ -1,11 +1,12 @@
 // End-to-end test of the data layer + security rules against the Firebase emulators.
 // Run: npm run test:emulators   (starts auth+firestore emulators and runs this file)
 import { describe, expect, it } from 'vitest';
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../src/lib/firebase.js';
 import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, signUp, unpairAndDeleteRoom } from '../src/lib/account.js';
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
+import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
 const stamp = Date.now();
 const A = { email: `a${stamp}@test.dev`, password: 'secret123', nickname: 'Kutty' };
@@ -22,7 +23,8 @@ describe('maamOo flow', () => {
   it('A signs up and creates a room with an invite code', async () => {
     const { user } = await signUp(A.email, A.password);
     await saveUserProfile(user.uid, A);
-    coupleId = await createCouple(user, { nickname: A.nickname, theme: 'rose' });
+    await expect(createCouple(user, { nickname: A.nickname, theme: 'rose' }, null)).rejects.toThrow();
+    coupleId = await createCouple(user, { nickname: A.nickname, theme: 'rose' }, { type: 'lover' });
     const c = await load();
     expect(c.members).toEqual([user.uid]);
     code = c.inviteCode;
@@ -40,12 +42,14 @@ describe('maamOo flow', () => {
   it('B joins with the code; the room is then closed to others', async () => {
     const { user } = await signUp(B.email, B.password);
     await saveUserProfile(user.uid, B);
-    await joinWithCode(user, { nickname: B.nickname }, code);
+    await joinWithCode(user, { nickname: B.nickname }, code, { type: 'custom', label: '  Rival  ' });
     const c = await load();
+    expect(c.profiles.partnerA.relation).toEqual({ type: 'lover' });
+    expect(c.profiles.partnerB.relation).toEqual({ type: 'custom', label: 'Rival' });
     expect(c.members).toHaveLength(2);
     expect(c.slots.partnerB).toBe(user.uid);
     await as(C);
-    await expect(joinWithCode(auth.currentUser, { nickname: C.nickname }, code)).rejects.toThrow();
+    await expect(joinWithCode(auth.currentUser, { nickname: C.nickname }, code, { type: 'bestie' })).rejects.toThrow();
     await denied(() => updateDoc(doc(db, 'couples', coupleId), { members: [...c.members, auth.currentUser.uid] }));
   });
 
@@ -139,10 +143,63 @@ describe('maamOo flow', () => {
     expect(c.proposals.find((x) => x.id === p.id).status).toBe('pending');
   });
 
+  it('each person can change only their own relationship', async () => {
+    await as(B);
+    await makeActions(coupleId, 'partnerB').updateMyProfile({ relation: { type: 'special' } });
+    const c = await load();
+    expect(c.profiles.partnerB.relation).toEqual({ type: 'special' });
+    expect(c.profiles.partnerA.relation).toEqual({ type: 'lover' });
+  });
+
+  it('friends: add by code, accept, see the public card, poke', async () => {
+    const a = await as(A);
+    const codeA = await ensureFriendCode(a.uid, {});
+    expect(codeA).toMatch(/^[A-Z2-9]{6}$/);
+    expect(await ensureFriendCode(a.uid, { friendCode: codeA })).toBe(codeA);
+    await publishPublicProfile(a.uid, { nickname: A.nickname, xp: 40, level: 1, bond: { title: 'Couple', emoji: '💞', partnerNickname: B.nickname } });
+
+    const c = await as(C);
+    const fid = friendshipId(a.uid, c.uid);
+    await expect(sendFriendRequest(c.uid, C.nickname, 'ZZZZZZ')).rejects.toThrow();
+    // Strangers can't see A's card, and can't fake an accepted friendship.
+    await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
+    await denied(() => setDoc(doc(db, 'friendships', fid), { members: [a.uid, c.uid].sort(), requestedBy: c.uid, status: 'accepted', names: {}, pokes: {}, createdAt: 1 }));
+    const r = await sendFriendRequest(c.uid, C.nickname, codeA);
+    expect(r.status).toBe('sent');
+    await expect(sendFriendRequest(c.uid, C.nickname, codeA)).rejects.toThrow(/already/);
+    await denied(() => acceptFriend(fid, c.uid, C.nickname)); // can't accept your own request
+    await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
+
+    await as(A);
+    const list = await new Promise((resolve) => { const stop = watchFriendships(a.uid, (rows) => { stop(); resolve(rows); }); });
+    expect(list.map((f) => f.id)).toContain(fid);
+    await acceptFriend(fid, a.uid, A.nickname);
+    await pokeFriend(fid, a.uid, '🔥');
+
+    await as(C);
+    const card = (await getDoc(doc(db, 'publicProfiles', a.uid))).data();
+    expect(card.bond.title).toBe('Couple');
+    const f = (await getDoc(doc(db, 'friendships', fid))).data();
+    expect(f.status).toBe('accepted');
+    expect(f.names).toEqual({ [a.uid]: A.nickname, [c.uid]: C.nickname });
+    expect(f.pokes[a.uid].emoji).toBe('🔥');
+    await denied(() => updateDoc(doc(db, 'friendships', fid), { [`pokes.${a.uid}`]: { emoji: '👋', at: 1 } }));
+    await pokeFriend(fid, c.uid, '😂');
+
+    // B is not their friend: can't read the friendship or anyone's card.
+    await as(B);
+    await denied(() => getDoc(doc(db, 'friendships', fid)));
+    await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
+  });
+
   it('someone who never paired can still delete their account', async () => {
     await as(C);
     await deleteMyAccount(C.password, null);
     await expect(logIn(C.email, C.password)).rejects.toThrow();
+    // Their friendships went with them.
+    const a = await as(A);
+    const left = await getDocs(query(collection(db, 'friendships'), where('members', 'array-contains', a.uid)));
+    expect(left.size).toBe(0);
   });
 
   it('unpair deletes the room; B can delete their account', async () => {

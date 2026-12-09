@@ -6,6 +6,9 @@ rules_version = '2';
 //                            except via the join path (one member → two, adding yourself)
 // - couples/{id}/stories   : members only; reactions editable by either partner
 // - invites/{code}         : anyone signed in can GET a single code (not list); only room members create/delete
+// - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
+// - friendships/{a_b}      : members only; requester creates pending, the other person accepts; pokes per person
+// - publicProfiles/{uid}   : owner writes; readable by the owner and accepted friends only
 // - rooms/{roomId}         : OLD app data. Read-only for signed-in users so it can be imported once.
 //                            Delete this block after both partners have imported.
 service cloud.firestore {
@@ -74,6 +77,67 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && isMember(request.resource.data.coupleId);
       allow delete: if signedIn() && isMember(resource.data.coupleId);
+    }
+
+    function friendshipIdOf(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function areFriends(a, b) {
+      return exists(/databases/$(database)/documents/friendships/$(friendshipIdOf(a, b)))
+        && get(/databases/$(database)/documents/friendships/$(friendshipIdOf(a, b))).data.status == 'accepted';
+    }
+
+    match /friendCodes/{code} {
+      allow get: if signedIn();
+      allow list, update: if false;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && code.matches('^[A-Z0-9]{6}$');
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /friendships/{fid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+
+      // Send a request: members sorted, doc id = "a_b", you are the requester, starts pending.
+      allow create: if signedIn()
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && fid == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.names.keys().hasOnly([request.auth.uid])
+        && request.resource.data.pokes.size() == 0;
+
+      // Accept: only the person who received the request, adding only their own name.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.members
+        && request.auth.uid != resource.data.requestedBy
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt', 'names'])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
+
+      // Poke: friends only, and you can only change your own poke.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.members
+        && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pokes'])
+        && request.resource.data.pokes.diff(resource.data.pokes).affectedKeys().hasOnly([request.auth.uid]);
+
+      // Either person can cancel, decline or unfriend.
+      allow delete: if signedIn() && request.auth.uid in resource.data.members;
+    }
+
+    match /publicProfiles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || areFriends(request.auth.uid, uid));
+      allow delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() > 0
+        && request.resource.data.nickname.size() <= 24;
     }
 
     // Legacy single-document rooms from the first version of the app (import only).

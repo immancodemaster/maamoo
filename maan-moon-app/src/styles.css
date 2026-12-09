@@ -172,7 +172,7 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .auth-blurb { max-width: 320px; font-size: 14px; }
 .auth-card, .pair-card, .code-card { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .pair-card { align-items: flex-start; }
-.pair-card .btn { align-self: stretch; }
+.pair-card .btn, .pair-card .stack { align-self: stretch; }
 .pair-icon { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent); color: #fff; }
 .pair-icon.lilac { background: var(--ink); }
 .or { text-align: center; color: var(--muted); font-weight: 800; font-size: 13px; }
@@ -182,6 +182,19 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .theme-picker { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .theme-picker button { border: 1px solid rgba(43, 35, 64, .12); background: rgba(255, 255, 255, .6); border-radius: 14px; padding: 10px 4px; font-size: 12px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 64px; }
 .theme-picker button span { width: 24px; height: 24px; border-radius: 50%; }
+.relation-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.relation-picker button { border: 1px solid rgba(43, 35, 64, .12); background: rgba(255, 255, 255, .6); border-radius: 16px; padding: 10px; text-align: left; display: flex; flex-direction: column; gap: 2px; min-height: 76px; }
+.relation-picker button strong { font-size: 13.5px; }
+.relation-picker button.active { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink) inset; background: rgba(255, 255, 255, .9); }
+.relation-picker .rel-emoji { font-size: 20px; }
+.pair-card.dim { opacity: .55; }
+.bond-line .muted { font-size: 13px; font-weight: 600; }
+.bond-line { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; margin-top: 4px; }
+.friend-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid rgba(43, 35, 64, .07); }
+.friend-row:last-child { border-bottom: 0; }
+.poke-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.poke-row button { border: 1px solid rgba(43, 35, 64, .12); background: rgba(255, 255, 255, .7); border-radius: 12px; font-size: 18px; padding: 4px 8px; }
+.friend-code { font-size: 28px; letter-spacing: 6px; font-weight: 900; text-align: center; }
 .theme-picker button.active { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink) inset; }
 
 /* ---------- page header ---------- */

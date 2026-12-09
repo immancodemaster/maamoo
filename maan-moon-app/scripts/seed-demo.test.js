@@ -13,11 +13,11 @@ it('seed demo couple', async () => {
   const B = { email: 'demo-b@maamoo.dev', password: 'demo1234' };
   const a = (await signUp(A.email, A.password)).user;
   await saveUserProfile(a.uid, { nickname: 'Kutty', theme: 'rose' });
-  const coupleId = await createCouple(a, { nickname: 'Kutty', theme: 'rose' });
+  const coupleId = await createCouple(a, { nickname: 'Kutty', theme: 'rose' }, { type: 'lover' });
   const code = (await getDoc(doc(db, 'couples', coupleId))).data().inviteCode;
   const b = (await signUp(B.email, B.password)).user;
   await saveUserProfile(b.uid, { nickname: 'Chellam', theme: 'lilac' });
-  await joinWithCode(b, { nickname: 'Chellam', theme: 'lilac' }, code);
+  await joinWithCode(b, { nickname: 'Chellam', theme: 'lilac' }, code, { type: 'special' });
   const actB = makeActions(coupleId, 'partnerB');
   await actB.propose({ crimeName: 'Forgot goodnight text', rule: 'Goodnight text should never be missed', punishment: 'Send a 30-sec goodnight voice note', punishmentType: 'online' });
   await actB.addToCart({ crimeName: 'Late reply', punishment: 'Write 3 compliments' });

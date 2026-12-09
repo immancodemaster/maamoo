@@ -8,6 +8,8 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from './firebase.js';
 import { createId, emptyCouple, normalizeCouple } from './couple.js';
+import { deleteFriendData, publishPublicProfile } from './friends.js';
+import { cleanRelation } from './relations.js';
 
 const notReady = () => new Error('Firebase is not configured. Copy .env.example to .env and fill in your Firebase keys.');
 
@@ -44,9 +46,16 @@ export async function saveUserProfile(uid, { nickname, gender, theme }) {
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I confusion
 const makeCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
 
-export async function createCouple(user, userDoc) {
+const roomProfile = (userDoc, relation) => {
+  const rel = cleanRelation(relation);
+  if (!rel) throw new Error('Unga relationship enna nu first choose pannunga.');
+  return { nickname: userDoc.nickname, gender: userDoc.gender || 'other', theme: userDoc.theme || 'rose', relation: rel };
+};
+
+// relation = how I see the person I'm inviting ({ type, label? } from relations.js).
+export async function createCouple(user, userDoc, relation) {
+  const profile = roomProfile(userDoc, relation);
   const coupleId = createId('couple');
-  const profile = { nickname: userDoc.nickname, gender: userDoc.gender || 'other', theme: userDoc.theme || 'rose' };
   await setDoc(doc(db, 'couples', coupleId), emptyCouple(user.uid, profile));
   await updateDoc(doc(db, 'users', user.uid), { coupleId });
   await createInvite(coupleId, user.uid);
@@ -68,13 +77,13 @@ export async function createInvite(coupleId, uid) {
   return null;
 }
 
-export async function joinWithCode(user, userDoc, rawCode) {
+export async function joinWithCode(user, userDoc, rawCode, relation) {
   const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 6) throw new Error('Invite code 6 letters irukkanum.');
+  const profile = roomProfile(userDoc, relation);
   const invite = await getDoc(doc(db, 'invites', code));
   if (!invite.exists()) throw new Error('Indha code kedaikkala. Partner kitta check pannunga.');
   const { coupleId } = invite.data();
-  const profile = { nickname: userDoc.nickname, gender: userDoc.gender || 'other', theme: userDoc.theme || 'rose' };
   try {
     // We can't read the room before joining (rules), so this is a blind, rule-checked update:
     // allowed only when the room has exactly one member and we add ourselves as partnerB.
@@ -115,6 +124,7 @@ async function deleteCoupleData(coupleId, inviteCode) {
 export async function unpairAndDeleteRoom(uid, couple) {
   if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode);
   await updateDoc(doc(db, 'users', uid), { coupleId: null });
+  await publishPublicProfile(uid, { bond: null }).catch(() => {});
 }
 
 // Google Play requires in-app account deletion. Deletes room + profile + login.
@@ -123,6 +133,8 @@ export async function deleteMyAccount(password, couple) {
   if (!user) throw new Error('Not signed in.');
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode).catch(() => {});
+  const profile = await getDoc(doc(db, 'users', user.uid)).catch(() => null);
+  await deleteFriendData(user.uid, profile?.data()?.friendCode);
   await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
   await deleteUser(user);
 }

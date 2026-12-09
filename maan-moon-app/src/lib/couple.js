@@ -11,7 +11,7 @@ export const otherSlot = (slot) => (slot === 'partnerA' ? 'partnerB' : 'partnerA
 export const XP_PER_LEVEL = 200;
 export const LEVEL_TITLES = [
   'Cute Newbie', 'Cringe Apprentice', 'Drama Rookie', 'Sweet Talker', 'Cringe Champion',
-  'Love Lawyer', 'Panchayat Pro', 'Romance Ranger', 'Legendary Couple'
+  'Love Lawyer', 'Panchayat Pro', 'Romance Ranger', 'Legendary Duo'
 ];
 export function levelInfo(xp = 0) {
   const level = 1 + Math.floor(xp / XP_PER_LEVEL);

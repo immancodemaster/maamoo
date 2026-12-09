@@ -33,7 +33,7 @@ function languageHint(text) {
 }
 
 export async function judgeFight(conversation, nameA, nameB) {
-  const prompt = `You are "Naatamai", a wise, funny village elder who settles small fights between a couple in the app maamOo.
+  const prompt = `You are "Naatamai", a wise, funny village elder who settles small fights between two close people (a couple, best friends, siblings, or something they can't name) in the app maamOo.
 ${languageHint(conversation)}
 Keep it kind and fair. Never take sides harshly. No insults. If anything sounds like real abuse or danger, gently suggest talking to a trusted person or professional instead of joking.
 
@@ -56,7 +56,7 @@ const PICKUP_MODES = {
 };
 
 export function suggestPickup(mode, from, to) {
-  return ask(`Write ONE short, clean pick-up line (max 2 sentences) for a couple app. From ${from} to ${to}. Style: ${PICKUP_MODES[mode] || PICKUP_MODES.cute}. No quotes, no explanation.`);
+  return ask(`Write ONE short, clean pick-up line (max 2 sentences) for a playful app for close duos (couples, best friends, or something special). Keep it fun, not creepy. From ${from} to ${to}. Style: ${PICKUP_MODES[mode] || PICKUP_MODES.cute}. No quotes, no explanation.`);
 }
 
 const PUNISH_MODES = {
@@ -64,5 +64,5 @@ const PUNISH_MODES = {
 };
 
 export function suggestPunishment(crimeName, rule, mode) {
-  return ask(`Suggest ONE safe, harmless, consensual punishment task for a couple's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}. No money demands, nothing risky or humiliating in public. One sentence, no quotes.`);
+  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}. No money demands, nothing risky or humiliating in public. One sentence, no quotes.`);
 }

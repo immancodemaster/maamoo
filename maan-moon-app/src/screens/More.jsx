@@ -1,4 +1,4 @@
-import { Bell, BookOpen, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy } from 'lucide-react';
+import { Bell, BookOpen, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
 import { levelInfo, LEVEL_TITLES, nameOf, XP_PER_LEVEL } from '../lib/couple.js';
 import { Glass, PageHeader, Pill, useMaamoo, XPBar } from '../ui/kit.jsx';
 
@@ -10,8 +10,9 @@ export default function More() {
     { id: 'pickup', label: 'Pick-up lines', sub: 'Earn bonus by making them blush', icon: MessageCircleHeart, tone: 'lilac', badge: count('pickup') },
     { id: 'naatamai', label: 'Naatamai', sub: 'AI panchayat for fights', icon: Gavel, tone: 'butter', badge: count('naatamai') },
     { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, PIN locked', icon: Moon, tone: 'mint', badge: count('asel') },
+    { id: 'friends', label: 'Friends gang', sub: 'Add friends, compare levels, poke', icon: Users, tone: 'lilac' },
     { id: 'notifications', label: 'Notifications', sub: `${unread.length} unread`, icon: Bell, tone: '', badge: unread.length },
-    { id: 'settings', label: 'Settings', sub: 'Profile, love note, account', icon: Cog, tone: '' }
+    { id: 'settings', label: 'Settings', sub: 'Profile, relationship, love note', icon: Cog, tone: '' }
   ];
 
   return (
@@ -32,7 +33,7 @@ export default function More() {
       </div>
 
       <Glass className="card" delay={0.35}>
-        <h2 className="section-title"><Trophy size={18} /> Couple leaderboard</h2>
+        <h2 className="section-title"><Trophy size={18} /> Our leaderboard</h2>
         {[me, partner].map((slot) => {
           const l = levelInfo(couple.stats[slot]?.xp || 0);
           return (

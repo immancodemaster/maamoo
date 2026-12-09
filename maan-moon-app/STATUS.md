@@ -2,7 +2,7 @@
 
 _Living tracker. Update the date, the board and the changelog every work session. Details and setup live in [HANDOFF.md](./HANDOFF.md)._
 
-**Last updated:** 2026-12-09 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
+**Last updated:** 2026-12-09 (evening) · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
 
 ## Where we are
 
@@ -13,11 +13,13 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Security rules | ✅ Written & tested on emulators — ⏳ **not deployed yet** |
 | Pairing (invite codes) | ✅ Done, tested |
 | Core features (proposals, games, cart, punishments, bonus, pick-up, stories, dreams, panchayat) | ✅ Ported to v2 |
+| Relationship types (lover, best friend, annan/akka, thambi/thangachi, special, unknown, custom) | ✅ Done 2026-12-09, tested — ⏳ redeploy rules |
+| Friends gang (friend code, requests, leaderboard, pokes) | ✅ Done 2026-12-09, tested — ⏳ redeploy rules |
 | Bento + glassy + gamified UI | ✅ Done (XP, levels, streak, confetti, haptics) |
 | Logo (deer + moon) | ✅ App icon, adaptive icon, splash, PWA icons |
 | AI (Naatamai etc.) | ✅ Moved to Firebase AI Logic — ⏳ needs console enable + App Check |
 | Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
-| Privacy policy / delete-account pages | ✅ Written — ⏳ fill `[SUPPORT EMAIL]`, deploy |
+| Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
 
@@ -49,6 +51,8 @@ Fixed today:
 
 ## Next steps (in order)
 
+0. [ ] **Pull `rebuild` and run `npm run deploy:web` again** — the new friends collections need the new rules, otherwise Friends screen fails in production.
+
 1. [ ] Rotate/delete the old Gemini API key in Google AI Studio (it was public inside v1).
 2. [ ] Fill `[SUPPORT EMAIL]` in `public/privacy.html` and `public/delete-account.html`.
 3. [ ] `.env` from `.env.example` → `npm run deploy:web` (deploys rules + hosting).
@@ -67,7 +71,9 @@ Fixed today:
 - Cloud Function referee for hidden-move games (no peeking).
 - Badges/achievements screen (first win, 7-day streak, 10 loved lines…).
 - Weekly "couple report" card to share on Instagram (marketing for college crowd).
-- Friend-gang mode (group rooms) — needs a new data model; parked.
+- Friend-gang group rooms (3+ people in one room) — friends list + leaderboard shipped; shared group room still parked.
+- Pick-up lines feel odd for sibling rooms: maybe swap to "cringe lines" when the relationship isn't Lover.
+- Push notification for friend requests and pokes.
 - Tamil UI language toggle.
 - Dark mode.
 
@@ -82,6 +88,8 @@ Fixed today:
 | 2026-12-08 | Firebase AI Logic instead of client API key | Key was leaking in the bundle |
 | 2026-12-08 | Remove Admin role + gender-based rules | Not appropriate for a public couples app |
 | 2026-12-08 | Love notes replace one-way "Why maamOo" quote | Both partners can write one |
+| 2026-12-09 | Room can be any relationship, each person picks their own label before create/join; the two labels can differ | Imman: "yen adhu lover ah than irukanuma" |
+| 2026-12-09 | Friends are a separate layer: friend code → request → accept. Friends see only a public card (nickname, bond, level, streak), never the room | Keeps rooms private, adds the college-gang angle |
 
 ## Risks / watch list
 
@@ -91,6 +99,14 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-09 — relationship types + friends gang
+- Pair screen: step 1 "Avanga unga-ku yaaru?" (Lover, Best friend, Annan/Akka, Thambi/Thangachi, Special person, Unknown, Custom word) is required before Create or Join. Stored as `profiles.<slot>.relation`; change it any time in Settings.
+- Home shows the bond ("Couple", "Best friends", "Siblings", "Something special") and both sides' labels. "Couple" wording made neutral (Legendary Duo, room PIN, AI prompts).
+- Friends gang screen (More → Friends gang): permanent friend code, share/copy, add by code, accept/decline/cancel, gang leaderboard by XP with bond + streak, 6 emoji pokes, unfriend. More tab badge for requests and new pokes.
+- New collections + rules: `friendCodes`, `friendships`, `publicProfiles`. Delete account also wipes these.
+- 18/18 emulator tests (2 new: relationship per side, full friends flow incl. strangers blocked). UI smoke in headless Chrome, no console errors.
+- Privacy policy: friends section, support email filled.
 
 ### 2026-12-09 — feature check
 - Fixed Quick Tap proposal exploit, stale streak display, delete account before pairing.
