@@ -3,7 +3,7 @@
 // so two partners editing at the same time can no longer overwrite each other.
 import { doc, onSnapshot, runTransaction, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
-import { applyGameMove, createGame, getGameMeta } from './games.js';
+import { applyGameMove, createGame, getGameMeta, PROPOSAL_GAMES } from './games.js';
 
 export const SLOTS = ['partnerA', 'partnerB'];
 export const otherSlot = (slot) => (slot === 'partnerA' ? 'partnerB' : 'partnerA');
@@ -105,6 +105,12 @@ export const createId = (prefix) => `${prefix}_${Math.random().toString(36).slic
 function localDay(ts = Date.now()) {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Streak as it stands today: a streak whose last active day is older than yesterday is broken (0).
+export function currentStreak(streak, now = Date.now()) {
+  if (!streak?.lastDay) return 0;
+  return [localDay(now), localDay(now - 86400000)].includes(streak.lastDay) ? streak.count || 0 : 0;
 }
 
 function bumpStreak(stats) {
@@ -246,6 +252,8 @@ export function makeActions(coupleId, me) {
     challengeProposal: (proposalId, gameType) => m((c) => {
       const p = c.proposals.find((x) => x.id === proposalId);
       if (!p || p.proposedFor !== me || p.status !== 'pending') return c;
+      // Quick Tap is "first tap wins": the challenger could tap instantly and always dodge the rule.
+      if (!PROPOSAL_GAMES.includes(gameType)) return c;
       const game = createGame(gameType, me);
       let next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'game', game } : x)) };
       next = notice(next, { title: 'Game challenge!', message: `${nameOf(c, me)} wants to fight "${p.crimeName}" with ${game.title}`, target: partner, type: 'game' });

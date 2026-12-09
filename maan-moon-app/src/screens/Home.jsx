@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Bell, Gamepad2, MessageCircleHeart, Plus, ShoppingCart } from 'lucide-react';
-import { isActivePunishment, levelInfo, nameOf } from '../lib/couple.js';
+import { currentStreak, isActivePunishment, levelInfo, nameOf } from '../lib/couple.js';
 import { Avatar, Button, Coin, DeerMoon, Flame, Glass, Heart, IconButton, isOnline, presenceText, Sheet, timeAgo, useMaamoo, useRunner, Wordmark, XPBar } from '../ui/kit.jsx';
 import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
@@ -17,7 +17,7 @@ export default function Home() {
 
   const myXp = couple.stats[me]?.xp || 0;
   const lvl = levelInfo(myXp);
-  const streak = couple.stats.streak?.count || 0;
+  const streak = currentStreak(couple.stats.streak);
 
   const stats = useMemo(() => {
     const againstMe = couple.loggedCrimes.filter((l) => l.against === me);
@@ -134,7 +134,7 @@ export default function Home() {
       </Sheet>
       <Sheet open={Boolean(fightFor)} onClose={() => setFightFor(null)} title="Pick your weapon ⚔️">
         <p className="muted small">Win and you can edit or deny the punishment. Lose and it's accepted automatically.</p>
-        <GameChooser onChoose={(type) => { run(() => actions.challengeProposal(fightFor.id, type), { ok: 'Game on! Waiting for their move' }); setFightFor(null); go('games'); }} />
+        <GameChooser forProposal onChoose={(type) => { run(() => actions.challengeProposal(fightFor.id, type), { ok: 'Game on! Waiting for their move' }); setFightFor(null); go('games'); }} />
       </Sheet>
       <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title={`From ${nameOf(couple, partner)} 💌`}>
         {partnerNote?.text ? <p className="love-note">{partnerNote.text}</p> : <p className="muted">No note yet. Drop a hint 😉</p>}

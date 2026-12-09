@@ -2,7 +2,7 @@
 
 _Living tracker. Update the date, the board and the changelog every work session. Details and setup live in [HANDOFF.md](./HANDOFF.md)._
 
-**Last updated:** 2026-12-08 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
+**Last updated:** 2026-12-09 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
 
 ## Where we are
 
@@ -20,6 +20,32 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Privacy policy / delete-account pages | ✅ Written — ⏳ fill `[SUPPORT EMAIL]`, deploy |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
+
+## Feature check (2026-12-09)
+
+Lint clean, build OK, **16/16 emulator tests pass**, every screen opened in a headless browser with a seeded demo couple and no console errors.
+
+| Feature | Result |
+|---|---|
+| Sign up / login / profile | ✅ Works (emulator) |
+| Pairing with invite code, strangers blocked | ✅ Works, tested |
+| Proposals → accept / edit / fight with a game / deny | ✅ Works, tested |
+| Crime cart → claim done → review → XP | ✅ Works, tested |
+| Bonus (earn, gift, use to skip) | ✅ Logic in place; earn tested |
+| 11 games | ✅ All finish correctly (unit tested); Quick Tap fix below |
+| Pick-up lines + rating | ✅ Works, tested |
+| Stories + reactions | ✅ Works, tested |
+| Dreams / ASEL PIN, love notes, panchayat | ✅ Screens load; not covered by automated tests |
+| XP / levels / streak | ✅ Works; streak display fixed below |
+| Unpair, delete account | ✅ Works, tested |
+| AI (Naatamai, AI lines, AI punishments) | ⚠️ Untested: needs AI Logic enabled in the real Firebase project (step 5) |
+| v1 import | ⚠️ Untested: needs the real `maamoo_001` data |
+| Android build | ⚠️ Untested here: needs Android Studio on Imman's PC |
+
+Fixed today:
+- Quick Tap could be used to fight a proposal: the person who started it taps first and always wins, so any rule could be dodged. It is now hidden and refused for proposal fights (still fine for casual games).
+- Streak on Home kept showing the old number after a missed day. It now shows 0 once the streak is broken.
+- Delete account was only in Settings inside a paired room. Someone who signed up but never paired had no way to delete their account (Play policy). Added "Delete my account" on the pair and waiting screens.
 
 ## Next steps (in order)
 
@@ -65,6 +91,10 @@ _Living tracker. Update the date, the board and the changelog every work session
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-09 — feature check
+- Fixed Quick Tap proposal exploit, stale streak display, delete account before pairing.
+- Added `tests/logic.test.js` (streak + game logic) and 2 flow tests (16 total).
 
 ### 2026-12-08 — v2.0.0 rebuild (branch `rebuild`)
 - Full rewrite into `src/lib` + `src/screens` + `src/ui`; deleted the 1,828-line `main.jsx`, `roomStore.js`, `gemini.js`.

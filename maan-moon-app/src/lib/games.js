@@ -17,6 +17,9 @@ export const gameCatalog = [
   { type: 'ludo', title: 'Ludo Race', emoji: '🏁', choices: ['roll'], mode: 'ludo', blurb: 'Race to square 20. Take turns.' }
 ];
 
+// Games allowed when fighting a proposal. Quick Tap is excluded: whoever starts it can tap first and always win.
+export const PROPOSAL_GAMES = gameCatalog.filter((g) => g.type !== 'quicktap').map((g) => g.type);
+
 export function getGameMeta(type) {
   return gameCatalog.find((item) => item.type === type) || gameCatalog[0];
 }

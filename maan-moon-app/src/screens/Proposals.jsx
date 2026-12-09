@@ -148,7 +148,7 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
 
       <Sheet open={chooser} onClose={() => setChooser(false)} title="Pick your weapon ⚔️">
         <p className="muted small">Win and you can edit or deny the punishment. Lose and it's accepted.</p>
-        <GameChooser onChoose={(type) => { setChooser(false); run(() => actions.challengeProposal(p.id, type), { ok: 'Game on!' }); }} />
+        <GameChooser forProposal onChoose={(type) => { setChooser(false); run(() => actions.challengeProposal(p.id, type), { ok: 'Game on!' }); }} />
       </Sheet>
     </Glass>
   );

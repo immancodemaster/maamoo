@@ -128,6 +128,23 @@ describe('maamOo flow', () => {
     await denied(() => updateDoc(ref, { text: 'edited by partner' }));
   });
 
+  it('the receiver cannot fight a proposal with Quick Tap', async () => {
+    await as(B);
+    await makeActions(coupleId, 'partnerB').propose({ crimeName: 'Seen-zoned', rule: 'No seen-zone', punishment: 'Snack', punishmentType: 'offline' });
+    await as(A);
+    let c = await load();
+    const p = c.proposals.find((x) => x.crimeName === 'Seen-zoned');
+    await makeActions(coupleId, 'partnerA').challengeProposal(p.id, 'quicktap');
+    c = await load();
+    expect(c.proposals.find((x) => x.id === p.id).status).toBe('pending');
+  });
+
+  it('someone who never paired can still delete their account', async () => {
+    await as(C);
+    await deleteMyAccount(C.password, null);
+    await expect(logIn(C.email, C.password)).rejects.toThrow();
+  });
+
   it('unpair deletes the room; B can delete their account', async () => {
     const a = await as(A);
     const c = await load();

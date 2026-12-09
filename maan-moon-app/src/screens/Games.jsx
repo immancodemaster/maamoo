@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
-import { canPlayGame, displayGameValue, gameCatalog, getGameMeta, LUDO_FINISH } from '../lib/games.js';
+import { canPlayGame, displayGameValue, gameCatalog, getGameMeta, LUDO_FINISH, PROPOSAL_GAMES } from '../lib/games.js';
 import { Button, EmptyState, Glass, PageHeader, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 
 export default function Games() {
@@ -63,10 +63,11 @@ export default function Games() {
   );
 }
 
-export function GameChooser({ onChoose }) {
+export function GameChooser({ onChoose, forProposal = false }) {
+  const list = forProposal ? gameCatalog.filter((g) => PROPOSAL_GAMES.includes(g.type)) : gameCatalog;
   return (
     <div className="game-grid">
-      {gameCatalog.map((g, i) => (
+      {list.map((g, i) => (
         <button key={g.type} className="glass game-tile pop-in" style={{ animationDelay: `${i * 0.03}s` }} onClick={() => onChoose(g.type)}>
           <span className="game-emoji anim-bob" style={{ animationDelay: `${i * 0.2}s` }}>{g.emoji}</span>
           <strong>{g.title}</strong>

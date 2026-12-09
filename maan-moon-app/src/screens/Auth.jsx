@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Copy, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus } from 'lucide-react';
-import { createCouple, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
-import { Button, DeerMoon, Field, Glass, Segmented, useMaamoo, Wordmark } from '../ui/kit.jsx';
+import { createCouple, deleteMyAccount, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
+import { Button, DeerMoon, Field, Glass, Segmented, Sheet, useMaamoo, Wordmark } from '../ui/kit.jsx';
 
 export const THEMES = [
   { value: 'rose', label: 'Rose', color: '#e8577e' },
@@ -169,7 +169,35 @@ export function PairScreen({ roomGone }) {
         </form>
       </Glass>
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
+      <DeleteAccountLink />
     </div>
+  );
+}
+
+// Google Play: account deletion must be reachable even before pairing.
+export function DeleteAccountLink({ couple = null }) {
+  const { toast } = useMaamoo();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function confirm() {
+    setBusy(true);
+    try { await deleteMyAccount(password, couple); } catch (err) {
+      toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Password thappu.' : err.message, 'error');
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button className="link" onClick={() => setOpen(true)}>Delete my account</button>
+      <Sheet open={open} onClose={() => { setOpen(false); setPassword(''); }} title="Delete account?">
+        <div className="stack">
+          <p>This permanently deletes your login and profile{couple ? ' and this room' : ''}. This cannot be undone.</p>
+          <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field>
+          <Button variant="danger" disabled={busy || password.length < 6} onClick={confirm}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>
+        </div>
+      </Sheet>
+    </>
   );
 }
 
@@ -207,6 +235,7 @@ export function WaitingForPartner({ couple }) {
       <p className="muted small center">This screen opens your room automatically when they join.</p>
       <button className="link" onClick={async () => { await unpairAndDeleteRoom(authUser.uid, couple); }}>Cancel and delete this room</button>
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
+      <DeleteAccountLink couple={couple} />
     </div>
   );
 }
