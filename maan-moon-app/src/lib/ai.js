@@ -3,25 +3,40 @@
 import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
 import { app } from './firebase.js';
 
-const MODEL = import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.5-flash';
-let model = null;
+// Google retires Gemini models often (gemini-2.5-* now returns 404 "no longer available").
+// Try the configured model first, then known-good fallbacks, and remember which one worked.
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview'];
+const MODELS = [...new Set([import.meta.env.VITE_GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean))];
+const models = new Map();
+let ai = null;
+let workingIndex = 0;
 
-function getModel() {
+function getModel(name) {
   if (!app) throw new Error('Firebase is not configured.');
-  if (!model) model = getGenerativeModel(getAI(app, { backend: new GoogleAIBackend() }), { model: MODEL });
-  return model;
+  if (!ai) ai = getAI(app, { backend: new GoogleAIBackend() });
+  if (!models.has(name)) models.set(name, getGenerativeModel(ai, { model: name }));
+  return models.get(name);
 }
 
+const isModelGone = (msg) => /\b404\b|not.?found|no longer available|not supported for generateContent/i.test(msg);
+
 async function ask(prompt) {
-  try {
-    const result = await getModel().generateContent(prompt);
-    return result.response.text().trim();
-  } catch (error) {
-    const msg = String(error?.message || error);
-    if (/app.?check/i.test(msg)) throw new Error('AI is locked by App Check. See HANDOFF.md → AI setup.');
-    if (/not.*enabled|PERMISSION|403/i.test(msg)) throw new Error('Firebase AI Logic is not enabled for this project yet.');
-    throw new Error('Naatamai ku puriyala, konjam kazhichu try pannunga.');
+  let lastError;
+  for (let i = workingIndex; i < MODELS.length; i++) {
+    try {
+      const result = await getModel(MODELS[i]).generateContent(prompt);
+      workingIndex = i;
+      return result.response.text().trim();
+    } catch (error) {
+      lastError = error;
+      if (!isModelGone(String(error?.message || error))) break;
+    }
   }
+  const msg = String(lastError?.message || lastError);
+  console.error('[maamOo AI]', lastError);
+  if (/app.?check/i.test(msg)) throw new Error('AI is locked by App Check. See HANDOFF.md → AI setup.');
+  if (/not.*enabled|PERMISSION|403/i.test(msg)) throw new Error('Firebase AI Logic is not enabled for this project yet.');
+  throw new Error('Naatamai ku puriyala, konjam kazhichu try pannunga.');
 }
 
 function languageHint(text) {

@@ -96,9 +96,15 @@ Fixed today:
 - 🔴 Old rules still live in production until step 3 — anyone can read `rooms/*`.
 - 🟠 AI won't work in the Android build until App Check (Play Integrity) is set up.
 - 🟠 14-day closed test can't start until 12 testers are ready — start recruiting now.
+- 🟡 Google retires Gemini models without much notice. `src/lib/ai.js` falls back through a model list on 404; update `FALLBACK_MODELS` when Google announces new retirements.
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-09 — AI fix (model retired)
+- All AI features (Naatamai, AI suggest, pickup lines) failed with "Naatamai ku puriyala". Real cause: Google returns 404 "gemini-2.5-flash is no longer available to new users".
+- Default model is now `gemini-3.5-flash-lite`; `ai.js` tries the `.env` model, then `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3-flash-preview`, and logs the real error to the console.
+- Set `VITE_GEMINI_MODEL=gemini-3.5-flash-lite` in `.env` (or delete the line), then `npm run deploy:web`.
 
 ### 2026-12-09 — relationship types + friends gang
 - Pair screen: step 1 "Avanga unga-ku yaaru?" (Lover, Best friend, Annan/Akka, Thambi/Thangachi, Special person, Unknown, Custom word) is required before Create or Join. Stored as `profiles.<slot>.relation`; change it any time in Settings.
