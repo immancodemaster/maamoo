@@ -1,0 +1,50 @@
+name: Deploy MaaN & MoON
+
+# Every push to the rebuild branch that touches the app builds it and
+# puts it live on maamoo-ad539.web.app.
+on:
+  push:
+    branches: [rebuild]
+    paths: ['maan-moon-app/**', '.github/workflows/maamoo-deploy.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maamoo-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: maan-moon-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: maan-moon-app/package-lock.json
+
+      - name: Write .env from the MAAMOO_ENV secret
+        env:
+          MAAMOO_ENV: ${{ secrets.MAAMOO_ENV }}
+        run: |
+          if [ -z "$MAAMOO_ENV" ]; then echo "::error::Add the MAAMOO_ENV secret (your .env file)"; exit 1; fi
+          printf '%s\n' "$MAAMOO_ENV" > .env
+
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MAAMOO }}
+          projectId: maamoo-ad539
+          channelId: live
+          entryPoint: maan-moon-app
