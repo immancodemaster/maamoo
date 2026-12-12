@@ -379,3 +379,8 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .confetti { display: none; }
 }
+
+/* Question of the day */
+.daily-q { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.daily-q-text { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.daily-q textarea { width: 100%; }

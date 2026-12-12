@@ -5,6 +5,7 @@ import { Avatar, Button, Coin, DeerMoon, Flame, Glass, Heart, IconButton, isOnli
 import { bondTitle, relationInfo } from '../lib/relations.js';
 import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
+import DailyQuestion from './DailyQuestion.jsx';
 
 const WEEK = 7 * 86400000;
 
@@ -70,6 +71,8 @@ export default function Home() {
         </div>
         <XPBar pct={lvl.pct} />
       </Glass>
+
+      <DailyQuestion delay={0.15} />
 
       <div className="bento">
         <button className="glass glass-rose tile tile-crime pop-in" style={{ animationDelay: '.18s' }} onClick={() => go('punishments')}>

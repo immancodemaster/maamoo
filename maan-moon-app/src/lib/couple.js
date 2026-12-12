@@ -20,7 +20,7 @@ export function levelInfo(xp = 0) {
 
 export const XP = {
   propose: 5, accept: 20, gameWin: 15, gameLose: 5, punishmentDone: 30, reviewer: 5,
-  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3
+  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5
 };
 
 export const starterTemplates = [
@@ -57,6 +57,7 @@ export function emptyCouple(uid, profile) {
     activities: [],
     presence: {},
     panchayat: [],
+    dailyQ: {},
     aselLock: null
   };
 }
@@ -78,7 +79,8 @@ export function normalizeCouple(data = {}) {
     crimeLists: { partnerA: [], partnerB: [], ...(data.crimeLists || {}) },
     carts: { partnerA: [], partnerB: [], ...(data.carts || {}) },
     tourSeen: data.tourSeen || {},
-    presence: data.presence || {}
+    presence: data.presence || {},
+    dailyQ: data.dailyQ || {}
   };
 }
 
@@ -102,7 +104,7 @@ export function subscribeCouple(coupleId, onData, onError) {
 // ---------- internal helpers ----------
 export const createId = (prefix) => `${prefix}_${Math.random().toString(36).slice(2, 9)}${Date.now().toString(36)}`;
 
-function localDay(ts = Date.now()) {
+export function localDay(ts = Date.now()) {
   const d = new Date(ts);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -152,7 +154,9 @@ function trim(c) {
     gameSessions: c.gameSessions.slice(0, 20),
     pickupLines: c.pickupLines.slice(0, 150),
     dreamHistory: c.dreamHistory.slice(0, 100),
-    panchayat: c.panchayat.slice(-150)
+    panchayat: c.panchayat.slice(-150),
+    // keep the last 14 days of daily-question answers
+    dailyQ: Object.fromEntries(Object.entries(c.dailyQ || {}).sort(([a], [b]) => b.localeCompare(a)).slice(0, 14))
   };
 }
 
@@ -406,6 +410,21 @@ export function makeActions(coupleId, me) {
         next = notice(next, { title: 'Line landed! +1 bonus', message: `${nameOf(c, me)} loved your pick-up line`, target: line.author, type: 'pickup' });
       }
       return next;
+    }),
+
+    // Question of the day -----------------------------------------------------
+    answerDailyQuestion: (text) => m((c) => {
+      const answer = String(text || '').trim().slice(0, 500);
+      if (!answer) return c;
+      const day = localDay();
+      const today = c.dailyQ[day] || {};
+      if (today[me]) return c;
+      let next = { ...c, dailyQ: { ...c.dailyQ, [day]: { ...today, [me]: { text: answer, at: Date.now() } } } };
+      next = addXp(next, me, XP.dailyQ);
+      next = activity(next, `${nameOf(c, me)} answered today's question`, me);
+      return notice(next, today[partner]
+        ? { title: 'Both answered! 👀', message: `See what ${nameOf(c, me)} said for today's question`, target: partner, type: 'dailyq' }
+        : { title: "Today's question 💭", message: `${nameOf(c, me)} answered. Your turn to reveal both!`, target: partner, type: 'dailyq' });
     }),
 
     // Dreams (ASEL corner) ---------------------------------------------------
