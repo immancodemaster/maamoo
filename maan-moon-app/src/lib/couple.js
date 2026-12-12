@@ -44,7 +44,7 @@ export function emptyCouple(uid, profile) {
     tourSeen: {},
     loveNotes: { partnerA: null, partnerB: null },
     bonus: { partnerA: 0, partnerB: 0 },
-    stats: { partnerA: { xp: 0 }, partnerB: { xp: 0 }, streak: { count: 0, lastDay: '' } },
+    stats: { partnerA: { xp: 0 }, partnerB: { xp: 0 }, streak: { count: 0, lastDay: '' }, qStreak: { count: 0, lastDay: '' } },
     proposals: [],
     crimeLists: { partnerA: [], partnerB: [] },
     carts: { partnerA: [], partnerB: [] },
@@ -74,7 +74,8 @@ export function normalizeCouple(data = {}) {
     stats: {
       partnerA: { xp: 0, ...(data.stats?.partnerA || {}) },
       partnerB: { xp: 0, ...(data.stats?.partnerB || {}) },
-      streak: { count: 0, lastDay: '', ...(data.stats?.streak || {}) }
+      streak: { count: 0, lastDay: '', ...(data.stats?.streak || {}) },
+      qStreak: { count: 0, lastDay: '', ...(data.stats?.qStreak || {}) }
     },
     crimeLists: { partnerA: [], partnerB: [], ...(data.crimeLists || {}) },
     carts: { partnerA: [], partnerB: [], ...(data.carts || {}) },
@@ -122,6 +123,45 @@ function bumpStreak(stats) {
   if (streak.lastDay === today) return stats;
   const count = streak.lastDay === yesterday ? streak.count + 1 : 1;
   return { ...stats, streak: { count, lastDay: today, best: Math.max(count, streak.best || 0) } };
+}
+
+// ---------- together streak (both answer the daily question) ----------
+// Day keys are local dates like "2026-12-12"; shift them by whole days.
+export function shiftDay(day, n) {
+  const [y, m, d] = day.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
+// Monday of the day's week; one freeze per week.
+export function weekOf(day) {
+  const [y, m, d] = day.split('-').map(Number);
+  const dow = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+  return shiftDay(day, -dow);
+}
+
+// The together streak as it stands today.
+// alive: last both-answered day is today or yesterday.
+// savable: exactly one day was missed and this week's freeze is unused, so answering today keeps it.
+export function togetherStreak(qs, today = localDay()) {
+  const count = qs?.count || 0;
+  const freezeLeft = qs?.freezeWeek !== weekOf(today);
+  const base = { count: 0, best: qs?.best || 0, freezeLeft, doneToday: false, savable: false };
+  if (!qs?.lastDay || !count) return base;
+  if (qs.lastDay === today) return { ...base, count, doneToday: true };
+  if (qs.lastDay === shiftDay(today, -1)) return { ...base, count };
+  if (qs.lastDay === shiftDay(today, -2) && freezeLeft) return { ...base, count, savable: true };
+  return base;
+}
+
+function bumpTogetherStreak(stats, today = localDay()) {
+  const qs = stats.qStreak || { count: 0, lastDay: '' };
+  const now = togetherStreak(qs, today);
+  if (now.doneToday) return stats;
+  const count = now.count + 1;
+  const next = { ...qs, count, lastDay: today, best: Math.max(count, qs.best || 0) };
+  if (now.savable) next.freezeWeek = weekOf(today);
+  return { ...stats, qStreak: next };
 }
 
 function addXp(c, slot, amount) {
@@ -422,9 +462,17 @@ export function makeActions(coupleId, me) {
       let next = { ...c, dailyQ: { ...c.dailyQ, [day]: { ...today, [me]: { text: answer, at: Date.now() } } } };
       next = addXp(next, me, XP.dailyQ);
       next = activity(next, `${nameOf(c, me)} answered today's question`, me);
-      return notice(next, today[partner]
-        ? { title: 'Both answered! 👀', message: `See what ${nameOf(c, me)} said for today's question`, target: partner, type: 'dailyq' }
-        : { title: "Today's question 💭", message: `${nameOf(c, me)} answered. Your turn to reveal both!`, target: partner, type: 'dailyq' });
+      if (!today[partner]) {
+        return notice(next, { title: "Today's question 💭", message: `${nameOf(c, me)} answered. Your turn to reveal both!`, target: partner, type: 'dailyq' });
+      }
+      const saved = togetherStreak(c.stats.qStreak, day).savable;
+      next = { ...next, stats: bumpTogetherStreak(next.stats, day) };
+      const count = next.stats.qStreak.count;
+      return notice(next, {
+        title: 'Both answered! 👀',
+        message: `See what ${nameOf(c, me)} said · 🔥 ${count} day${count === 1 ? '' : 's'} together${saved ? ' (freeze used 🧊)' : ''}`,
+        target: partner, type: 'dailyq'
+      });
     }),
 
     // Dreams (ASEL corner) ---------------------------------------------------
