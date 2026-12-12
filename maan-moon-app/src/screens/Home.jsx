@@ -6,6 +6,7 @@ import { bondTitle, relationInfo } from '../lib/relations.js';
 import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
 import DailyQuestion from './DailyQuestion.jsx';
+import PingStrip from './PingStrip.jsx';
 
 const WEEK = 7 * 86400000;
 
@@ -55,6 +56,7 @@ export default function Home() {
           <span className={`dot ${isOnline(couple.presence?.[partner]) ? 'dot-on' : ''}`} />
           {nameOf(couple, partner)} is {presenceText(couple.presence?.[partner])}
         </p>
+        <PingStrip />
         <button className="bond-line small" onClick={() => go('settings')} aria-label="Change what they are to you">
           <span className="chip glass-chip">{bond.emoji} {bond.title}</span>
           <span className="muted">

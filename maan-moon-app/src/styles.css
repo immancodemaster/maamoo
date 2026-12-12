@@ -384,3 +384,8 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .daily-q { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .daily-q-text { font-size: 16px; font-weight: 600; line-height: 1.35; }
 .daily-q textarea { width: 100%; }
+.daily-q-week { border-top: 1px solid rgba(43, 35, 64, .1); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+
+/* Thinking of you */
+.ping-strip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ping-strip button.emoji { font-size: 18px; background: none; border: 0; padding: 2px 4px; cursor: pointer; }

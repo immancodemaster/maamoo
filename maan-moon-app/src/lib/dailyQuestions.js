@@ -39,3 +39,43 @@ export function questionFor(day) {
   const index = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
   return DAILY_QUESTIONS[((index % DAILY_QUESTIONS.length) + DAILY_QUESTIONS.length) % DAILY_QUESTIONS.length];
 }
+
+// Thanks days (Wednesday and Sunday): say thanks for one small thing instead of a question.
+export const THANKS_PROMPTS = [
+  'Indha vaaram unakkaga senja oru chinna vishayathukku thanks sollu 💛',
+  'Unna sirikka vecha oru moment-ku thanks sollu.',
+  'Nee sollama purinjikitta oru vishayathukku thanks sollu.',
+  'Kashta naal-la support panna oru time-ku thanks sollu.',
+  'Ennoda oru habit-a porutthukittadhukku thanks sollu 😄',
+  'Recent-ah sonna oru nalla vaarthaikku thanks sollu.'
+];
+
+const dayIndex = (day) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+};
+const pick = (list, i) => list[((i % list.length) + list.length) % list.length];
+
+// What today's card asks: { kind: 'question' | 'thanks', text }.
+export function promptFor(day) {
+  const i = dayIndex(day);
+  const dow = new Date(i * 86400000).getUTCDay(); // 0 Sunday, 3 Wednesday
+  if (dow === 0 || dow === 3) return { kind: 'thanks', text: pick(THANKS_PROMPTS, Math.floor(i / 7)) };
+  return { kind: 'question', text: questionFor(day) };
+}
+
+// One thing to do together each week: something new, or a dare to make the other laugh.
+export const WEEKLY_CHALLENGES = [
+  'Video call-la rendu perum ore pudhu dish samaichu kaattunga 🍳',
+  'Partner-a 1 nimisham-la sirikka vai, mudiyala na un punishment 😂',
+  'Rendu perum paakadha oru padam ore time-la paarunga 🎬',
+  'Oru song-ku un partner-ku dedicate pannu, kaaranam sollu 🎶',
+  'Partner-oda best photo-ku oru funny caption podu 📸',
+  'Rendu perum pudhusa 5 vaarthai vera language-la kathukonga 🗣️',
+  'Un partner-a imitate panni oru voice note anuppu 🎙️',
+  'Next meet-ku oru pudhu idam plan pannunga 🗺️'
+];
+
+export function challengeFor(week) {
+  return pick(WEEKLY_CHALLENGES, Math.floor(dayIndex(week) / 7));
+}

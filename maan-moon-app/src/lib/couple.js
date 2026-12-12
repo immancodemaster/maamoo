@@ -20,7 +20,7 @@ export function levelInfo(xp = 0) {
 
 export const XP = {
   propose: 5, accept: 20, gameWin: 15, gameLose: 5, punishmentDone: 30, reviewer: 5,
-  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5
+  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5, weekly: 15
 };
 
 export const starterTemplates = [
@@ -58,6 +58,8 @@ export function emptyCouple(uid, profile) {
     presence: {},
     panchayat: [],
     dailyQ: {},
+    weekly: {},
+    pings: {},
     aselLock: null
   };
 }
@@ -81,7 +83,9 @@ export function normalizeCouple(data = {}) {
     carts: { partnerA: [], partnerB: [], ...(data.carts || {}) },
     tourSeen: data.tourSeen || {},
     presence: data.presence || {},
-    dailyQ: data.dailyQ || {}
+    dailyQ: data.dailyQ || {},
+    weekly: data.weekly || {},
+    pings: data.pings || {}
   };
 }
 
@@ -196,7 +200,8 @@ function trim(c) {
     dreamHistory: c.dreamHistory.slice(0, 100),
     panchayat: c.panchayat.slice(-150),
     // keep the last 14 days of daily-question answers
-    dailyQ: Object.fromEntries(Object.entries(c.dailyQ || {}).sort(([a], [b]) => b.localeCompare(a)).slice(0, 14))
+    dailyQ: Object.fromEntries(Object.entries(c.dailyQ || {}).sort(([a], [b]) => b.localeCompare(a)).slice(0, 14)),
+    weekly: Object.fromEntries(Object.entries(c.weekly || {}).sort(([a], [b]) => b.localeCompare(a)).slice(0, 8))
   };
 }
 
@@ -463,7 +468,7 @@ export function makeActions(coupleId, me) {
       next = addXp(next, me, XP.dailyQ);
       next = activity(next, `${nameOf(c, me)} answered today's question`, me);
       if (!today[partner]) {
-        return notice(next, { title: "Today's question 💭", message: `${nameOf(c, me)} answered. Your turn to reveal both!`, target: partner, type: 'dailyq' });
+        return notice(next, { title: "Today's card 💭", message: `${nameOf(c, me)} answered. Your turn to reveal both!`, target: partner, type: 'dailyq' });
       }
       const saved = togetherStreak(c.stats.qStreak, day).savable;
       next = { ...next, stats: bumpTogetherStreak(next.stats, day) };
@@ -473,6 +478,31 @@ export function makeActions(coupleId, me) {
         message: `See what ${nameOf(c, me)} said · 🔥 ${count} day${count === 1 ? '' : 's'} together${saved ? ' (freeze used 🧊)' : ''}`,
         target: partner, type: 'dailyq'
       });
+    }),
+
+    // Weekly challenge: each marks it done; when both have, both get XP. No notification.
+    markChallengeDone: () => m((c) => {
+      const week = weekOf(localDay());
+      const cur = c.weekly[week] || {};
+      if (cur[me]) return c;
+      let next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, [me]: Date.now() } } };
+      if (!cur[partner]) return activity(next, `${nameOf(c, me)} did this week's challenge`, me);
+      next = addXp(addXp(next, me, XP.weekly), partner, XP.weekly);
+      return activity(next, `Both did this week's challenge 🎉`, me);
+    }),
+
+    // "Thinking of you" tap: at most once every 30 minutes; the partner can answer with one emoji.
+    pingPartner: () => m((c) => {
+      const last = c.pings[me];
+      if (last && Date.now() - last.at < 30 * 60000) throw new Error('Konjam neram kazhichu thirumba ninainga 😄');
+      const next = { ...c, pings: { ...c.pings, [me]: { at: Date.now(), reply: null } } };
+      return notice(next, { title: `${nameOf(c, me)} is thinking of you 💭`, message: 'Oru emoji-la reply pannunga', target: partner, type: 'ping' });
+    }),
+    replyPing: (emoji) => m((c) => {
+      const theirs = c.pings[partner];
+      if (!theirs || theirs.reply) return c;
+      const next = { ...c, pings: { ...c.pings, [partner]: { ...theirs, reply: String(emoji).slice(0, 8), replyAt: Date.now() } } };
+      return notice(next, { title: `${nameOf(c, me)} replied ${emoji}`, message: 'To your "thinking of you"', target: partner, type: 'ping' });
     }),
 
     // Dreams (ASEL corner) ---------------------------------------------------

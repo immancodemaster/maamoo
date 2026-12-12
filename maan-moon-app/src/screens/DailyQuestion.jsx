@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { Send } from 'lucide-react';
-import { localDay, nameOf, togetherStreak } from '../lib/couple.js';
-import { questionFor } from '../lib/dailyQuestions.js';
+import { Check, Send } from 'lucide-react';
+import { localDay, nameOf, togetherStreak, weekOf } from '../lib/couple.js';
+import { challengeFor, promptFor } from '../lib/dailyQuestions.js';
 import { Button, Glass, Pill, useMaamoo, useRunner } from '../ui/kit.jsx';
 
-// Home card: today's question. Your partner's answer stays hidden until you answer too.
+// The one Home card that changes every day: a question most days, a thank-you on
+// Wednesday and Sunday, plus this week's challenge. Your partner's answer stays
+// hidden until you answer too, and days you both answer build the together streak.
 export default function DailyQuestion({ delay = 0 }) {
   const { couple, me, partner, actions } = useMaamoo();
   const run = useRunner();
   const [text, setText] = useState('');
   const day = localDay();
+  const prompt = promptFor(day);
   const answers = couple.dailyQ?.[day] || {};
   const mine = answers[me];
   const theirs = answers[partner];
@@ -19,10 +22,14 @@ export default function DailyQuestion({ delay = 0 }) {
   const hint = streak.doneToday
     ? null
     : streak.savable
-      ? `Nethu miss aachu. Rendu perum innaiku answer panna, intha vaara freeze 🧊 vechu streak save aagum.`
+      ? 'Nethu miss aachu. Rendu perum innaiku answer panna, intha vaara freeze 🧊 vechu streak save aagum.'
       : streak.count
         ? `Rendu perum answer panna 🔥 ${streak.count + 1} aagum.`
         : 'Rendu perum answer panna together streak start aagum 🔥';
+
+  const week = weekOf(day);
+  const challenge = challengeFor(week);
+  const weekDone = couple.weekly?.[week] || {};
 
   async function submit(e) {
     e.preventDefault();
@@ -31,17 +38,18 @@ export default function DailyQuestion({ delay = 0 }) {
   }
 
   const freezeText = streak.freezeLeft ? '🧊 1 freeze left this week' : '🧊 Freeze used this week';
+  const title = prompt.kind === 'thanks' ? '💛 Nandri day' : '💭 Question of the day';
 
   return (
     <Glass className="card daily-q" delay={delay}>
       <div className="row between small">
-        <strong>💭 Question of the day</strong>
+        <strong>{title}</strong>
         <span className="row tight">
           <span className="muted">{status}</span>
           <Pill tone="rose">🔥 {streak.count}</Pill>
         </span>
       </div>
-      <p className="daily-q-text">{questionFor(day)}</p>
+      <p className="daily-q-text">{prompt.text}</p>
       {hint && <p className="muted tiny">{hint}</p>}
       {!mine ? (
         <form className="stack" onSubmit={submit}>
@@ -55,6 +63,19 @@ export default function DailyQuestion({ delay = 0 }) {
         </div>
       )}
       {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} days</p>}
+
+      <div className="daily-q-week">
+        <div className="row between small">
+          <strong>🎯 This week</strong>
+          <span className="muted tiny">{weekDone[me] && weekDone[partner] ? 'Both done 🎉' : weekDone[partner] ? `${partnerName} done` : weekDone[me] ? `Waiting for ${partnerName}` : '+15 XP each'}</span>
+        </div>
+        <p className="small">{challenge}</p>
+        {!weekDone[me] && (
+          <Button variant="ghost" onClick={() => run(() => actions.markChallengeDone(), { ok: weekDone[partner] ? 'Both done! 🎉' : 'Marked done ✅', xp: weekDone[partner] ? 15 : undefined, celebrate: Boolean(weekDone[partner]) })}>
+            <Check size={16} /> We did it
+          </Button>
+        )}
+      </div>
     </Glass>
   );
 }
