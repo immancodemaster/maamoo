@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Send, Wand2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { effectiveChatStyle } from '../lib/chatStyles.js';
 
 export default function Pickup({ onBack }) {
   const { couple, me, partner, actions, toast } = useMaamoo();
@@ -16,7 +17,7 @@ export default function Pickup({ onBack }) {
 
   async function ai() {
     setAiBusy(true);
-    try { setText((await (await import('../lib/ai.js')).suggestPickup(mode, nameOf(couple, me), nameOf(couple, partner))).slice(0, 200)); setType('quote'); }
+    try { setText((await (await import('../lib/ai.js')).suggestPickup(mode, nameOf(couple, me), nameOf(couple, partner), effectiveChatStyle(couple.profiles[me]))).slice(0, 200)); setType('quote'); }
     catch (err) { toast(err.message, 'error'); }
     finally { setAiBusy(false); }
   }

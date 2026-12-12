@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Send } from 'lucide-react';
 import { localDay, nameOf, togetherStreak, weekOf } from '../lib/couple.js';
 import { challengeFor, promptFor } from '../lib/dailyQuestions.js';
+import { effectiveChatStyle } from '../lib/chatStyles.js';
 import { Button, Glass, Pill, useMaamoo, useRunner } from '../ui/kit.jsx';
 
 // The one Home card that changes every day: a question most days, a thank-you on
@@ -30,6 +31,9 @@ export default function DailyQuestion({ delay = 0 }) {
   const week = weekOf(day);
   const challenge = challengeFor(week);
   const weekDone = couple.weekly?.[week] || {};
+  const style = effectiveChatStyle(couple.profiles[me]);
+  const promptText = useLocalized(prompt.text, style);
+  const challengeText = useLocalized(challenge, style);
 
   async function submit(e) {
     e.preventDefault();
@@ -49,7 +53,7 @@ export default function DailyQuestion({ delay = 0 }) {
           <Pill tone="rose">🔥 {streak.count}</Pill>
         </span>
       </div>
-      <p className="daily-q-text">{prompt.text}</p>
+      <p className="daily-q-text">{promptText}</p>
       {hint && <p className="muted tiny">{hint}</p>}
       {!mine ? (
         <form className="stack" onSubmit={submit}>
@@ -69,7 +73,7 @@ export default function DailyQuestion({ delay = 0 }) {
           <strong>🎯 This week</strong>
           <span className="muted tiny">{weekDone[me] && weekDone[partner] ? 'Both done 🎉' : weekDone[partner] ? `${partnerName} done` : weekDone[me] ? `Waiting for ${partnerName}` : '+15 XP each'}</span>
         </div>
-        <p className="small">{challenge}</p>
+        <p className="small">{challengeText}</p>
         {!weekDone[me] && (
           <Button variant="ghost" onClick={() => run(() => actions.markChallengeDone(), { ok: weekDone[partner] ? 'Both done! 🎉' : 'Marked done ✅', xp: weekDone[partner] ? 15 : undefined, celebrate: Boolean(weekDone[partner]) })}>
             <Check size={16} /> We did it
@@ -78,4 +82,19 @@ export default function DailyQuestion({ delay = 0 }) {
       </div>
     </Glass>
   );
+}
+
+// Show the line in the person's chat style; keep the original until (or if) that fails.
+function useLocalized(text, style) {
+  const [shown, setShown] = useState({ key: '', value: text });
+  const key = `${style}|${text}`;
+  useEffect(() => {
+    let live = true;
+    import('../lib/ai.js')
+      .then((m) => m.localizeText(text, style))
+      .then((value) => { if (live && value) setShown({ key, value }); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [key, text, style]);
+  return shown.key === key ? shown.value : text;
 }

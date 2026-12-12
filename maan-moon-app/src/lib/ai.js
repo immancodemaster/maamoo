@@ -39,7 +39,12 @@ async function ask(prompt) {
   throw new Error('Naatamai ku puriyala, konjam kazhichu try pannunga.');
 }
 
-function languageHint(text) {
+import { chatStylePrompt } from './chatStyles.js';
+
+// The person's chosen chat style wins; with none (or Auto), guess from what they typed.
+function languageHint(text, style) {
+  const chosen = chatStylePrompt(style);
+  if (chosen) return chosen;
   if (/[஀-௿]/.test(text)) return 'Respond entirely in Tamil script.';
   if (/\b(da|di|pa|ma|enna|illa|ipo|naan|nee|romba|seri|sollu|vendam|vendum|iruku|irukku|pannitu|aiyo|yov)\b/i.test(text)) {
     return 'Respond in Tanglish (Tamil words in English letters mixed with English), warm and casual.';
@@ -47,9 +52,9 @@ function languageHint(text) {
   return 'Respond in simple English.';
 }
 
-export async function judgeFight(conversation, nameA, nameB) {
+export async function judgeFight(conversation, nameA, nameB, style) {
   const prompt = `You are "Naatamai", a wise, funny village elder who settles small fights between two close people (a couple, best friends, siblings, or something they can't name) in the app maamOo.
-${languageHint(conversation)}
+${languageHint(conversation, style)}
 Keep it kind and fair. Never take sides harshly. No insults. If anything sounds like real abuse or danger, gently suggest talking to a trusted person or professional instead of joking.
 
 Conversation between ${nameA} and ${nameB}:
@@ -70,14 +75,31 @@ const PICKUP_MODES = {
   filmy: 'dramatic Tamil-cinema style dialogue in Tanglish', tanglish: 'in Tanglish, playful and modern', tamil: 'in Tamil script, romantic'
 };
 
-export function suggestPickup(mode, from, to) {
-  return ask(`Write ONE short, clean pick-up line (max 2 sentences) for a playful app for close duos (couples, best friends, or something special). Keep it fun, not creepy. From ${from} to ${to}. Style: ${PICKUP_MODES[mode] || PICKUP_MODES.cute}. No quotes, no explanation.`);
+// Modes that already name a language (filmy, tanglish, tamil) keep it; the others follow the chat style.
+const LANGUAGE_MODES = ['filmy', 'tanglish', 'tamil'];
+
+export function suggestPickup(mode, from, to, style) {
+  const lang = LANGUAGE_MODES.includes(mode) ? '' : ` ${chatStylePrompt(style) || ''}`;
+  return ask(`Write ONE short, clean pick-up line (max 2 sentences) for a playful app for close duos (couples, best friends, or something special). Keep it fun, not creepy. From ${from} to ${to}. Style: ${PICKUP_MODES[mode] || PICKUP_MODES.cute}.${lang} No quotes, no explanation.`);
 }
 
 const PUNISH_MODES = {
   funny: 'hilariously embarrassing but harmless', romantic: 'a sweet romantic task', savage: 'playfully dramatic', soft: 'a tiny easy cute task'
 };
 
-export function suggestPunishment(crimeName, rule, mode) {
-  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}. No money demands, nothing risky or humiliating in public. One sentence, no quotes.`);
+export function suggestPunishment(crimeName, rule, mode, style) {
+  const lang = chatStylePrompt(style) ? ` ${chatStylePrompt(style)}` : ` ${languageHint(`${crimeName} ${rule}`)}`;
+  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}.${lang} No money demands, nothing risky or humiliating in public. One sentence, no quotes.`);
+}
+
+// Fixed app text (daily card, weekly challenge) in the person's chat style.
+// Tanglish is how it's written, so Tanglish and Auto keep the original. Cached per phone.
+export async function localizeText(text, style) {
+  const target = chatStylePrompt(style);
+  if (!text || !target || style === 'tanglish') return text;
+  const key = `maamoo.l10n.${style}.${text}`;
+  try { const hit = localStorage.getItem(key); if (hit) return hit; } catch { /* storage off */ }
+  const out = (await ask(`Rewrite this short Tanglish line from a couples app so it keeps the same meaning, emoji and playful tone. ${target} Reply with only the rewritten line, no quotes.\n\n${text}`)).trim().slice(0, 300);
+  try { localStorage.setItem(key, out); } catch { /* storage off */ }
+  return out || text;
 }

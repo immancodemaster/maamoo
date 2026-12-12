@@ -5,6 +5,7 @@ import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { cleanRelation } from '../lib/relations.js';
 import { RelationPicker, ThemePicker } from './Auth.jsx';
+import { CHAT_STYLES, guessChatStyle, labelOf } from '../lib/chatStyles.js';
 
 export function Notifications({ onBack }) {
   const { couple, me, actions } = useMaamoo();
@@ -43,6 +44,7 @@ export function Settings({ onBack }) {
   const [busy, setBusy] = useState(false);
   const [legacyId, setLegacyId] = useState('');
   const [relation, setRelation] = useState(profile.relation || null);
+  const [chatStyle, setChatStyle] = useState(profile.chatStyle || 'auto');
   const relationChanged = JSON.stringify(cleanRelation(relation)) !== JSON.stringify(profile.relation || null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -86,6 +88,15 @@ export function Settings({ onBack }) {
         <p className="muted small">Only your side. {nameOf(couple, partner)} sets theirs. They can be different, adhu thappu illa.</p>
         <RelationPicker value={relation} onChange={setRelation} name={nameOf(couple, partner)} />
         <Button disabled={!cleanRelation(relation) || !relationChanged} onClick={() => run(() => actions.updateMyProfile({ relation: cleanRelation(relation) }), { ok: 'Relationship saved' })}>Save</Button>
+      </Glass>
+
+      <Glass className="card" delay={0.07}>
+        <h2 className="section-title">💬 Chat style</h2>
+        <p className="muted small">How the app's AI and daily card talk to you. Auto guesses from your phone's language and time zone: {labelOf(guessChatStyle())}.</p>
+        <select value={chatStyle} onChange={(e) => setChatStyle(e.target.value)} aria-label="Chat style">
+          {CHAT_STYLES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+        <Button disabled={chatStyle === (profile.chatStyle || 'auto')} onClick={() => run(() => actions.updateMyProfile({ chatStyle }), { ok: 'Chat style saved' })}>Save</Button>
       </Glass>
 
       <Glass className="card" delay={0.08}>

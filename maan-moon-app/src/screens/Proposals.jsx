@@ -3,6 +3,7 @@ import { Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { GameChooser, GamePlayer } from './Games.jsx';
+import { effectiveChatStyle } from '../lib/chatStyles.js';
 
 const STATUS = {
   pending: { label: 'Waiting', tone: 'butter' },
@@ -43,7 +44,7 @@ export default function Proposals() {
 }
 
 export function ComposeProposal({ onDone }) {
-  const { actions, toast } = useMaamoo();
+  const { couple, me, actions, toast } = useMaamoo();
   const run = useRunner();
   const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
   const [aiBusy, setAiBusy] = useState(false);
@@ -54,7 +55,7 @@ export function ComposeProposal({ onDone }) {
     if (!form.crimeName.trim()) return;
     setAiBusy(true);
     try {
-      const text = await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode);
+      const text = await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode, effectiveChatStyle(couple.profiles[me]));
       setForm((f) => ({ ...f, punishment: text.slice(0, 160) }));
     } catch (err) {
       toast(err.message, 'error');
