@@ -103,8 +103,18 @@ service cloud.firestore {
           && !(mySlot() in resource.data.hearts)
           && request.resource.data.hearts == resource.data.hearts.concat([mySlot()])
           && request.resource.data.kept == (request.resource.data.hearts.hasAll(['partnerA', 'partnerB']));
-        // Either partner can delete (cleanup after 24h, unpair, delete account), same as stories.
-        allow delete: if isMember(coupleId);
+        // "Enkitta kenji": the poster can only flag their own snap as begged-to-delete.
+        allow update: if isMember(coupleId)
+          && resource.data.authorUid == request.auth.uid
+          && (resource.data.kept == true || nowMs() < resource.data.expiresAt)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['begged'])
+          && request.resource.data.begged == true;
+        // The poster can't delete; the partner can any time. Anyone can clear it once expired,
+        // and either partner can while the whole room is being removed (unpair / delete account).
+        allow delete: if isMember(coupleId)
+          && (resource.data.authorUid != request.auth.uid
+            || (resource.data.kept != true && nowMs() >= resource.data.expiresAt)
+            || coupleData(coupleId).get('closing', false) == true);
       }
 
       match /snapMedia/{snapId} {
@@ -126,7 +136,10 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kept', 'expireAt'])
           && request.resource.data.kept == true
           && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.kept == true;
-        allow delete: if isMember(coupleId);
+        allow delete: if isMember(coupleId)
+          && (resource.data.authorUid != request.auth.uid
+            || (resource.data.kept != true && nowMs() >= resource.data.expiresAt)
+            || coupleData(coupleId).get('closing', false) == true);
       }
     }
 

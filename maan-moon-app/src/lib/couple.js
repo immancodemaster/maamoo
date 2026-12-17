@@ -599,6 +599,14 @@ export function makeActions(coupleId, me) {
       return next;
     }),
 
+    // "Enkitta kenji": ask the partner to delete a snap (only they can).
+    begDelete: (filterName) => m((c) => notice(c, {
+      title: `${nameOf(c, me)} kenjuraanga 🙏`,
+      message: filterName ? `"${filterName}" filter snap-a delete pannu nu kenjuraanga` : 'Andha snap-a delete pannu nu kenjuraanga',
+      target: partner, type: 'snap'
+    })),
+    snapDeleted: () => m((c) => notice(c, { title: 'Snap delete aagiduchu', message: `${nameOf(c, me)} un snap-a delete pannitaanga 😌`, target: partner, type: 'snap' })),
+
     rewardKeep: () => m((c) => activity(addXp(addXp(c, me, XP.keep), partner, XP.keep), 'A snap went into the keep jar 🫙', me))
   };
 }

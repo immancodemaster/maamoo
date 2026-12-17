@@ -6,7 +6,7 @@ import { auth, db } from '../src/lib/firebase.js';
 import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, signUp, unpairAndDeleteRoom } from '../src/lib/account.js';
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
-import { heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
+import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
 import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
 const stamp = Date.now();
@@ -221,6 +221,24 @@ describe('maamOo flow', () => {
     await actB.recordSnap({});
     let c = await load();
     expect(c.moon.count).toBe(1);
+
+    // NPPT tag and surprise filter are saved with the snap
+    expect((await getDoc(doc(db, 'couples', coupleId, 'snaps', voiceId))).data().voiceMode).toBe('song');
+    const fx = await postSnap(coupleId, { author: 'partnerB', authorUid: b.uid, kind: 'photo', data: pic, filter: { id: 'potato', name: 'Potato moonji', emoji: '🥔' } });
+    expect((await getDoc(doc(db, 'couples', coupleId, 'snaps', fx))).data().filter.id).toBe('potato');
+    // the uploader can't delete their own live snap, only ask ("Enkitta kenji")
+    await denied(() => deleteSnap(coupleId, fx));
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'snaps', fx), { begged: true, kept: true }));
+    await begDelete(coupleId, fx);
+    expect((await getDoc(doc(db, 'couples', coupleId, 'snaps', fx))).data().begged).toBe(true);
+    await actB.begDelete('Potato moonji');
+    // the partner can't fake a beg, but can delete it right away
+    await as(A);
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'snaps', voiceId), { begged: true }));
+    await deleteSnap(coupleId, fx);
+    expect((await getDoc(doc(db, 'couples', coupleId, 'snaps', fx))).exists()).toBe(false);
+    await makeActions(coupleId, 'partnerA').snapDeleted();
+    await as(B);
 
     // hearts: only your own, once; both = kept
     const snapDoc = async () => ({ id, ...(await getDoc(doc(db, 'couples', coupleId, 'snaps', id))).data() });

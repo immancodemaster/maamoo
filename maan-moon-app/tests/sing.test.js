@@ -1,6 +1,7 @@
 // The 3 sec "paatu voice" filter: pure math, no emulator needed.
 import { describe, expect, it } from 'vitest';
-import { analyse, detectPitch, encodeWav, planSong, SING_RATE, singVoice, syllables, TUNES } from '../src/lib/singVoice.js';
+import { analyse, detectPitch, encodeWav, plainVoice, planSong, SING_RATE, singVoice, syllables, TUNES } from '../src/lib/singVoice.js';
+import { applyFilter, FILTERS, pickFilter } from '../src/lib/photoFilters.js';
 
 const sr = SING_RATE;
 function voiced(dur, f0a, f0b = f0a) {
@@ -51,12 +52,51 @@ describe('paatu voice', () => {
       if (p.f0 && wanted.some((w) => Math.abs(12 * Math.log2(p.f0 / w)) < 1)) hits += 1;
     }
     expect(hits).toBeGreaterThanOrEqual(5);
-    expect(Math.max(...r.samples.map(Math.abs))).toBeLessThanOrEqual(1);
+    expect(r.samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThanOrEqual(1);
   });
   it('fits in one snap as a WAV', () => {
     const r = singVoice(join([speech, speech]), { tune: 0 });
     const wav = encodeWav(r.samples);
     expect(String.fromCharCode(...wav.slice(0, 4))).toBe('RIFF');
     expect(Math.ceil((wav.length * 4) / 3)).toBeLessThan(900000);
+  });
+});
+
+describe('NPPT plain voice', () => {
+  it('keeps the words as spoken, trimmed and not clipped', () => {
+    const r = plainVoice(speech);
+    expect(r.seconds).toBeLessThan(speech.length / sr);
+    expect(r.seconds).toBeGreaterThan(1);
+    expect(r.samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeLessThanOrEqual(1);
+  });
+  it('every tune has a tempo and a style', () => {
+    for (const t of TUNES) { expect(t.bpm).toBeGreaterThan(50); expect(t.style).toBeTruthy(); }
+  });
+});
+
+describe('surprise photo filters', () => {
+  const w = 48; const h = 64;
+  const img = () => {
+    const data = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i += 1) { data[i * 4] = (i * 7) % 256; data[i * 4 + 1] = (i * 3) % 256; data[i * 4 + 2] = (i * 11) % 256; data[i * 4 + 3] = 255; }
+    return { data, width: w, height: h };
+  };
+  it('each filter keeps the size and changes the photo', () => {
+    let seed = 1;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (const f of FILTERS) {
+      const src = img();
+      const out = applyFilter(f.id, src, rand);
+      expect(out.width).toBe(w);
+      expect(out.height).toBe(h);
+      expect(out.data.length).toBe(w * h * 4);
+      let diff = 0;
+      for (let i = 0; i < out.data.length; i += 1) if (out.data[i] !== img().data[i]) diff += 1;
+      expect(diff, f.id).toBeGreaterThan(50);
+    }
+  });
+  it('never picks the same filter twice in a row', () => {
+    for (let i = 0; i < 50; i += 1) expect(pickFilter(() => 0, 'bigeyes').id).not.toBe('bigeyes');
+    expect(FILTERS.length).toBeGreaterThanOrEqual(15);
   });
 });

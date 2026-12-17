@@ -117,6 +117,8 @@ async function deleteCoupleData(coupleId, inviteCode) {
   }
   await batch.commit();
   // Snaps: the media docs can't be listed, so delete them by the snap ids.
+  // `closing` lets the poster delete their own snaps too, only while the room is being removed.
+  await updateDoc(doc(db, 'couples', coupleId), { closing: true });
   const snaps = await getDocs(collection(db, 'couples', coupleId, 'snaps'));
   for (let i = 0; i < snaps.docs.length; i += 200) {
     const b = writeBatch(db);

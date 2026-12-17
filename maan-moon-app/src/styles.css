@@ -440,3 +440,14 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .voice-stage .voice-snap { width: 100%; }
 .voice-count { font-size: 44px; line-height: 1; }
 @media (prefers-reduced-motion: reduce) { .voice-snap.on .voice-bars i { animation: none; } }
+
+/* ---------- NPPT, surprise filter, kenji, no-save ---------- */
+.nppt-tag { border: 0; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 800; background: #2a1650; color: #ffd36e; cursor: pointer; }
+.seg { display: flex; gap: 6px; padding: 4px; margin-bottom: 10px; border-radius: 999px; background: rgba(42, 22, 80, .08); }
+.seg button { flex: 1; border: 0; border-radius: 999px; padding: 8px 10px; font: inherit; font-weight: 700; background: transparent; color: inherit; cursor: pointer; }
+.seg button.on { background: #2a1650; color: #fff; }
+.seg button:disabled { opacity: .5; }
+.beg-line { margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(214, 69, 61, .1); gap: 8px; }
+.beg-btn { border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 700; background: rgba(42, 22, 80, .1); color: inherit; cursor: pointer; }
+.snaps-hidden .snap-media, .snaps-hidden .voice-snap, .snaps-hidden .jar-item { filter: blur(28px) brightness(.6); }
+.screen img, .screen video { -webkit-user-drag: none; }

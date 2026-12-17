@@ -20,6 +20,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | AI (Naatamai etc.) | ✅ Moved to Firebase AI Logic — ⏳ needs console enable + App Check |
 | Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
+| Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
 

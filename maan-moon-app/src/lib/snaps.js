@@ -6,7 +6,7 @@
 // Security rules refuse to hand out the media after it expires (unless both kept it)
 // and before a night drop's unlock time. Expired docs are deleted by whichever
 // partner opens Snaps next; a Firestore TTL policy on `expireAt` can do it too.
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, Timestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { createId, localDay } from './couple.js';
 
@@ -212,7 +212,7 @@ export async function loadMedia(coupleId, snapId) {
 
 // ---------- writes ----------
 // opts: { kind: 'photo'|'video'|'voice', data, dare: true, nightDrop: true, replyTo: snapId }
-export async function postSnap(coupleId, { author, authorUid, kind, data, dare = false, nightDrop = false, replyTo = null }, now = Date.now()) {
+export async function postSnap(coupleId, { author, authorUid, kind, data, dare = false, nightDrop = false, replyTo = null, filter = null, voiceMode = null }, now = Date.now()) {
   if (!data || data.length > MAX_MEDIA_CHARS) throw new Error('Media romba perusu.');
   if (!['photo', 'video', 'voice'].includes(kind)) throw new Error('Indha snap type support illa.');
   if (replyTo && kind !== 'video') throw new Error('Reply 2 sec video mattum thaan.');
@@ -229,7 +229,9 @@ export async function postSnap(coupleId, { author, authorUid, kind, data, dare =
   }
   const meta = {
     author, authorUid, kind, createdAt: now, day, expiresAt, expireAt: Timestamp.fromMillis(expiresAt),
-    unlockAt, dare: dareInfo, replyTo: replyTo || null, hearts: [], kept: false, keptMonth: null
+    unlockAt, dare: dareInfo, replyTo: replyTo || null, hearts: [], kept: false, keptMonth: null,
+    filter: kind === 'photo' && filter ? { id: filter.id, name: filter.name, emoji: filter.emoji } : null,
+    voiceMode: kind === 'voice' ? (voiceMode === 'plain' ? 'plain' : 'song') : null, begged: false
   };
   const batch = writeBatch(db);
   batch.set(doc(db, 'couples', coupleId, 'snaps', id), meta);
@@ -255,6 +257,14 @@ export async function heartSnap(coupleId, snap, slot) {
   await batch.commit();
   return kept;
 }
+
+// The person who posted a snap can't delete it. They can only beg ("Enkitta kenji") the partner to.
+export async function begDelete(coupleId, snapId) {
+  await updateDoc(doc(db, 'couples', coupleId, 'snaps', snapId), { begged: true });
+}
+
+// Only the partner can delete a snap early (or anyone once it has expired).
+export const canDelete = (snap, me, now = Date.now()) => snap.author !== me || (!snap.kept && now >= snap.expiresAt);
 
 export async function deleteSnap(coupleId, snapId) {
   const batch = writeBatch(db);

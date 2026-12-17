@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Clock, FlipHorizontal2, Heart as HeartIcon, ImagePlus, Lock, Mic, Moon, Music, Pause, Play, RefreshCw, Trash2, Video } from 'lucide-react';
 import { localDay, nameOf } from '../lib/couple.js';
 import {
-  cleanupExpired, dareFor, dareState, deleteSnap, heartSnap, isExpired, isLocked, loadMedia, moonState, MOON_CYCLE,
+  begDelete, canDelete, cleanupExpired, dareFor, drawToJpeg, dareState, deleteSnap, heartSnap, isExpired, isLocked, loadMedia, moonState, MOON_CYCLE,
   nextNightDrop, openCamera, postSnap, compressImage, captureFrame, flipPhoto, MAX_MEDIA_CHARS, recordTwoSeconds, VIDEO_MS,
   watchJar, watchSnaps
 } from '../lib/snaps.js';
-import { recordVoice, singVoice, TUNES, VOICE_MS, wavDataUrl } from '../lib/singVoice.js';
+import { plainVoice, recordVoice, singVoice, TUNES, VOICE_MS, wavDataUrl } from '../lib/singVoice.js';
+import { surpriseFilter } from '../lib/photoFilters.js';
 import { screenshotsBlocked, secureOff, secureOn } from '../lib/secureScreen.js';
 import { Avatar, Button, EmptyState, Glass, PageHeader, Pill, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 
@@ -17,8 +18,42 @@ function useNow(ms = 1000) {
   return now;
 }
 
+// Android: FLAG_SECURE blocks screenshots and screen recording.
+// Web: can't block screenshots, so media blurs whenever the tab/window isn't in front, and on Print Screen.
 function useSecureScreen() {
+  const [hidden, setHidden] = useState(false);
   useEffect(() => { secureOn(); return () => { secureOff(); }; }, []);
+  useEffect(() => {
+    if (screenshotsBlocked()) return undefined;
+    const hide = () => setHidden(true);
+    const show = () => setHidden(document.visibilityState !== 'visible' || !document.hasFocus());
+    const onKey = (e) => { if (e.key === 'PrintScreen' || (e.metaKey && e.shiftKey)) { setHidden(true); window.setTimeout(show, 1500); } };
+    window.addEventListener('blur', hide);
+    window.addEventListener('focus', show);
+    document.addEventListener('visibilitychange', show);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    return () => {
+      window.removeEventListener('blur', hide);
+      window.removeEventListener('focus', show);
+      document.removeEventListener('visibilitychange', show);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+    };
+  }, []);
+  return hidden;
+}
+
+const blockEvent = (e) => e.preventDefault();
+
+// NPPT tag: tap to see the full form.
+function NpptTag() {
+  const [full, setFull] = useState(false);
+  return (
+    <button type="button" className="nppt-tag" onClick={(e) => { e.stopPropagation(); setFull((v) => !v); }} aria-label="NPPT full form">
+      🎤 {full ? 'Nee Pesunaaley Paatu Thaan' : 'NPPT'}
+    </button>
+  );
 }
 
 const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -150,8 +185,8 @@ function VoicePlayer({ src, compact = false }) {
     if (el.paused) el.play().catch(() => {}); else el.pause();
   }
   return (
-    <div className={`voice-snap ${compact ? 'compact' : ''} ${playing ? 'on' : ''}`}>
-      <audio ref={ref} src={src} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+    <div className={`voice-snap ${compact ? 'compact' : ''} ${playing ? 'on' : ''}`} onContextMenu={blockEvent}>
+      <audio ref={ref} src={src} preload="auto" controlsList="nodownload" onContextMenu={blockEvent} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
         onEnded={() => { setPlaying(false); setPos(0); }} onTimeUpdate={(e) => setPos(e.currentTarget.currentTime / (e.currentTarget.duration || 1))} />
       <button type="button" className="voice-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
         {playing ? <Pause size={compact ? 16 : 22} /> : <Play size={compact ? 16 : 22} />}
@@ -239,31 +274,37 @@ function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
   );
 }
 
-// ---------- 3 sec paatu voice ----------
+// ---------- NPPT: Nee Pesunaaley Paatu Thaan (3 sec voice) ----------
 function VoiceRecorder({ open, onClose, onSend }) {
-  const [phase, setPhase] = useState('idle'); // idle | rec | making | review
+  const [phase, setPhase] = useState('idle'); // idle | rec | making | review | sending
   const [raw, setRaw] = useState(null);
+  const [mode, setMode] = useState('song'); // song | plain
   const [tune, setTune] = useState(0);
-  const [song, setSong] = useState(null);
+  const [clips, setClips] = useState({}); // { song: {url, name}, plain: {url} }
   const [error, setError] = useState('');
   const [left3, setLeft3] = useState(3);
 
-  useEffect(() => { if (!open) { setPhase('idle'); setRaw(null); setSong(null); setError(''); } }, [open]);
+  useEffect(() => { if (!open) { setPhase('idle'); setRaw(null); setClips({}); setError(''); } }, [open]);
 
-  function make(samples, t) {
+  function build(samples, nextMode, t) {
     setPhase('making');
     // let the "making" screen paint before the number crunching
     window.setTimeout(() => {
       try {
-        let max = 11;
-        let url = '';
-        let r = null;
-        do { r = singVoice(samples, { tune: t, maxSeconds: max }); url = wavDataUrl(r.samples, r.sr); max -= 2; } while (url.length > MAX_MEDIA_CHARS && max > 3);
-        if (r.syllables === 0) throw new Error('Voice kekala. Konjam satham-a pesu.');
-        setSong({ url, name: r.tune });
+        if (nextMode === 'plain') {
+          const r = plainVoice(samples);
+          setClips((c) => ({ ...c, plain: { url: wavDataUrl(r.samples, r.sr) } }));
+        } else {
+          let max = 11;
+          let url = '';
+          let r = null;
+          do { r = singVoice(samples, { tune: t, maxSeconds: max }); url = wavDataUrl(r.samples, r.sr); max -= 2; } while (url.length > MAX_MEDIA_CHARS && max > 3);
+          if (r.syllables === 0) throw new Error('Voice kekala. Konjam satham-a pesu.');
+          setClips((c) => ({ ...c, song: { url, name: r.tune } }));
+        }
         setPhase('review');
       } catch (e) {
-        setError(e.message || 'Paatu ready aagala');
+        setError(e.message || 'Ready aagala');
         setPhase('idle');
       }
     }, 60);
@@ -271,13 +312,14 @@ function VoiceRecorder({ open, onClose, onSend }) {
 
   async function record() {
     setError('');
+    setClips({});
     setPhase('rec');
     setLeft3(3);
     const tick = window.setInterval(() => setLeft3((n) => Math.max(1, n - 1)), 1000);
     try {
       const samples = await recordVoice(VOICE_MS);
       setRaw(samples);
-      make(samples, tune);
+      build(samples, mode, tune);
     } catch (e) {
       setError(e.message || 'Record aagala');
       setPhase('idle');
@@ -286,36 +328,65 @@ function VoiceRecorder({ open, onClose, onSend }) {
     }
   }
 
+  function pickMode(next) {
+    setMode(next);
+    if (raw && !clips[next]) build(raw, next, tune);
+  }
+
   function nextTune() {
     const t = (tune + 1) % TUNES.length;
     setTune(t);
-    make(raw, t);
+    setClips((c) => ({ ...c, song: null }));
+    build(raw, 'song', t);
   }
 
   async function send() {
-    setPhase('making');
-    const ok = await onSend(song.url);
+    setPhase('sending');
+    const ok = await onSend(clips[mode].url, mode);
     if (ok) onClose(); else setPhase('review');
   }
 
+  const clip = clips[mode];
   return (
-    <Sheet open={open} onClose={onClose} title="3 sec paatu 🎤">
+    <Sheet open={open} onClose={onClose} title="NPPT 🎤">
+      <p className="center"><NpptTag /></p>
       {error ? <p className="error small">{error}</p> : null}
+      <div className="seg" role="radiogroup" aria-label="Voice type">
+        <button type="button" role="radio" aria-checked={mode === 'song'} className={mode === 'song' ? 'on' : ''} disabled={phase === 'rec' || phase === 'making'} onClick={() => pickMode('song')}>🎶 Paatu</button>
+        <button type="button" role="radio" aria-checked={mode === 'plain'} className={mode === 'plain' ? 'on' : ''} disabled={phase === 'rec' || phase === 'making'} onClick={() => pickMode('plain')}>🗣️ Plain voice</button>
+      </div>
       <div className="voice-stage">
         {phase === 'rec' ? <><span className="rec-dot anim-beat">● REC</span><strong className="voice-count">{left3}</strong><span className="small">Pesu… "enna panra…"</span></>
-          : phase === 'making' ? <><Music size={28} className="anim-beat" /><span className="small">Paatu ready aagudhu…</span></>
-            : phase === 'review' && song ? <><VoicePlayer src={song.url} /><span className="small muted">Tune: {song.name}</span></>
-              : <><Mic size={30} /><span className="small">3 sec ethavadhu pesu. Adha paatu maathiri paadi anupuven 🎶</span></>}
+          : phase === 'making' || phase === 'sending' ? <><Music size={28} className="anim-beat" /><span className="small">{phase === 'sending' ? 'Sending…' : mode === 'song' ? 'Paatu ready aagudhu…' : 'Ready aagudhu…'}</span></>
+            : phase === 'review' && clip ? <><VoicePlayer src={clip.url} />{mode === 'song' ? <span className="small muted">Tune: {clip.name}</span> : <span className="small muted">Un voice, apdiye</span>}</>
+              : <><Mic size={30} /><span className="small">3 sec ethavadhu pesu. {mode === 'song' ? 'Adha paatu maathiri paadi anupuven 🎶' : 'Apdiye anupuven.'}</span></>}
       </div>
-      {phase === 'review' ? (
+      {phase === 'review' && clip ? (
         <div className="row">
-          <Button variant="ghost" onClick={() => { setSong(null); setPhase('idle'); }}>Retake</Button>
-          <Button variant="ghost" onClick={nextTune}><Music size={16} /> Vera tune</Button>
+          <Button variant="ghost" onClick={() => { setClips({}); setRaw(null); setPhase('idle'); }}>Retake</Button>
+          {mode === 'song' ? <Button variant="ghost" onClick={nextTune}><Music size={16} /> Vera tune</Button> : null}
           <Button className="grow" onClick={send}>Send</Button>
         </div>
       ) : (
         <Button className="grow" disabled={phase !== 'idle'} onClick={record}><Mic size={16} /> {phase === 'rec' ? 'Recording…' : 'Record 3 sec'}</Button>
       )}
+    </Sheet>
+  );
+}
+
+// ---------- surprise filter reveal (only the person who posted sees this) ----------
+function FilterReveal({ result, onClose, onBeg }) {
+  const [begging, setBegging] = useState(false);
+  if (!result) return null;
+  const { filter, data } = result;
+  return (
+    <Sheet open onClose={onClose} title={`Surprise! ${filter.emoji} ${filter.name}`}>
+      <div className="cam-frame"><img className="snap-media" src={data} alt="" draggable={false} onContextMenu={blockEvent} /></div>
+      <p className="small center">Un photo-ku "{filter.name}" filter vizhundhuchu 😂 Idhu thaan avangaluku pogum. Nee delete panna mudiyathu.</p>
+      <div className="row">
+        <Button variant="ghost" className="grow" onClick={onClose}>Sari, irukattum 😂</Button>
+        <Button className="grow" disabled={begging} onClick={async () => { setBegging(true); await onBeg(); setBegging(false); onClose(); }}>🙏 Enkitta kenji</Button>
+      </div>
     </Sheet>
   );
 }
@@ -393,8 +464,10 @@ export default function Snaps({ onBack }) {
   const [camFor, setCamFor] = useState(null); // { replyTo?, dare? }
   const [photoFor, setPhotoFor] = useState(null); // { dare? }
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [reveal, setReveal] = useState(null); // { id, data, filter } after a photo gets its surprise filter
   const cleaned = useRef(false);
-  useSecureScreen();
+  const lastFilter = useRef(null);
+  const hidden = useSecureScreen();
 
   useEffect(() => watchSnaps(couple.id, setSnaps), [couple.id]);
   useEffect(() => { actions.markNotificationsRead('snap'); }, [actions]);
@@ -410,21 +483,40 @@ export default function Snaps({ onBack }) {
   const repliesOf = (id) => visible.filter((s) => s.replyTo === id).sort((a, b) => a.createdAt - b.createdAt);
   const dare = dareFor(couple.id, today);
 
-  async function save({ kind, data, dare: asDare = false, replyTo = null }) {
-    return run(async () => {
+  async function save({ kind, data, dare: asDare = false, replyTo = null, voiceMode = null }) {
+    let posted = null;
+    const ok = await run(async () => {
       const drop = nightDrop && !replyTo;
-      await postSnap(couple.id, { author: me, authorUid: uid, kind, data, dare: asDare, nightDrop: drop, replyTo });
+      let media = data;
+      let filter = null;
+      if (kind === 'photo') {
+        // Surprise: every photo gets a random funny filter before it goes up.
+        const res = await surpriseFilter(data, { lastId: lastFilter.current, toJpeg: (c, w, h) => drawToJpeg(c, w, h) });
+        media = res.data;
+        filter = res.filter;
+        lastFilter.current = filter.id;
+      }
+      const id = await postSnap(couple.id, { author: me, authorUid: uid, kind, data: media, dare: asDare, nightDrop: drop, replyTo, filter, voiceMode });
+      posted = filter ? { id, data: media, filter } : null;
       const d = asDare ? { late: dareState(dareFor(couple.id, localDay()), Date.now()) === 'late' } : null;
       await actions.recordSnap({ dare: d, nightDrop: drop, reply: Boolean(replyTo) });
       if (drop) setNightDrop(false);
-    }, { ok: replyTo ? 'Reply sent 🎬' : nightDrop ? `Locked till ${clock(nextNightDrop())} 🌙` : kind === 'voice' ? 'Paatu sent 🎶' : 'Snap sent 📸', xp: asDare ? 5 : 3 });
+    }, { ok: replyTo ? 'Reply sent 🎬' : nightDrop ? `Locked till ${clock(nextNightDrop())} 🌙` : kind === 'voice' ? 'NPPT sent 🎶' : 'Snap sent 📸', xp: asDare ? 5 : 3 });
+    if (ok && posted) setReveal(posted);
+    return ok;
   }
+
+  const beg = (s) => run(async () => { await begDelete(couple.id, s.id); await actions.begDelete(s.filter?.name || ''); }, { ok: `${nameOf(couple, partner)} kitta kenjiyachu 🙏` });
+  const removeSnap = (s) => {
+    if (!window.confirm(s.begged ? 'Kenjuraanga… delete pannidalaama? 😌' : 'Delete this snap?')) return;
+    run(async () => { await deleteSnap(couple.id, s.id); await actions.snapDeleted(); }, { ok: 'Snap deleted' });
+  };
 
   const onDareSnap = (kind) => (kind === 'photo' ? setPhotoFor({ dare: true }) : setCamFor({ dare: true }));
 
   return (
-    <div className="screen">
-      <PageHeader title="Snaps" subtitle="Photos, 2 sec videos, 3 sec paatu. 24 hrs-la poidum." onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => go('jar')}>🫙 Jar</Button>} />
+    <div className={`screen ${hidden ? 'snaps-hidden' : ''}`} onContextMenu={blockEvent}>
+      <PageHeader title="Snaps" subtitle="Photos, 2 sec videos, NPPT. 24 hrs-la poidum." onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => go('jar')}>🫙 Jar</Button>} />
 
       <MoonCard delay={0.02} />
       <DareCard delay={0.06} onSnap={onDareSnap} />
@@ -433,14 +525,14 @@ export default function Snaps({ onBack }) {
         <div className="row">
           <Button className="grow" onClick={() => setPhotoFor({})}><Camera size={16} /> Photo</Button>
           <Button variant="ghost" className="grow" onClick={() => setCamFor({})}><Video size={16} /> 2 sec</Button>
-          <Button variant="ghost" className="grow" onClick={() => setVoiceOpen(true)}><Mic size={16} /> 3 sec paatu</Button>
+          <Button variant="ghost" className="grow" onClick={() => setVoiceOpen(true)}><Mic size={16} /> NPPT</Button>
         </div>
         <label className="row tight small toggle-line">
           <input type="checkbox" checked={nightDrop} onChange={(e) => setNightDrop(e.target.checked)} />
           <Moon size={15} /> Night drop: {nameOf(couple, partner)} can open it only at {clock(nextNightDrop(now))}
         </label>
         <p className="muted tiny">
-          {screenshotsBlocked() ? '🔒 Screenshots blocked here. ' : ''}Rendu perum ❤️ potta mattum keep jar-ku pogum, illana 24 hrs-la delete.
+          {screenshotsBlocked() ? '🔒 Screenshot, save ellam block. ' : ''}Photo-ku surprise filter vizhum 😂 Pottavanga delete panna mudiyathu; {nameOf(couple, partner)} mattum delete pannalam, illana 24 hrs-la poidum. Rendu perum ❤️ potta keep jar.
         </p>
       </Glass>
 
@@ -459,11 +551,19 @@ export default function Snaps({ onBack }) {
                     {s.dare ? <Pill tone={s.dare.late ? '' : 'mint'}>{s.dare.late ? '🎲 late' : '🎲 dare'}</Pill> : null}
                     {s.unlockAt ? <Pill tone="lilac">🌙 drop</Pill> : null}
                     {s.kept ? <Pill tone="butter">🫙 kept</Pill> : null}
+                    {s.filter ? <Pill tone="rose">{s.filter.emoji} {s.filter.name}</Pill> : null}
+                    {s.kind === 'voice' ? <NpptTag /> : null}
                   </span>
                   <span className="muted small">{timeAgo(s.createdAt)}</span>
                 </div>
                 {s.dare ? <p className="small dare-line">{s.dare.prompt}</p> : null}
                 <SnapMedia snap={s} now={now} sound={s.kind === 'video'} />
+                {s.begged && !mine ? (
+                  <div className="beg-line row between">
+                    <span className="small">🙏 {nameOf(couple, s.author)} kenjuraanga: indha snap-a delete pannu nu</span>
+                    <Button variant="danger" className="sm" onClick={() => removeSnap(s)}>Delete pannu</Button>
+                  </div>
+                ) : null}
                 {replies.length ? (
                   <div className="reply-strip">
                     {replies.map((r) => (
@@ -484,7 +584,9 @@ export default function Snaps({ onBack }) {
                   </div>
                   <span className="row tight muted tiny">
                     {s.kept ? null : <><Clock size={12} /> {left(s.expiresAt - now)}</>}
-                    {mine ? <button className="icon-btn danger" aria-label="Delete snap" onClick={() => { if (window.confirm('Delete this snap?')) run(() => deleteSnap(couple.id, s.id), { ok: 'Snap deleted' }); }}><Trash2 size={14} /></button> : null}
+                    {canDelete(s, me, now) ? <button className="icon-btn danger" aria-label="Delete snap" onClick={() => removeSnap(s)}><Trash2 size={14} /></button> : null}
+                    {mine && !s.begged ? <button className="beg-btn" onClick={() => beg(s)}>🙏 Enkitta kenji</button> : null}
+                    {mine && s.begged ? <span className="tiny">🙏 Kenjiyachu</span> : null}
                   </span>
                 </div>
               </Glass>
@@ -505,7 +607,8 @@ export default function Snaps({ onBack }) {
         onClose={() => setPhotoFor(null)}
         onSend={(data) => save({ kind: 'photo', data, dare: Boolean(photoFor?.dare) })}
       />
-      <VoiceRecorder open={voiceOpen} onClose={() => setVoiceOpen(false)} onSend={(data) => save({ kind: 'voice', data })} />
+      <VoiceRecorder open={voiceOpen} onClose={() => setVoiceOpen(false)} onSend={(data, mode) => save({ kind: 'voice', data, voiceMode: mode })} />
+      <FilterReveal result={reveal} onClose={() => setReveal(null)} onBeg={() => beg({ id: reveal.id, filter: reveal.filter })} />
     </div>
   );
 }
@@ -516,7 +619,7 @@ export function KeepJar() {
   const now = useNow(60000);
   const [items, setItems] = useState(null);
   const [open, setOpen] = useState(null);
-  useSecureScreen();
+  const hidden = useSecureScreen();
   useEffect(() => watchJar(couple.id, setItems), [couple.id]);
 
   const months = useMemo(() => {
@@ -531,7 +634,7 @@ export function KeepJar() {
   const monthName = (key) => { const [y, m] = key.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' }); };
 
   return (
-    <div className="screen">
+    <div className={`screen ${hidden ? 'snaps-hidden' : ''}`} onContextMenu={blockEvent}>
       <PageHeader title="Keep jar 🫙" subtitle="Rendu perum ❤️ potta snaps mattum. Private, unga rendu perukum mattum." onBack={() => go('snaps')} />
       {items === null ? <p className="muted center">Loading…</p> : months.length === 0 ? (
         <EmptyState emoji="🫙" title="Jar empty" text="Oru snap-ku rendu perum ❤️ pottaa adhu inga save aagum." />
