@@ -1,6 +1,7 @@
 // Pure-logic checks (no emulator needed, but runs with `npm run test:emulators` too).
 import { describe, expect, it } from 'vitest';
-import { currentStreak } from '../src/lib/couple.js';
+import { bumpMoon, currentStreak, MOON_CYCLE, moonState, shiftDay } from '../src/lib/couple.js';
+import { dareFor, dareState, DARE_WINDOW_MS, nextNightDrop } from '../src/lib/snaps.js';
 import { applyGameMove, createGame, PROPOSAL_GAMES } from '../src/lib/games.js';
 
 const day = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -37,5 +38,56 @@ describe('games', () => {
     let g = createGame('ludo', 'partnerA');
     for (let i = 0; i < 100 && !g.finished; i += 1) g = applyGameMove(g, g.turn, 'roll', ['partnerA', 'partnerB']);
     expect(g.finished).toBe(true);
+  });
+});
+
+describe('snaps: daily dare, moon streak, night drop', () => {
+
+  it('both partners get the same dare, between 10:00 and 21:00', () => {
+    for (const d of ['2026-12-17', '2026-12-18', '2027-01-01']) {
+      const a = dareFor('roomX', d);
+      expect(dareFor('roomX', d)).toEqual(a);
+      const h = new Date(a.at).getHours();
+      expect(h).toBeGreaterThanOrEqual(10);
+      expect(h).toBeLessThan(21);
+      expect(a.closesAt - a.at).toBe(DARE_WINDOW_MS);
+      expect(dareState(a, a.at - 1)).toBe('waiting');
+      expect(dareState(a, a.at + 1000)).toBe('open');
+      expect(dareState(a, a.closesAt + 1)).toBe('late');
+    }
+    expect(dareFor('roomX', '2026-12-17').at).not.toBe(dareFor('roomY', '2026-12-17').at);
+  });
+
+  it('moon grows only when both post, and a missed day is amavasai', () => {
+    const d1 = '2026-12-17';
+    let m = bumpMoon(null, 'partnerA', d1);
+    expect(moonState(m, d1).count).toBe(0);
+    m = bumpMoon(m, 'partnerB', d1);
+    expect(moonState(m, d1)).toMatchObject({ count: 1, phase: 1, doneToday: true });
+    m = bumpMoon(m, 'partnerB', d1);
+    expect(moonState(m, d1).count).toBe(1);
+    const d2 = shiftDay(d1, 1);
+    m = bumpMoon(bumpMoon(m, 'partnerA', d2), 'partnerB', d2);
+    expect(moonState(m, d2).count).toBe(2);
+    expect(moonState(m, shiftDay(d2, 2)).count).toBe(0);
+    const d5 = shiftDay(d2, 3);
+    m = bumpMoon(bumpMoon(m, 'partnerA', d5), 'partnerB', d5);
+    expect(moonState(m, d5).count).toBe(1);
+  });
+
+  it('30 days makes a full moon', () => {
+    let m = null;
+    let d = '2026-12-01';
+    for (let i = 0; i < MOON_CYCLE; i += 1) { m = bumpMoon(bumpMoon(m, 'partnerA', d), 'partnerB', d); d = shiftDay(d, 1); }
+    const last = shiftDay(d, -1);
+    expect(moonState(m, last)).toMatchObject({ count: 30, phase: 30, full: true, fullMoons: 1 });
+  });
+
+  it('night drop opens at the next 10 PM', () => {
+    const morning = new Date(2026, 11, 17, 9, 0).getTime();
+    expect(new Date(nextNightDrop(morning)).getDate()).toBe(17);
+    expect(new Date(nextNightDrop(morning)).getHours()).toBe(22);
+    const late = new Date(2026, 11, 17, 23, 0).getTime();
+    expect(new Date(nextNightDrop(late)).getDate()).toBe(18);
   });
 });

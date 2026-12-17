@@ -389,3 +389,34 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 /* Thinking of you */
 .ping-strip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ping-strip button.emoji { font-size: 18px; background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+
+/* ---------- Snaps: moon streak, daily dare, 24h photos, keep jar ---------- */
+.moon-card { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: var(--radius, 22px); text-align: left; width: 100%; }
+.moon-card .tiny { display: block; margin-top: 6px; opacity: .85; }
+.moon-bar { display: block; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .18); margin-top: 8px; overflow: hidden; }
+.moon-bar i { display: block; height: 100%; background: #ffd36e; border-radius: 6px; transition: width .6s; }
+.dare-prompt { margin: 8px 0 4px; font-size: 20px; }
+.dare-line { font-weight: 700; margin: 6px 0 0; }
+.dare-open { animation: dare-pulse 1.6s ease-in-out infinite; }
+@keyframes dare-pulse { 50% { box-shadow: 0 0 0 6px var(--accent-glow); } }
+.toggle-line { margin-top: 10px; cursor: pointer; }
+.toggle-line input { width: 18px; height: 18px; accent-color: var(--accent); }
+.snap .snap-media, .snap .snap-locked { margin-top: 10px; }
+.snap-media { display: block; width: 100%; max-height: 70vh; object-fit: cover; border-radius: 18px; background: #1d1630; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; pointer-events: none; }
+.snap-media.mirror { transform: scaleX(-1); }
+.snap-locked { display: grid; place-items: center; gap: 4px; text-align: center; min-height: 180px; border-radius: 18px; background: linear-gradient(135deg, #2a1650, #4b2a7a); color: #ffd36e; padding: 16px; }
+.shimmer { background: linear-gradient(90deg, rgba(43, 35, 64, .08), rgba(43, 35, 64, .16), rgba(43, 35, 64, .08)); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.reply-strip { display: flex; gap: 8px; overflow-x: auto; margin-top: 8px; }
+.reply-bubble { flex: none; width: 84px; display: grid; gap: 2px; text-align: center; }
+.reply-bubble .snap-media, .reply-bubble .snap-locked { margin: 0; width: 84px; height: 112px; min-height: 0; border-radius: 14px; }
+.keep-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(43, 35, 64, .12); background: rgba(255, 255, 255, .6); border-radius: 999px; padding: 6px 12px; min-height: 36px; font-weight: 800; font-size: 13px; color: var(--ink); }
+.keep-btn.on { background: var(--rose); border-color: var(--rose); color: #fff; }
+.keep-btn:disabled { cursor: default; }
+.cam-frame { position: relative; margin-bottom: 12px; }
+.cam-frame .snap-media { aspect-ratio: 3 / 4; }
+.rec-dot { position: absolute; top: 10px; left: 12px; color: #fff; background: rgba(214, 69, 61, .9); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 12px; }
+.jar-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+.jar-item { position: relative; border: 0; padding: 0; background: none; aspect-ratio: 1; overflow: hidden; border-radius: 12px; }
+.jar-item .snap-media, .jar-item .snap-locked { margin: 0; width: 100%; height: 100%; min-height: 0; max-height: none; border-radius: 12px; }
+.jar-badge { position: absolute; right: 6px; bottom: 6px; background: rgba(0, 0, 0, .55); color: #fff; border-radius: 8px; padding: 2px 4px; display: grid; }

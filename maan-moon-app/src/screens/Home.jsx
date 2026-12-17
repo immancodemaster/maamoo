@@ -7,6 +7,7 @@ import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
 import DailyQuestion from './DailyQuestion.jsx';
 import PingStrip from './PingStrip.jsx';
+import { DareCard, MoonCard } from './Snaps.jsx';
 
 const WEEK = 7 * 86400000;
 
@@ -74,7 +75,10 @@ export default function Home() {
         <XPBar pct={lvl.pct} />
       </Glass>
 
-      <DailyQuestion delay={0.15} />
+      <MoonCard delay={0.14} onOpen={() => go('snaps')} />
+      <DareCard delay={0.15} onSnap={() => go('snaps')} />
+
+      <DailyQuestion delay={0.16} />
 
       <div className="bento">
         <button className="glass glass-rose tile tile-crime pop-in" style={{ animationDelay: '.18s' }} onClick={() => go('punishments')}>

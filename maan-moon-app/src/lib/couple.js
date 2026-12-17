@@ -20,7 +20,7 @@ export function levelInfo(xp = 0) {
 
 export const XP = {
   propose: 5, accept: 20, gameWin: 15, gameLose: 5, punishmentDone: 30, reviewer: 5,
-  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5, weekly: 15
+  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5, weekly: 15, snap: 3, dare: 5, keep: 3
 };
 
 export const starterTemplates = [
@@ -156,6 +156,39 @@ export function togetherStreak(qs, today = localDay()) {
   if (qs.lastDay === shiftDay(today, -1)) return { ...base, count };
   if (qs.lastDay === shiftDay(today, -2) && freezeLeft) return { ...base, count, savable: true };
   return base;
+}
+
+export const MOON_CYCLE = 30;
+
+// ---------- moon streak ----------
+// moon = { posted: { partnerA: day, partnerB: day }, count, lastDay, best, fullMoons }
+// A day counts when both of you post a snap. Miss a day and it's amavasai (0).
+export function moonState(moon, today = localDay()) {
+  const count = moon?.count || 0;
+  const alive = Boolean(moon?.lastDay) && (moon.lastDay === today || moon.lastDay === shiftDay(today, -1));
+  const live = alive ? count : 0;
+  const phase = live === 0 ? 0 : ((live - 1) % MOON_CYCLE) + 1;
+  return {
+    count: live,
+    phase,
+    full: phase === MOON_CYCLE,
+    doneToday: moon?.lastDay === today,
+    best: moon?.best || 0,
+    fullMoons: moon?.fullMoons || 0,
+    postedToday: { partnerA: moon?.posted?.partnerA === today, partnerB: moon?.posted?.partnerB === today }
+  };
+}
+
+// Returns the next moon object after `slot` posts a snap on `today`.
+export function bumpMoon(moon, slot, today = localDay()) {
+  const prev = moon || { posted: {}, count: 0, lastDay: '', best: 0, fullMoons: 0 };
+  const posted = { ...(prev.posted || {}), [slot]: today };
+  const next = { ...prev, posted };
+  const both = posted.partnerA === today && posted.partnerB === today;
+  if (!both || prev.lastDay === today) return next;
+  const count = prev.lastDay === shiftDay(today, -1) ? (prev.count || 0) + 1 : 1;
+  const fullMoons = (prev.fullMoons || 0) + (count % MOON_CYCLE === 0 ? 1 : 0);
+  return { ...next, count, lastDay: today, best: Math.max(count, prev.best || 0), fullMoons };
 }
 
 function bumpTogetherStreak(stats, today = localDay()) {
@@ -545,7 +578,28 @@ export function makeActions(coupleId, me) {
     clearPanchayat: () => m((c) => ({ ...c, panchayat: [] })),
 
     // Gamification helpers used by stories (stories live in a subcollection)
-    rewardStory: () => m((c) => addXp(notice(c, { title: 'New story 📖', message: `${nameOf(c, me)} posted a story`, target: partner, type: 'story' }), me, XP.story))
+    rewardStory: () => m((c) => addXp(notice(c, { title: 'New story 📖', message: `${nameOf(c, me)} posted a story`, target: partner, type: 'story' }), me, XP.story)),
+
+    // Snaps ------------------------------------------------------------------
+    // Called after a snap is saved: moon streak, XP and a nudge for the partner.
+    recordSnap: ({ dare = null, nightDrop = false, reply = false } = {}) => m((c) => {
+      const today = localDay();
+      const before = moonState(c.moon, today);
+      const moon = reply ? c.moon : bumpMoon(c.moon, me, today);
+      const after = moonState(moon, today);
+      const title = reply ? '2 sec reply 🎬' : nightDrop ? 'Night drop 🌙' : dare ? (dare.late ? 'Dare done (late) ⏰' : 'Dare done 📸') : 'New snap 📸';
+      const message = reply
+        ? `${nameOf(c, me)} replied to your snap`
+        : nightDrop ? `${nameOf(c, me)} locked a snap for 10 PM` : `${nameOf(c, me)} posted a snap`;
+      let next = { ...c, moon: moon || null };
+      if (dare && !reply) next = { ...next, dareDone: { ...(c.dareDone || {}), [me]: { day: today, late: Boolean(dare.late) } } };
+      next = notice(next, { title, message, target: partner, type: 'snap' });
+      next = addXp(next, me, dare && !dare.late ? XP.dare : XP.snap);
+      if (after.doneToday && !before.doneToday) next = activity(next, after.full ? `Full moon! 🌕 ${after.count} days of snaps together` : `Moon grew 🌙 ${after.count} day${after.count === 1 ? '' : 's'}`, me);
+      return next;
+    }),
+
+    rewardKeep: () => m((c) => activity(addXp(addXp(c, me, XP.keep), partner, XP.keep), 'A snap went into the keep jar 🫙', me))
   };
 }
 

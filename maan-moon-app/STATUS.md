@@ -101,6 +101,17 @@ Fixed today:
 
 ## Changelog
 
+### 2026-12-17 — Snaps + 5 features (branch `feat/snaps-5-features`, not merged)
+- New **Snaps** page (More → Snaps, and two cards on Home): daily photo or 2-second video, gone after 24 hrs. Screenshots/screen recording blocked on Android while Snaps or Keep jar is open (FLAG_SECURE via a small local plugin `SecureScreenPlugin.java`). Web/iOS can't block screenshots.
+- **Daily dare**: each room gets one prompt at a surprise time between 10:00 and 21:00, worked out on the phone from room id + date (no server), 5-minute window, after that the snap gets a "late" tag.
+- **Moon streak**: a day counts when both post a snap; moon fills over 30 days (full moon), a missed day = amavasai (0). Stored on the room doc as `moon`.
+- **Keep jar**: both ❤️ a snap → it stops expiring and shows in Keep jar, grouped by month.
+- **Night drop**: tick "Night drop" before posting → partner can open it only from the next 10 PM (rules refuse the media before then). It lives 24 hrs from 10 PM.
+- **2 sec reply**: reply to a partner's snap with a 2-second front-camera video only (rules force video).
+- Free plan, no Cloud Storage / Functions: media is a compressed data URL (<900 KB) in `couples/{id}/snapMedia/{snapId}`, metadata in `couples/{id}/snaps/{snapId}`. Expired snaps are deleted when either partner opens Snaps. Optional: Firestore TTL policy on field `expireAt` for both collection groups (console) to delete even if nobody opens the app.
+- Android: CAMERA + RECORD_AUDIO permissions added. Play Console data safety must now say **photos and videos** are collected (shared only with the partner, deleted after 24h unless kept); privacy policy needs the same line.
+- Not done yet: dare-time notification (needs `@capacitor/local-notifications` or push).
+
 ### 2026-12-09 — AI fix (model retired)
 - All AI features (Naatamai, AI suggest, pickup lines) failed with "Naatamai ku puriyala". Real cause: Google returns 404 "gemini-2.5-flash is no longer available to new users".
 - Default model is now `gemini-3.5-flash-lite`; `ai.js` tries the `.env` model, then `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3-flash-preview`, and logs the real error to the console.

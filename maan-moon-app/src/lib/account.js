@@ -116,6 +116,16 @@ async function deleteCoupleData(coupleId, inviteCode) {
     if (count % 400 === 0) { await batch.commit(); batch = writeBatch(db); }
   }
   await batch.commit();
+  // Snaps: the media docs can't be listed, so delete them by the snap ids.
+  const snaps = await getDocs(collection(db, 'couples', coupleId, 'snaps'));
+  for (let i = 0; i < snaps.docs.length; i += 200) {
+    const b = writeBatch(db);
+    snaps.docs.slice(i, i + 200).forEach((s) => {
+      b.delete(s.ref);
+      b.delete(doc(db, 'couples', coupleId, 'snapMedia', s.id));
+    });
+    await b.commit();
+  }
   await cancelInvite(inviteCode);
   await deleteDoc(doc(db, 'couples', coupleId));
 }

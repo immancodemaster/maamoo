@@ -19,6 +19,7 @@ import Dreams from './screens/Dreams.jsx';
 import { Notifications, Settings } from './screens/Settings.jsx';
 import Friends, { pokesSeenAt } from './screens/Friends.jsx';
 import Tour from './screens/Tour.jsx';
+import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
 const TABS = [
   { id: 'home', label: 'Home', icon: HomeIcon },
@@ -28,7 +29,7 @@ const TABS = [
   { id: 'more', label: 'More', icon: LayoutGrid }
 ];
 
-const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends };
+const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, snaps: Snaps, jar: KeepJar };
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -139,6 +140,7 @@ function Room({ couple, base }) {
       const h = await CapApp.addListener('backButton', () => {
         const backdrop = document.querySelector('.sheet-backdrop, .levelup-backdrop, .tour-backdrop');
         if (backdrop) { backdrop.click(); return; }
+        if (sub === 'jar') { setSub('snaps'); return; }
         if (sub) { setSub(null); return; }
         if (tab !== 'home') { setTab('home'); return; }
         CapApp.minimizeApp();

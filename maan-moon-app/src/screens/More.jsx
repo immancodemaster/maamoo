@@ -1,4 +1,4 @@
-import { Bell, BookOpen, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
+import { Bell, BookOpen, Camera, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
 import { levelInfo, LEVEL_TITLES, nameOf, XP_PER_LEVEL } from '../lib/couple.js';
 import { Glass, PageHeader, Pill, useMaamoo, XPBar } from '../ui/kit.jsx';
 
@@ -6,6 +6,7 @@ export default function More() {
   const { couple, me, partner, go, unread, openTour } = useMaamoo();
   const count = (type) => unread.filter((n) => n.type === type).length;
   const items = [
+    { id: 'snaps', label: 'Snaps', sub: 'Daily dare, moon streak, keep jar', icon: Camera, tone: 'rose', badge: count('snap') },
     { id: 'punishments', label: 'Crimes & punishments', sub: 'Crime cart, reviews, bonus', icon: ShoppingCart, tone: 'rose', badge: count('crime') + count('punishment') + count('bonus') },
     { id: 'pickup', label: 'Pick-up lines', sub: 'Earn bonus by making them blush', icon: MessageCircleHeart, tone: 'lilac', badge: count('pickup') },
     { id: 'naatamai', label: 'Naatamai', sub: 'AI panchayat for fights', icon: Gavel, tone: 'butter', badge: count('naatamai') },

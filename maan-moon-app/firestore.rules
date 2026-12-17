@@ -5,6 +5,9 @@ rules_version = '2';
 // - couples/{coupleId}     : only the two members can read/write; membership can't be changed by members
 //                            except via the join path (one member → two, adding yourself)
 // - couples/{id}/stories   : members only; reactions editable by either partner
+// - couples/{id}/snaps     : 24h snap metadata; members only; you can only add your own heart
+// - couples/{id}/snapMedia : the photo/video itself; unreadable before a night drop's 10 PM
+//                            and after 24h unless both partners kept it
 // - invites/{code}         : anyone signed in can GET a single code (not list); only room members create/delete
 // - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
 // - friendships/{a_b}      : members only; requester creates pending, the other person accepts; pokes per person
@@ -67,6 +70,63 @@ service cloud.firestore {
           && request.resource.data.text.size() <= 2000;
         allow update: if isMember(coupleId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
+      }
+
+      // ---------- snaps (24h photos / 2 sec videos) ----------
+      function mySlot() {
+        return coupleData(coupleId).slots.partnerA == request.auth.uid ? 'partnerA' : 'partnerB';
+      }
+      function nowMs() {
+        return request.time.toMillis();
+      }
+
+      match /snaps/{snapId} {
+        allow read: if isMember(coupleId);
+        allow create: if isMember(coupleId)
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.author == mySlot()
+          && request.resource.data.kind in ['photo', 'video']
+          && request.resource.data.hearts.size() == 0
+          && request.resource.data.kept == false
+          && request.resource.data.createdAt is int
+          && request.resource.data.createdAt > nowMs() - 300000
+          && request.resource.data.createdAt < nowMs() + 300000
+          // lives at most 24h from now, or from its night-drop unlock (which is within ~24h)
+          && request.resource.data.expiresAt is int
+          && request.resource.data.expiresAt <= nowMs() + 2 * 86400000 + 300000
+          // a 2 sec reply is a video and can't be a night drop
+          && (request.resource.data.replyTo == null || (request.resource.data.kind == 'video' && request.resource.data.unlockAt == null));
+        // Heart: add only your own slot, and only while it's still alive. Both hearts = kept.
+        allow update: if isMember(coupleId)
+          && (resource.data.kept == true || nowMs() < resource.data.expiresAt)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hearts', 'kept', 'keptMonth', 'expireAt'])
+          && !(mySlot() in resource.data.hearts)
+          && request.resource.data.hearts == resource.data.hearts.concat([mySlot()])
+          && request.resource.data.kept == (request.resource.data.hearts.hasAll(['partnerA', 'partnerB']));
+        // Either partner can delete (cleanup after 24h, unpair, delete account), same as stories.
+        allow delete: if isMember(coupleId);
+      }
+
+      match /snapMedia/{snapId} {
+        // get only (no listing). Locked before the night drop, gone after 24h unless kept.
+        allow get: if isMember(coupleId)
+          && (resource.data.unlockAt == null || nowMs() >= resource.data.unlockAt)
+          && (resource.data.kept == true || nowMs() < resource.data.expiresAt);
+        allow list: if false;
+        allow create: if isMember(coupleId)
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000
+          && request.resource.data.kept == false
+          && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.authorUid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.expiresAt == request.resource.data.expiresAt
+          && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.unlockAt == request.resource.data.unlockAt;
+        // Only flips to kept when the snap itself is kept in the same write.
+        allow update: if isMember(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kept', 'expireAt'])
+          && request.resource.data.kept == true
+          && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.kept == true;
+        allow delete: if isMember(coupleId);
       }
     }
 

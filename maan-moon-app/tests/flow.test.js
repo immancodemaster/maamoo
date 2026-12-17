@@ -6,6 +6,7 @@ import { auth, db } from '../src/lib/firebase.js';
 import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, signUp, unpairAndDeleteRoom } from '../src/lib/account.js';
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
+import { heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
 import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
 const stamp = Date.now();
@@ -190,6 +191,48 @@ describe('maamOo flow', () => {
     await as(B);
     await denied(() => getDoc(doc(db, 'friendships', fid)));
     await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
+  });
+
+  it('snaps: post, night drop lock, 2 sec reply, both hearts = keep jar', async () => {
+    const pic = 'data:image/jpeg;base64,AAAA';
+    const a = await as(A);
+    const actA = makeActions(coupleId, 'partnerA');
+    const id = await postSnap(coupleId, { author: 'partnerA', authorUid: a.uid, kind: 'photo', data: pic });
+    await actA.recordSnap({});
+    const drop = await postSnap(coupleId, { author: 'partnerA', authorUid: a.uid, kind: 'photo', data: pic, nightDrop: true });
+    // can't pretend to be the partner, or skip the 24h limit
+    await denied(() => postSnap(coupleId, { author: 'partnerB', authorUid: a.uid, kind: 'photo', data: pic }));
+    await denied(() => setDoc(doc(db, 'couples', coupleId, 'snaps', 'cheat'), { author: 'partnerA', authorUid: a.uid, kind: 'photo', createdAt: Date.now(), expiresAt: Date.now() + 30 * 86400000, hearts: [], kept: false, replyTo: null, unlockAt: null }));
+
+    const b = await as(B);
+    expect(await loadMedia(coupleId, id)).toBe(pic);
+    // night drop is locked until 10 PM, unless the test happens to run in the 2h before it
+    const unlockAt = (await getDoc(doc(db, 'couples', coupleId, 'snaps', drop))).data().unlockAt;
+    if (Date.now() < unlockAt) await denied(() => getDoc(doc(db, 'couples', coupleId, 'snapMedia', drop)));
+    // reply must be a video
+    await expect(postSnap(coupleId, { author: 'partnerB', authorUid: b.uid, kind: 'photo', data: pic, replyTo: id })).rejects.toThrow();
+    await postSnap(coupleId, { author: 'partnerB', authorUid: b.uid, kind: 'video', data: 'data:video/webm;base64,AAAA', replyTo: id });
+    const actB = makeActions(coupleId, 'partnerB');
+    await actB.recordSnap({});
+    let c = await load();
+    expect(c.moon.count).toBe(1);
+
+    // hearts: only your own, once; both = kept
+    const snapDoc = async () => ({ id, ...(await getDoc(doc(db, 'couples', coupleId, 'snaps', id))).data() });
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'snaps', id), { hearts: ['partnerA'] }));
+    expect(await heartSnap(coupleId, await snapDoc(), 'partnerB')).toBe(false);
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'snaps', id), { hearts: ['partnerB', 'partnerB'] }));
+    await as(A);
+    expect(await heartSnap(coupleId, await snapDoc(), 'partnerA')).toBe(true);
+    const kept = await snapDoc();
+    expect(kept.kept).toBe(true);
+    expect((await getDoc(doc(db, 'couples', coupleId, 'snapMedia', id))).data().kept).toBe(true);
+
+    // strangers see nothing
+    await as(C);
+    await denied(() => getDoc(doc(db, 'couples', coupleId, 'snapMedia', id)));
+    c = await load().catch(() => null);
+    expect(c).toBeNull();
   });
 
   it('someone who never paired can still delete their account', async () => {
