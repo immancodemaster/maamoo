@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Clock, Heart as HeartIcon, ImagePlus, Lock, Moon, RefreshCw, Trash2, Video } from 'lucide-react';
+import { Camera, Clock, FlipHorizontal2, Heart as HeartIcon, ImagePlus, Lock, Mic, Moon, Music, Pause, Play, RefreshCw, Trash2, Video } from 'lucide-react';
 import { localDay, nameOf } from '../lib/couple.js';
 import {
   cleanupExpired, dareFor, dareState, deleteSnap, heartSnap, isExpired, isLocked, loadMedia, moonState, MOON_CYCLE,
-  nextNightDrop, openCamera, postSnap, compressImage, recordTwoSeconds, VIDEO_MS, watchJar, watchSnaps
+  nextNightDrop, openCamera, postSnap, compressImage, captureFrame, flipPhoto, MAX_MEDIA_CHARS, recordTwoSeconds, VIDEO_MS,
+  watchJar, watchSnaps
 } from '../lib/snaps.js';
+import { recordVoice, singVoice, TUNES, VOICE_MS, wavDataUrl } from '../lib/singVoice.js';
 import { screenshotsBlocked, secureOff, secureOn } from '../lib/secureScreen.js';
 import { Avatar, Button, EmptyState, Glass, PageHeader, Pill, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 
@@ -107,7 +109,7 @@ export function DareCard({ delay = 0, onSnap }) {
 }
 
 // ---------- media ----------
-function SnapMedia({ snap, now, sound = false }) {
+function SnapMedia({ snap, now, sound = false, thumb = false }) {
   const { couple } = useMaamoo();
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
@@ -123,6 +125,7 @@ function SnapMedia({ snap, now, sound = false }) {
   if (err) return <div className="snap-locked"><span className="small">Open aagala</span></div>;
   if (!data) return <div className="snap-locked shimmer" />;
   const block = (e) => e.preventDefault();
+  if (snap.kind === 'voice') return thumb ? <div className="voice-snap voice-thumb"><Music size={26} /></div> : <VoicePlayer src={data} />;
   return snap.kind === 'video'
     ? <video className="snap-media" src={data} loop playsInline muted={!sound} controls={false} onContextMenu={block} ref={autoPlay} />
     : <img className="snap-media" src={data} alt="" draggable={false} onContextMenu={block} />;
@@ -133,6 +136,188 @@ function autoPlay(el) {
   if (!el || el.dataset.started) return;
   el.dataset.started = '1';
   el.play?.().catch(() => { el.muted = true; el.play?.().catch(() => {}); });
+}
+
+// ---------- paatu voice player ----------
+function VoicePlayer({ src, compact = false }) {
+  const ref = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const [pos, setPos] = useState(0);
+  function toggle(e) {
+    e.stopPropagation();
+    const el = ref.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => {}); else el.pause();
+  }
+  return (
+    <div className={`voice-snap ${compact ? 'compact' : ''} ${playing ? 'on' : ''}`}>
+      <audio ref={ref} src={src} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+        onEnded={() => { setPlaying(false); setPos(0); }} onTimeUpdate={(e) => setPos(e.currentTarget.currentTime / (e.currentTarget.duration || 1))} />
+      <button type="button" className="voice-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
+        {playing ? <Pause size={compact ? 16 : 22} /> : <Play size={compact ? 16 : 22} />}
+      </button>
+      {compact ? null : (
+        <div className="voice-bars" aria-hidden="true">
+          {Array.from({ length: 24 }, (_, i) => <i key={i} style={{ '--h': `${30 + ((i * 37) % 70)}%`, opacity: i / 24 <= pos ? 1 : 0.35 }} />)}
+        </div>
+      )}
+      {compact ? null : <Music size={16} className="muted" />}
+    </div>
+  );
+}
+
+// ---------- photo camera (in-app, so the photo is never mirrored by surprise) ----------
+function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
+  const ref = useRef(null);
+  const galleryRef = useRef(null);
+  const [stream, setStream] = useState(null);
+  const [facing, setFacing] = useState('user');
+  const [shot, setShot] = useState(null);
+  const [error, setError] = useState('');
+  const [working, setWorking] = useState(false);
+
+  useEffect(() => {
+    if (!open || shot) return undefined;
+    let s = null;
+    let live = true;
+    setError('');
+    openCamera(facing, { audio: false, photo: true })
+      .then((st) => { if (!live) { st.getTracks().forEach((t) => t.stop()); return; } s = st; setStream(st); })
+      .catch(() => setError('Camera open aagala. Gallery-la irundhu podu, illa Settings-la camera permission kudu.'));
+    return () => { live = false; s?.getTracks().forEach((t) => t.stop()); setStream(null); };
+  }, [open, facing, shot]);
+  useEffect(() => { if (!open) setShot(null); }, [open]);
+  useEffect(() => { if (ref.current && stream) ref.current.srcObject = stream; }, [stream]);
+
+  function take() {
+    try { setShot(captureFrame(ref.current)); } catch (e) { setError(e.message); }
+  }
+  async function fromGallery(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setWorking(true);
+    try { setShot(await compressImage(file)); } catch (err) { setError(err.message); } finally { setWorking(false); }
+  }
+  async function flip() {
+    setWorking(true);
+    try { setShot(await flipPhoto(shot)); } catch (err) { setError(err.message); } finally { setWorking(false); }
+  }
+  async function send() {
+    setWorking(true);
+    const ok = await onSend(shot);
+    setWorking(false);
+    if (ok) onClose();
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <input ref={galleryRef} type="file" accept="image/*" hidden onChange={fromGallery} />
+      {error ? <p className="error small">{error}</p> : null}
+      <div className="cam-frame">
+        {shot
+          ? <img className="snap-media" src={shot} alt="" />
+          : <video ref={ref} className={`snap-media ${facing === 'user' ? 'mirror' : ''}`} autoPlay playsInline muted />}
+      </div>
+      {shot ? (
+        <>
+          <p className="muted tiny center">Ippadi thaan avangaluku theriyum. Mirror maathiri irundha Flip pannu.</p>
+          <div className="row">
+            <Button variant="ghost" onClick={() => setShot(null)}>Retake</Button>
+            <Button variant="ghost" disabled={working} onClick={flip} aria-label="Flip photo"><FlipHorizontal2 size={16} /> Flip</Button>
+            <Button className="grow" disabled={working} onClick={send}>{working ? 'Sending…' : 'Send'}</Button>
+          </div>
+        </>
+      ) : (
+        <div className="row">
+          <Button variant="ghost" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label="Switch camera"><RefreshCw size={16} /></Button>
+          <Button className="grow" disabled={!stream} onClick={take}><Camera size={16} /> Click</Button>
+          <Button variant="ghost" disabled={working} onClick={() => galleryRef.current?.click()}><ImagePlus size={16} /> Gallery</Button>
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+// ---------- 3 sec paatu voice ----------
+function VoiceRecorder({ open, onClose, onSend }) {
+  const [phase, setPhase] = useState('idle'); // idle | rec | making | review
+  const [raw, setRaw] = useState(null);
+  const [tune, setTune] = useState(0);
+  const [song, setSong] = useState(null);
+  const [error, setError] = useState('');
+  const [left3, setLeft3] = useState(3);
+
+  useEffect(() => { if (!open) { setPhase('idle'); setRaw(null); setSong(null); setError(''); } }, [open]);
+
+  function make(samples, t) {
+    setPhase('making');
+    // let the "making" screen paint before the number crunching
+    window.setTimeout(() => {
+      try {
+        let max = 11;
+        let url = '';
+        let r = null;
+        do { r = singVoice(samples, { tune: t, maxSeconds: max }); url = wavDataUrl(r.samples, r.sr); max -= 2; } while (url.length > MAX_MEDIA_CHARS && max > 3);
+        if (r.syllables === 0) throw new Error('Voice kekala. Konjam satham-a pesu.');
+        setSong({ url, name: r.tune });
+        setPhase('review');
+      } catch (e) {
+        setError(e.message || 'Paatu ready aagala');
+        setPhase('idle');
+      }
+    }, 60);
+  }
+
+  async function record() {
+    setError('');
+    setPhase('rec');
+    setLeft3(3);
+    const tick = window.setInterval(() => setLeft3((n) => Math.max(1, n - 1)), 1000);
+    try {
+      const samples = await recordVoice(VOICE_MS);
+      setRaw(samples);
+      make(samples, tune);
+    } catch (e) {
+      setError(e.message || 'Record aagala');
+      setPhase('idle');
+    } finally {
+      window.clearInterval(tick);
+    }
+  }
+
+  function nextTune() {
+    const t = (tune + 1) % TUNES.length;
+    setTune(t);
+    make(raw, t);
+  }
+
+  async function send() {
+    setPhase('making');
+    const ok = await onSend(song.url);
+    if (ok) onClose(); else setPhase('review');
+  }
+
+  return (
+    <Sheet open={open} onClose={onClose} title="3 sec paatu 🎤">
+      {error ? <p className="error small">{error}</p> : null}
+      <div className="voice-stage">
+        {phase === 'rec' ? <><span className="rec-dot anim-beat">● REC</span><strong className="voice-count">{left3}</strong><span className="small">Pesu… "enna panra…"</span></>
+          : phase === 'making' ? <><Music size={28} className="anim-beat" /><span className="small">Paatu ready aagudhu…</span></>
+            : phase === 'review' && song ? <><VoicePlayer src={song.url} /><span className="small muted">Tune: {song.name}</span></>
+              : <><Mic size={30} /><span className="small">3 sec ethavadhu pesu. Adha paatu maathiri paadi anupuven 🎶</span></>}
+      </div>
+      {phase === 'review' ? (
+        <div className="row">
+          <Button variant="ghost" onClick={() => { setSong(null); setPhase('idle'); }}>Retake</Button>
+          <Button variant="ghost" onClick={nextTune}><Music size={16} /> Vera tune</Button>
+          <Button className="grow" onClick={send}>Send</Button>
+        </div>
+      ) : (
+        <Button className="grow" disabled={phase !== 'idle'} onClick={record}><Mic size={16} /> {phase === 'rec' ? 'Recording…' : 'Record 3 sec'}</Button>
+      )}
+    </Sheet>
+  );
 }
 
 // ---------- 2-second camera ----------
@@ -200,15 +385,14 @@ function VideoCamera({ open, onClose, onSend, title = '2 sec video' }) {
 
 // ---------- the Snaps page ----------
 export default function Snaps({ onBack }) {
-  const { couple, me, partner, uid, actions, go, toast } = useMaamoo();
+  const { couple, me, partner, uid, actions, go } = useMaamoo();
   const run = useRunner();
   const now = useNow(1000);
   const [snaps, setSnaps] = useState(null);
   const [nightDrop, setNightDrop] = useState(false);
   const [camFor, setCamFor] = useState(null); // { replyTo?, dare? }
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef(null);
-  const pendingDare = useRef(false);
+  const [photoFor, setPhotoFor] = useState(null); // { dare? }
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const cleaned = useRef(false);
   useSecureScreen();
 
@@ -233,43 +417,23 @@ export default function Snaps({ onBack }) {
       const d = asDare ? { late: dareState(dareFor(couple.id, localDay()), Date.now()) === 'late' } : null;
       await actions.recordSnap({ dare: d, nightDrop: drop, reply: Boolean(replyTo) });
       if (drop) setNightDrop(false);
-    }, { ok: replyTo ? 'Reply sent 🎬' : nightDrop ? `Locked till ${clock(nextNightDrop())} 🌙` : 'Snap sent 📸', xp: asDare ? 5 : 3 });
+    }, { ok: replyTo ? 'Reply sent 🎬' : nightDrop ? `Locked till ${clock(nextNightDrop())} 🌙` : kind === 'voice' ? 'Paatu sent 🎶' : 'Snap sent 📸', xp: asDare ? 5 : 3 });
   }
 
-  function pickPhoto(asDare = false) {
-    pendingDare.current = asDare;
-    fileRef.current?.click();
-  }
-
-  async function onFile(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setBusy(true);
-    try {
-      const data = await compressImage(file);
-      await save({ kind: 'photo', data, dare: pendingDare.current });
-    } catch (err) {
-      toast(err.message || 'Photo send aagala', 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const onDareSnap = (kind) => (kind === 'photo' ? pickPhoto(true) : setCamFor({ dare: true }));
+  const onDareSnap = (kind) => (kind === 'photo' ? setPhotoFor({ dare: true }) : setCamFor({ dare: true }));
 
   return (
     <div className="screen">
-      <PageHeader title="Snaps" subtitle="Daily photos & 2 sec videos. 24 hrs-la poidum." onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => go('jar')}>🫙 Jar</Button>} />
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+      <PageHeader title="Snaps" subtitle="Photos, 2 sec videos, 3 sec paatu. 24 hrs-la poidum." onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => go('jar')}>🫙 Jar</Button>} />
 
       <MoonCard delay={0.02} />
       <DareCard delay={0.06} onSnap={onDareSnap} />
 
       <Glass className="card" delay={0.1}>
         <div className="row">
-          <Button className="grow" disabled={busy} onClick={() => pickPhoto(false)}><ImagePlus size={16} /> {busy ? 'Sending…' : 'Photo'}</Button>
-          <Button variant="ghost" className="grow" disabled={busy} onClick={() => setCamFor({})}><Video size={16} /> 2 sec video</Button>
+          <Button className="grow" onClick={() => setPhotoFor({})}><Camera size={16} /> Photo</Button>
+          <Button variant="ghost" className="grow" onClick={() => setCamFor({})}><Video size={16} /> 2 sec</Button>
+          <Button variant="ghost" className="grow" onClick={() => setVoiceOpen(true)}><Mic size={16} /> 3 sec paatu</Button>
         </div>
         <label className="row tight small toggle-line">
           <input type="checkbox" checked={nightDrop} onChange={(e) => setNightDrop(e.target.checked)} />
@@ -335,6 +499,13 @@ export default function Snaps({ onBack }) {
         onClose={() => setCamFor(null)}
         onSend={(data) => save({ kind: 'video', data, dare: Boolean(camFor?.dare), replyTo: camFor?.replyTo || null })}
       />
+      <PhotoCamera
+        open={Boolean(photoFor)}
+        title={photoFor?.dare ? `Dare: ${dare.prompt}` : 'Photo'}
+        onClose={() => setPhotoFor(null)}
+        onSend={(data) => save({ kind: 'photo', data, dare: Boolean(photoFor?.dare) })}
+      />
+      <VoiceRecorder open={voiceOpen} onClose={() => setVoiceOpen(false)} onSend={(data) => save({ kind: 'voice', data })} />
     </div>
   );
 }
@@ -370,8 +541,8 @@ export function KeepJar() {
           <div className="jar-grid">
             {list.map((s) => (
               <button key={s.id} className="jar-item" onClick={() => setOpen(s)} aria-label={`Snap from ${nameOf(couple, s.author)}`}>
-                <SnapMedia snap={s} now={now} />
-                {s.kind === 'video' ? <span className="jar-badge"><Video size={12} /></span> : null}
+                <SnapMedia snap={s} now={now} thumb />
+                {s.kind === 'video' ? <span className="jar-badge"><Video size={12} /></span> : s.kind === 'voice' ? <span className="jar-badge"><Music size={12} /></span> : null}
               </button>
             ))}
           </div>

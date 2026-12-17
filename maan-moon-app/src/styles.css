@@ -420,3 +420,23 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .jar-item { position: relative; border: 0; padding: 0; background: none; aspect-ratio: 1; overflow: hidden; border-radius: 12px; }
 .jar-item .snap-media, .jar-item .snap-locked { margin: 0; width: 100%; height: 100%; min-height: 0; max-height: none; border-radius: 12px; }
 .jar-badge { position: absolute; right: 6px; bottom: 6px; background: rgba(0, 0, 0, .55); color: #fff; border-radius: 8px; padding: 2px 4px; display: grid; }
+
+/* ---------- 3 sec paatu voice ---------- */
+.voice-snap { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, #2a1650, #5b2a86); color: #fff; }
+.snap .voice-snap { margin-top: 10px; }
+.voice-play { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; display: grid; place-items: center; background: #ffd36e; color: #2a1650; cursor: pointer; }
+.voice-bars { flex: 1; display: flex; align-items: center; gap: 3px; height: 38px; }
+.voice-bars i { flex: 1; height: var(--h); border-radius: 3px; background: #ffd36e; transition: opacity .15s; }
+.voice-snap.on .voice-bars i { animation: voiceBounce .9s ease-in-out infinite alternate; }
+.voice-snap.on .voice-bars i:nth-child(3n) { animation-delay: .2s; }
+.voice-snap.on .voice-bars i:nth-child(3n+1) { animation-delay: .4s; }
+@keyframes voiceBounce { from { transform: scaleY(.55); } to { transform: scaleY(1); } }
+.voice-snap.compact { padding: 0; width: 100%; height: 100%; justify-content: center; border-radius: 12px; }
+.voice-snap.compact .voice-play { width: 34px; height: 34px; }
+.reply-bubble .voice-snap, .jar-item .voice-snap { margin: 0; width: 100%; height: 100%; min-height: 84px; justify-content: center; padding: 8px; }
+.jar-item .voice-bars { display: none; }
+.voice-stage .rec-dot { position: static; }
+.voice-stage { display: grid; place-items: center; gap: 8px; min-height: 180px; padding: 16px; margin-bottom: 12px; border-radius: 18px; background: rgba(42, 22, 80, .08); text-align: center; }
+.voice-stage .voice-snap { width: 100%; }
+.voice-count { font-size: 44px; line-height: 1; }
+@media (prefers-reduced-motion: reduce) { .voice-snap.on .voice-bars i { animation: none; } }

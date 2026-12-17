@@ -94,30 +94,55 @@ const readAsDataUrl = (blob) => new Promise((resolve, reject) => {
 });
 
 // Shrink a picked/camera photo to a JPEG data URL that fits in one Firestore doc.
-export async function compressImage(file, maxSide = 1080) {
+// Draw any image/video frame to a JPEG data URL that fits in one snap.
+// flip = mirror left-right (used by the Flip button and for front-camera captures if wanted).
+export function drawToJpeg(source, width, height, { flip = false, maxSide = 1080 } = {}) {
+  let side = maxSide;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const scale = Math.min(1, side / Math.max(width, height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext('2d');
+    if (flip) { ctx.translate(canvas.width, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/jpeg', attempt < 3 ? 0.75 - attempt * 0.1 : 0.5);
+    if (data.length <= MAX_MEDIA_CHARS) return data;
+    if (attempt >= 2) side = Math.round(side * 0.75);
+  }
+  throw new Error('Photo romba perusu. Vera photo try pannu.');
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error('Photo open aagala. Vera photo try pannu.'));
+    i.src = src;
+  });
+}
+
+export async function compressImage(file, maxSide = 1080, { flip = false } = {}) {
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise((resolve, reject) => {
-      const i = new Image();
-      i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error('Photo open aagala. Vera photo try pannu.'));
-      i.src = url;
-    });
-    let side = maxSide;
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.naturalWidth * scale);
-      canvas.height = Math.round(img.naturalHeight * scale);
-      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      const data = canvas.toDataURL('image/jpeg', attempt < 3 ? 0.75 - attempt * 0.1 : 0.5);
-      if (data.length <= MAX_MEDIA_CHARS) return data;
-      if (attempt >= 2) side = Math.round(side * 0.75);
-    }
-    throw new Error('Photo romba perusu. Vera photo try pannu.');
+    const img = await loadImage(url);
+    return drawToJpeg(img, img.naturalWidth, img.naturalHeight, { flip, maxSide });
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+// Mirror an existing photo (the Flip button in review).
+export async function flipPhoto(dataUrl) {
+  const img = await loadImage(dataUrl);
+  return drawToJpeg(img, img.naturalWidth, img.naturalHeight, { flip: true });
+}
+
+// Take a photo from the live camera. The saved photo is the true view (like the back camera and
+// like your partner sees you), not the mirror view the front preview shows.
+export function captureFrame(video) {
+  if (!video?.videoWidth) throw new Error('Camera innum ready aagala.');
+  return drawToJpeg(video, video.videoWidth, video.videoHeight);
 }
 
 function pickVideoType() {
@@ -125,9 +150,12 @@ function pickVideoType() {
   return types.find((t) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported?.(t)) || '';
 }
 
-export async function openCamera(facing = 'user') {
+export async function openCamera(facing = 'user', { audio = true, photo = false } = {}) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Indha phone-la camera video support illa.');
-  const video = { facingMode: facing, width: { ideal: 480 }, height: { ideal: 640 } };
+  const video = photo
+    ? { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } }
+    : { facingMode: facing, width: { ideal: 480 }, height: { ideal: 640 } };
+  if (!audio) return navigator.mediaDevices.getUserMedia({ video, audio: false });
   try {
     return await navigator.mediaDevices.getUserMedia({ video, audio: true });
   } catch {
@@ -183,9 +211,10 @@ export async function loadMedia(coupleId, snapId) {
 }
 
 // ---------- writes ----------
-// opts: { kind: 'photo'|'video', data, dare: true, nightDrop: true, replyTo: snapId }
+// opts: { kind: 'photo'|'video'|'voice', data, dare: true, nightDrop: true, replyTo: snapId }
 export async function postSnap(coupleId, { author, authorUid, kind, data, dare = false, nightDrop = false, replyTo = null }, now = Date.now()) {
   if (!data || data.length > MAX_MEDIA_CHARS) throw new Error('Media romba perusu.');
+  if (!['photo', 'video', 'voice'].includes(kind)) throw new Error('Indha snap type support illa.');
   if (replyTo && kind !== 'video') throw new Error('Reply 2 sec video mattum thaan.');
   const id = createId('snap');
   const day = localDay(now);

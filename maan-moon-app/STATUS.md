@@ -101,6 +101,12 @@ Fixed today:
 
 ## Changelog
 
+### 2026-12-17 — Photo mirror fix + 3 sec paatu voice
+- Photo now uses an in-app camera (front camera by default, Gallery button too). The saved photo is the true view, and a Flip button in review lets you mirror it before Send. The old native camera picker sometimes saved selfies mirrored.
+- New "3 sec paatu" snap: records 3 sec of voice and turns it into a short sung clip on the phone (src/lib/singVoice.js: syllables, held vowels, pitch moved onto a tune with TD-PSOLA, drone + pad + reverb, WAV). 5 tunes ("Vera tune"). No server, no paid API. Snap kind 'voice' (rules updated); counts for the moon streak; replies stay video only.
+- A real AI singing voice (sounds like a singer, not a filter) would need a paid voice API; not added.
+- Play data safety / privacy page: mention voice audio too.
+
 ### 2026-12-17 — Snaps + 5 features (branch `feat/snaps-5-features`, not merged)
 - New **Snaps** page (More → Snaps, and two cards on Home): daily photo or 2-second video, gone after 24 hrs. Screenshots/screen recording blocked on Android while Snaps or Keep jar is open (FLAG_SECURE via a small local plugin `SecureScreenPlugin.java`). Web/iOS can't block screenshots.
 - **Daily dare**: each room gets one prompt at a surprise time between 10:00 and 21:00, worked out on the phone from room id + date (no server), 5-minute window, after that the snap gets a "late" tag.

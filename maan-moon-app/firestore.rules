@@ -72,7 +72,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
       }
 
-      // ---------- snaps (24h photos / 2 sec videos) ----------
+      // ---------- snaps (24h photos / 2 sec videos / 3 sec paatu voice) ----------
       function mySlot() {
         return coupleData(coupleId).slots.partnerA == request.auth.uid ? 'partnerA' : 'partnerB';
       }
@@ -85,7 +85,7 @@ service cloud.firestore {
         allow create: if isMember(coupleId)
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.author == mySlot()
-          && request.resource.data.kind in ['photo', 'video']
+          && request.resource.data.kind in ['photo', 'video', 'voice']
           && request.resource.data.hearts.size() == 0
           && request.resource.data.kept == false
           && request.resource.data.createdAt is int

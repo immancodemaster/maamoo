@@ -193,7 +193,7 @@ describe('maamOo flow', () => {
     await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
   });
 
-  it('snaps: post, night drop lock, 2 sec reply, both hearts = keep jar', async () => {
+  it('snaps: post, night drop lock, 2 sec reply, paatu voice, both hearts = keep jar', async () => {
     const pic = 'data:image/jpeg;base64,AAAA';
     const a = await as(A);
     const actA = makeActions(coupleId, 'partnerA');
@@ -212,6 +212,11 @@ describe('maamOo flow', () => {
     // reply must be a video
     await expect(postSnap(coupleId, { author: 'partnerB', authorUid: b.uid, kind: 'photo', data: pic, replyTo: id })).rejects.toThrow();
     await postSnap(coupleId, { author: 'partnerB', authorUid: b.uid, kind: 'video', data: 'data:video/webm;base64,AAAA', replyTo: id });
+    // 3 sec paatu voice snap is allowed; any other kind isn't
+    const song = 'data:audio/wav;base64,UklGRgAAAABXQVZF';
+    const voiceId = await postSnap(coupleId, { author: 'partnerB', authorUid: b.uid, kind: 'voice', data: song });
+    expect(await loadMedia(coupleId, voiceId)).toBe(song);
+    await denied(() => setDoc(doc(db, 'couples', coupleId, 'snaps', 'odd'), { author: 'partnerB', authorUid: b.uid, kind: 'gif', createdAt: Date.now(), expiresAt: Date.now() + 86400000, hearts: [], kept: false, replyTo: null, unlockAt: null }));
     const actB = makeActions(coupleId, 'partnerB');
     await actB.recordSnap({});
     let c = await load();
