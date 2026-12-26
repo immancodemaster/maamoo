@@ -85,7 +85,7 @@ export default function Home() {
           <Heart size={14} color="#fff" className="float-heart h1" />
           <Heart size={11} color="#fff" className="float-heart h2" />
           <Heart size={9} color="#fff" className="float-heart h3" />
-          <span className="tile-label">Active crimes</span>
+          <span className="tile-label">Active cases</span>
           <span>
             <span className={`big-num ${stats.active ? 'anim-beat' : ''}`}>{stats.active}</span>
             <span className="tile-sub">{stats.thisWeek} logged this week</span>
@@ -100,31 +100,31 @@ export default function Home() {
           <span className="tile-sub muted">{stats.whenWeMeet} when-we-meet</span>
         </button>
         <button className="glass glass-butter tile pop-in" style={{ animationDelay: '.3s' }} onClick={() => go('punishments')}>
-          <span className="tile-label">Bonus</span>
+          <span className="tile-label">Escape pass</span>
           <span className="row tight"><span className="mid-num">{couple.bonus[me] ? `+${couple.bonus[me]}` : 0}</span><Coin /></span>
-          <span className="tile-sub">1 bonus = skip 1 punishment</span>
+          <span className="tile-sub">1 pass = 1 thandanai skip</span>
         </button>
 
         {proposal ? (
           <div className={`glass glass-ink tile-wide proposal-hero pop-in ${shakeId === proposal.id ? 'anim-shake' : ''}`} style={{ animationDelay: '.36s' }}>
-            <div className="row between small"><span className="row tight"><span className="new-badge anim-wiggle">NEW</span>Proposal · {nameOf(couple, proposal.proposedBy)}</span><span>{timeAgo(proposal.createdAt)}</span></div>
+            <div className="row between small"><span className="row tight"><span className="new-badge anim-wiggle">NEW</span>Case · {nameOf(couple, proposal.proposedBy)}</span><span>{timeAgo(proposal.createdAt)}</span></div>
             <h3>{proposal.crimeName}</h3>
-            <p>Punishment: {proposal.punishment}</p>
+            <p>Thandanai: {proposal.punishment}</p>
             <div className="row">
               <Button className="grow pulse-ring" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted with tiny drama', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
-              <Button variant="glass-dark" className="grow" onClick={() => { setShakeId(proposal.id); setTimeout(() => setShakeId(null), 600); setFightFor(proposal); }}>Fight with a game</Button>
+              <Button variant="glass-dark" className="grow" onClick={() => { setShakeId(proposal.id); setTimeout(() => setShakeId(null), 600); setFightFor(proposal); }}>Game-la escape</Button>
             </div>
           </div>
         ) : (
           <div className="glass tile-wide pop-in quiet-card" style={{ animationDelay: '.36s' }}>
-            <div className="row between"><strong>No pending proposals</strong><span className="muted small">{nameOf(couple, partner)}: {stats.partnerActive} active crimes</span></div>
+            <div className="row between"><strong>Unga mela case illa</strong><span className="muted small">{nameOf(couple, partner)}: {stats.partnerActive} active cases</span></div>
             <p className="muted small">All clear. Suspiciously well-behaved… 🤨</p>
           </div>
         )}
 
-        <button className="glass glass-lilac action pop-in" style={{ animationDelay: '.42s' }} onClick={() => setComposeOpen(true)}><span className="action-ic"><Plus size={18} /></span>Propose</button>
+        <button className="glass glass-lilac action pop-in" style={{ animationDelay: '.42s' }} onClick={() => setComposeOpen(true)}><span className="action-ic"><Plus size={18} /></span>Case போடு</button>
         <button className="glass glass-mint action pop-in" style={{ animationDelay: '.46s' }} onClick={() => go('games')}><span className="action-ic anim-wiggle-slow"><Gamepad2 size={18} /></span>Games</button>
-        <button className="glass action pop-in" style={{ animationDelay: '.5s' }} onClick={() => go('punishments')}><span className="action-ic"><ShoppingCart size={18} /></span>Crime cart</button>
+        <button className="glass action pop-in" style={{ animationDelay: '.5s' }} onClick={() => go('punishments')}><span className="action-ic"><ShoppingCart size={18} /></span>Repeat cases</button>
         <button className="glass action pop-in" style={{ animationDelay: '.54s' }} onClick={() => go('pickup')}><span className="action-ic"><MessageCircleHeart size={18} /></span>Pick-up lines</button>
       </div>
 
@@ -153,7 +153,7 @@ export default function Home() {
         <ComposeProposal onDone={() => setComposeOpen(false)} />
       </Sheet>
       <Sheet open={Boolean(fightFor)} onClose={() => setFightFor(null)} title="Pick your weapon ⚔️">
-        <p className="muted small">Win and you can edit or deny the punishment. Lose and it's accepted automatically.</p>
+        <p className="muted small">Jeyichaa thandanai-a maathalam illa cancel pannalam. Thothaa case accept aagidum.</p>
         <GameChooser forProposal onChoose={(type) => { run(() => actions.challengeProposal(fightFor.id, type), { ok: 'Game on! Waiting for their move' }); setFightFor(null); go('games'); }} />
       </Sheet>
       <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title={`From ${nameOf(couple, partner)} 💌`}>

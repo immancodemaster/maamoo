@@ -1,0 +1,120 @@
+// Solo try mode: a demo room that lives only on this phone, with "maamOo Bot" as the partner.
+// Someone who installs the app can try cases, games and pick-up lines before their person joins.
+// Nothing here touches Firestore: the same actions from couple.js run on a local copy through a small store.
+import { createId, emptyCouple, finalizeCouple, localDay, normalizeCouple, starterTemplates } from './couple.js';
+import { canPlayGame, getGameMeta } from './games.js';
+
+export const DEMO_ID = 'demo-room';
+export const DEMO_BOT_UID = 'maamoo-demo-bot';
+export const BOT = 'partnerB';
+
+// Parts of the app that need a real room on the server (or the AI) stay locked in the demo.
+export const DEMO_LOCKED = new Set(['stories', 'snaps', 'jar', 'naatamai', 'friends', 'settings']);
+
+const key = (uid) => `maamoo_demo_${uid}`;
+
+export function loadDemo(uid) {
+  if (!uid || typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(key(uid));
+    return raw ? { ...normalizeCouple(JSON.parse(raw)), id: DEMO_ID, demo: true } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDemo(uid, couple) {
+  try { localStorage.setItem(key(uid), JSON.stringify(couple)); } catch { /* storage full or blocked: demo still works for this visit */ }
+}
+
+export function clearDemo(uid) {
+  try { localStorage.removeItem(key(uid)); } catch { /* ignore */ }
+}
+
+export function createDemoCouple(uid, userDoc) {
+  const now = Date.now();
+  const me = { nickname: userDoc?.nickname || 'You', gender: userDoc?.gender || 'other', theme: userDoc?.theme || 'rose', relation: { type: 'special' } };
+  const bot = { nickname: 'maamOo Bot 🦌', gender: 'other', theme: 'lilac', relation: { type: 'bestie' } };
+  const goodnight = starterTemplates.find((t) => t.crimeName === 'Forgot goodnight') || starterTemplates[0];
+  const base = emptyCouple(uid, me);
+  return {
+    ...base,
+    id: DEMO_ID,
+    demo: true,
+    members: [uid, DEMO_BOT_UID],
+    slots: { partnerA: uid, partnerB: DEMO_BOT_UID },
+    profiles: { partnerA: me, partnerB: bot },
+    // A case already waiting, so the first screen shows how it works.
+    proposals: [{
+      id: createId('p'), status: 'pending', createdAt: now, proposedBy: BOT, proposedFor: 'partnerA',
+      crimeName: goodnight.crimeName, rule: goodnight.rule, punishment: goodnight.punishment,
+      punishmentType: goodnight.punishmentType, severity: 'minor',
+      history: [{ actor: BOT, text: 'Proposed', at: now }]
+    }],
+    loveNotes: {
+      partnerA: null,
+      partnerB: { text: 'Hi! Naan maamOo Bot 🦌. Idhu demo room. Enakku Case போடுங்க, game aadunga, pick-up line anuppunga. Unga aal join pannina real room open aagum 💘', updatedAt: now, seen: false }
+    },
+    notifications: [{ id: createId('n'), readBy: [], createdAt: now, title: 'Pudhu case ⚖️', message: `maamOo Bot unga mela case pottaanga: "${goodnight.crimeName}"`, target: 'partnerA', type: 'proposal' }],
+    activities: [{ id: createId('a'), text: 'Demo room ready. maamOo Bot unga partner 🦌', actor: BOT, createdAt: now }]
+  };
+}
+
+// Apply one change to the local room the same way Firestore writes do.
+export function applyDemoChange(current, producer) {
+  const next = producer(current);
+  if (!next || next === current) return null;
+  return { ...finalizeCouple(next), id: DEMO_ID, demo: true, members: current.members, slots: current.slots, updatedAt: Date.now() };
+}
+
+// "a.b.c" = value on a copy of the room (used for presence, tour seen, love note seen).
+export function setPath(obj, path, value) {
+  const [head, ...rest] = path.split('.');
+  if (!rest.length) return { ...obj, [head]: value };
+  return { ...obj, [head]: setPath(obj?.[head] || {}, rest.join('.'), value) };
+}
+
+function botMove(game) {
+  if (game.type === 'tictactoe') {
+    const free = (game.board || []).map((v, i) => (v ? null : i)).filter((i) => i !== null);
+    return String(free[Math.floor(Math.random() * free.length)]);
+  }
+  const choices = getGameMeta(game.type).choices;
+  return choices[Math.floor(Math.random() * choices.length)] || 'roll';
+}
+
+const think = () => 900 + Math.floor(Math.random() * 900);
+
+// The bot's next reply to what the user did, or null when it has nothing to do.
+// Returns { delay, run(botActions) }; every action re-checks the room, so a stale step does nothing.
+export function nextBotStep(c) {
+  const accept = c.proposals.find((p) => p.proposedFor === BOT && ['pending', 'receiver_won'].includes(p.status));
+  if (accept) return { delay: think() + 600, run: (a) => a.acceptProposal(accept.id) };
+
+  const proposalGame = c.proposals.find((p) => p.status === 'game' && p.game && canPlayGame(p.game, BOT));
+  if (proposalGame) return { delay: think(), run: (a) => a.playProposalMove(proposalGame.id, botMove(proposalGame.game)) };
+
+  const session = c.gameSessions.find((s) => s.game && canPlayGame(s.game, BOT));
+  if (session) {
+    // Quick Tap: first tap wins, so give the user a fair chance.
+    const delay = session.game.type === 'quicktap' ? 2500 + Math.floor(Math.random() * 2500) : think();
+    return { delay, run: (a) => a.playCasualMove(session.id, botMove(session.game)) };
+  }
+
+  const punishment = c.loggedCrimes.find((l) => l.against === BOT && ['pending', 'meet_pending'].includes(l.status));
+  if (punishment) return { delay: think() + 1200, run: (a) => a.claimDone(punishment.id) };
+
+  const toReveal = c.pickupLines.find((l) => l.target === BOT && l.status === 'waiting_prompt');
+  if (toReveal) return { delay: think(), run: (a) => a.revealPickup(toReveal.id) };
+
+  const toRate = c.pickupLines.find((l) => l.target === BOT && l.status === 'waiting_rating');
+  if (toRate) return { delay: think() + 600, run: (a) => a.ratePickup(toRate.id, true) };
+
+  const ping = c.pings?.partnerA;
+  if (ping && !ping.reply) return { delay: think(), run: (a) => a.replyPing('🥰') };
+
+  const today = c.dailyQ?.[localDay()];
+  if (today?.partnerA && !today[BOT]) return { delay: think(), run: (a) => a.answerDailyQuestion('Unga kooda oru long drive, filter coffee, nalla paattu 🚗☕ (demo answer)') };
+
+  return null;
+}

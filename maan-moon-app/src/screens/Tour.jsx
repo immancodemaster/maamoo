@@ -1,15 +1,11 @@
 import { useState } from 'react';
 import { Button, DeerMoon } from '../ui/kit.jsx';
 
+// Three steps only: rule → case → thandanai. Everything else (games, XP, escape pass) shows up as they use it.
 const STEPS = [
-  { emoji: '🏠', title: 'Home', text: 'Your crime count, XP level, streak and the latest proposal — all on one screen.' },
-  { emoji: '📜', title: 'Proposals', text: 'Caught them breaking a rule? Propose a crime + punishment. They can accept… or fight it with a game.' },
-  { emoji: '🎮', title: 'Games', text: '11 two-player games. Win to edit or deny a punishment, and earn +1 bonus.' },
-  { emoji: '🛒', title: 'Crime cart', text: 'Accepted rules become reusable. Add repeat crimes to the cart and log them in one go.' },
-  { emoji: '🎁', title: 'Bonus', text: 'Earn bonus from games and loved pick-up lines. 1 bonus skips 1 punishment.' },
-  { emoji: '⚖️', title: 'Naatamai', text: 'Big fight? Both say your side and let the AI village elder judge.' },
-  { emoji: '📖', title: 'Stories & dreams', text: 'A shared diary and a PIN-locked corner for future plans.' },
-  { emoji: '🔥', title: 'XP & streaks', text: 'Every action earns XP. Use the app every day to keep the streak alive.' }
+  { emoji: '📜', title: '1 · Rule podunga', text: 'Unga rendu perukkum oru jolly rule. Eg: "Good night sollaama thoongakoodaadhu."' },
+  { emoji: '⚖️', title: '2 · Thappu pannaa, Case போடு', text: 'Rule-a meerinaa oru tap-la case podunga. Avanga accept pannalam, illa game-la jeyichu escape aagalam.' },
+  { emoji: '🎁', title: '3 · Cute thandanai', text: '3 voice notes, oru selfie, oru treat… Games-um pick-up lines-um jeyichaa escape pass kidaikkum.' }
 ];
 
 export default function Tour({ onClose }) {
@@ -26,7 +22,7 @@ export default function Tour({ onClose }) {
         <div className="dots" aria-hidden="true">{STEPS.map((s, k) => <i key={s.title} className={k === i ? 'on' : ''} />)}</div>
         <div className="row">
           <Button variant="ghost" className="grow" onClick={onClose}>Skip</Button>
-          <Button className="grow" onClick={() => (last ? onClose() : setI(i + 1))}>{last ? 'Start the cringe 💘' : 'Next'}</Button>
+          <Button className="grow" onClick={() => (last ? onClose() : setI(i + 1))}>{last ? 'Start pannalaam 💘' : 'Next'}</Button>
         </div>
       </div>
     </div>
