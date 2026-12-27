@@ -5,7 +5,9 @@
 // - file    : each person picks the video already on their own phone. Only the
 //             position is synced; the file itself never leaves the phone.
 // - ott     : each person plays it in their own OTT app; maamOo is the shared clock.
-// - upload  : a personal video, uploaded for the two of them only (see movieUpload.js), then deleted.
+// - upload  : a personal video, uploaded for the two of them only (see movieUpload.js). New nights are upload-only.
+//             An uploaded video waits in the list (status 'library') with Download / Live stream / Watch together,
+//             goes 'accepted' while it is planned or playing, and back to 'library' after. It stays until deleted.
 //
 // Firestore (couples/{id}/movies/{movieId}):
 //   the movie doc       invite, start time, who is ready, and `play` (the shared play state)
@@ -88,6 +90,10 @@ export function firstPlay(startAt, ready, now, by) {
 }
 
 export const isOpen = (m) => m.status === 'invited' || m.status === 'accepted';
+export const isLibrary = (m) => m.mode === 'upload' && m.status === 'library';
+// Planned for later and not started yet (its play time is still ahead).
+export const startsLater = (m, now = Date.now()) => m.status === 'accepted' && Boolean(m.play) && m.play.at > now;
+const NOBODY_READY = { partnerA: false, partnerB: false };
 export const needsMyAnswer = (m, me) => m.status === 'invited' && m.askedBy !== me;
 
 // ---------- server clock ----------
@@ -155,6 +161,39 @@ export async function askMovie(coupleId, me, { mode, title, link, startAt }) {
   return ref.id;
 }
 
+// ---------- uploaded videos ----------
+// The planner adds a video: it waits in the list until one of you watches it.
+export async function addVideo(coupleId, me, title) {
+  const clean = String(title || '').trim().slice(0, 80);
+  if (!clean) throw new Error('Video ku oru peru venum!');
+  const now = Date.now();
+  const ref = await addDoc(movies(coupleId), {
+    mode: 'upload', title: clean, videoId: null, video: null, startAt: null, status: 'library', askedBy: me, createdBy: me,
+    ready: { ...NOBODY_READY }, play: null, createdAt: now, updatedAt: now
+  });
+  return ref.id;
+}
+
+const canWatch = (m) => m.mode === 'upload' && Boolean(m.video) && (m.status === 'library' || m.status === 'accepted');
+const playFrom = (m, me, at) => ({ playing: true, pos: 0, rate: 1, at: Math.round(at), by: me, seq: (m.play?.seq || 0) + 1 });
+
+// Live stream: both watch it together right now (it starts in a few seconds for whoever is in).
+export const watchNow = (coupleId, movieId, me) => change(coupleId, movieId, (m) => (canWatch(m)
+  ? { status: 'accepted', askedBy: me, startAt: null, ready: { ...NOBODY_READY }, play: playFrom(m, me, serverNow() + START_DELAY_MS) } : null));
+
+// Watch together at a fixed time. The play state is set now, so at that time the film just runs,
+// even if one of you is late: whoever comes in later joins at the running position.
+export async function watchAt(coupleId, movieId, me, startAt) {
+  if (!Number.isFinite(startAt)) throw new Error('Time podunga.');
+  if (startAt < Date.now() + 60000) throw new Error('Innum konja neram kazhichu irukra time podunga.');
+  return change(coupleId, movieId, (m) => (canWatch(m)
+    ? { status: 'accepted', askedBy: me, startAt, ready: { ...NOBODY_READY }, play: playFrom(m, me, startAt + (serverNow() - Date.now())) } : null));
+}
+
+// Back to the list: after watching, or a plan called off. The video stays.
+export const backToLibrary = (coupleId, movieId, me) => change(coupleId, movieId, (m) => (m.mode === 'upload' && isOpen(m)
+  ? { status: 'library', askedBy: me, startAt: null, ready: { ...NOBODY_READY }, play: null } : null));
+
 // Read the latest copy, change it, write it. Returns the patch, or false when nothing applies.
 // A transaction (not a plain write) so a phone that was offline can't replay an old pause later.
 function change(coupleId, movieId, producer) {
@@ -182,7 +221,7 @@ export function suggestTime(coupleId, movieId, me, startAt) {
 export const cancelMovie = (coupleId, movieId) => change(coupleId, movieId, (m) => (isOpen(m) && !m.play ? { status: 'cancelled' } : null));
 
 // ---------- uploaded video ----------
-export const saveVideo = (coupleId, movieId, video) => change(coupleId, movieId, (m) => (m.mode === 'upload' && isOpen(m) ? { video } : null));
+export const saveVideo = (coupleId, movieId, video) => change(coupleId, movieId, (m) => (m.mode === 'upload' && (isOpen(m) || m.status === 'library') ? { video } : null));
 
 // Uploaded videos stay until one of you deletes that Movie Night (Imman, 2026-12-27: no automatic delete).
 
@@ -197,7 +236,11 @@ export const setReady = (coupleId, movieId, me) => change(coupleId, movieId, (m)
 export const sendPlay = (coupleId, movieId, me, next) => change(coupleId, movieId, (m) => (m.status === 'accepted' && m.play
   ? { play: { playing: next.playing, pos: Math.max(0, next.pos), rate: next.rate, at: next.at, by: me, seq: m.play.seq + 1 } } : null));
 
-export const endMovie = (coupleId, movieId) => change(coupleId, movieId, (m) => (m.status === 'accepted' ? { status: 'ended' } : null));
+// An uploaded video goes back to the list (to watch again); other kinds end.
+export const endMovie = (coupleId, movieId, me) => change(coupleId, movieId, (m) => {
+  if (m.status !== 'accepted') return null;
+  return m.mode === 'upload' ? { status: 'library', askedBy: me, startAt: null, ready: { ...NOBODY_READY }, play: null } : { status: 'ended' };
+});
 
 export const saveViewer = (coupleId, movieId, me, status) => setDoc(viewerRef(coupleId, movieId, me), { ...status, seenAt: serverNow() }, { merge: true });
 

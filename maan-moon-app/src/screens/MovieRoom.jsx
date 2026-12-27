@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Download, FileVideo, Gauge, Maximize, Pause, Play, RotateCcw, RotateCw, Send, Trash2 } from 'lucide-react';
+import { FileVideo, Gauge, Maximize, Pause, Play, RotateCcw, RotateCw, Send, Trash2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import {
   addNote, deleteNote, endMovie, formatTime, isWatching, MAX_NOTE, MODES, parseTime, RATES, REACTIONS, saveViewer, sendPlay, serverNow, setReady,
@@ -47,11 +47,11 @@ export default function MovieRoom({ movie, onBack }) {
   useEffect(() => { latest.current = { joined, theirs, movie, live }; });
 
   const finish = useCallback(async (pos) => {
-    const patch = await endMovie(couple.id, movie.id);
+    const patch = await endMovie(couple.id, movie.id, me);
     if (!patch) return false;
     if (pos >= REWARD_AFTER_S) { await actions.rewardMovie(movie.title); celebrate(); }
     return true;
-  }, [couple.id, movie.id, movie.title, actions, celebrate]);
+  }, [couple.id, movie.id, movie.title, me, actions, celebrate]);
 
   const reportMe = useCallback((extra = {}) => {
     const engine = engineRef.current;
@@ -265,7 +265,6 @@ export default function MovieRoom({ movie, onBack }) {
 
           {problem ? <p className="error">{problem}</p> : null}
           {!joined ? <Button className="pulse-ring" disabled={!playerReady || !clockReady} onClick={join}>{movie.play ? 'Ulla vaa, sendhu paakalam' : 'Naan ready ✋'}</Button> : null}
-          {uploaded && fileUrl ? <a className="link" href={fileUrl} target="_blank" rel="noreferrer"><Download size={14} /> Phone la download pannu</a> : null}
           {joined && blocked ? <Button onClick={() => { setBlocked(false); engineRef.current?.tick(true); }}>Phone play ah block panniduchu. Inga thodunga ▶</Button> : null}
           {lengthsDiffer ? <p className="error">Rendu file um vera vera length ({formatTime(duration)} / {formatTime(theirs.dur)}). Scene konjam maari varalam.</p> : null}
           {over && joined ? (
@@ -275,7 +274,7 @@ export default function MovieRoom({ movie, onBack }) {
             </Glass>
           ) : null}
         </>
-      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.{uploaded ? ' Neenga delete pannura varaikum video irukkum.' : ''}</p>{uploaded && fileUrl ? <a className="link" href={fileUrl} target="_blank" rel="noreferrer"><Download size={14} /> Phone la download pannu</a> : null}</Glass>}
+      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.</p></Glass>}
 
       <Comments notes={notes} me={me} couple={couple} canWrite={live} pos={target.started && live && !over ? target.pos : null}
         onJump={canControl ? (t) => command({ pos: t }) : null}

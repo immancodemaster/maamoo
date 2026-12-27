@@ -6,7 +6,8 @@ import { hashString } from './snaps.js';
 const EARLY_MS = 10 * 60000;
 
 export function remindersFor(movies, now = Date.now()) {
-  return movies.filter((m) => m.status === 'accepted' && m.startAt && !m.play).flatMap((m) => {
+  // A Watch together plan already has its play time set, so "not started yet" is what counts here.
+  return movies.filter((m) => m.status === 'accepted' && m.startAt && !(m.play && m.play.at <= now)).flatMap((m) => {
     const id = (hashString(m.id) % 1000000000) * 2;
     return [
       { id, at: m.startAt - EARLY_MS, title: 'Movie Night 🍿', body: `"${m.title}" innum 10 nimishathula start` },

@@ -29,12 +29,24 @@ describe('movie helpers', () => {
     expect(targetAt({ ...play, rate: 1.5 }, 110000)).toMatchObject({ playing: true, pos: 15 });
   });
 
-
   it('reminds 10 minutes before and at the start, only for confirmed plans', () => {
     const now = 1e12;
     const m = { id: 'x', title: 'T', status: 'accepted', startAt: now + 3600000, play: null };
     expect(remindersFor([m], now).map((r) => r.at - now)).toEqual([3000000, 3600000]);
     expect(remindersFor([{ ...m, status: 'invited' }, { ...m, startAt: null }, { ...m, startAt: now - 1 }], now)).toEqual([]);
+  });
+
+  it('Watch together: reminders still come when the play time is set ahead, none once it runs', () => {
+    const now = 1e12;
+    const m = { id: 'x', title: 'T', status: 'accepted', startAt: now + 3600000, play: { playing: true, pos: 0, rate: 1, at: now + 3600000, seq: 1 } };
+    expect(remindersFor([m], now).length).toBe(2);
+    expect(remindersFor([{ ...m, play: { ...m.play, at: now - 1000 } }], now)).toEqual([]);
+  });
+
+  it('Watch together: the film runs from its start time even if nobody came', () => {
+    const play = { playing: true, pos: 0, rate: 1, at: 1e12, seq: 1 };
+    expect(targetAt(play, 1e12 - 60000)).toMatchObject({ started: false, startsIn: 60 });
+    expect(targetAt(play, 1e12 + 20 * 60000)).toMatchObject({ started: true, playing: true, pos: 1200 });
   });
 });
 

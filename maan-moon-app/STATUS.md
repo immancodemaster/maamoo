@@ -21,7 +21,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
-| Movie Night: upload-only (planner uploads a video, both watch in sync, download anytime; video stays until you delete the night) | ✅ Live on rebuild 2026-12-27; upload-only on `feat/movie-upload-only` (2026-12-27) — ⏳ needs Blaze + Cloud Storage on before merging; the deploy now also ships storage rules |
+| Movie Night: upload-only (planner uploads a video, both watch in sync, download anytime; video stays until you delete the night) | ✅ Live on rebuild 2026-12-27; upload-only with Download / Live stream / Watch together on `feat/movie-upload-only` (2026-12-27; Watch together starts at its time even if one is late) — ⏳ needs Blaze + Cloud Storage on before merging; the deploy now also ships storage rules |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
 

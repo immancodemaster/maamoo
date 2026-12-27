@@ -170,7 +170,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['mode', 'title', 'videoId', 'video', 'startAt', 'status', 'askedBy', 'createdBy', 'ready', 'play', 'createdAt', 'updatedAt'])
           && request.resource.data.createdBy == mySlot()
           && request.resource.data.askedBy == mySlot()
-          && request.resource.data.status == 'invited'
+          // a new invite, or (upload only) a video added to the list to watch later
+          && (request.resource.data.status == 'invited'
+            || (request.resource.data.mode == 'upload' && request.resource.data.status == 'library'))
           && request.resource.data.play == null
           && request.resource.data.get('video', null) == null
           && request.resource.data.ready == {'partnerA': false, 'partnerB': false}
@@ -181,16 +183,19 @@ service cloud.firestore {
           && ((request.resource.data.mode == 'youtube' && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$'))
             || (request.resource.data.mode in ['file', 'ott', 'upload'] && request.resource.data.videoId == null));
         allow update: if isMember(coupleId)
-          && resource.data.status in ['invited', 'accepted']
+          && resource.data.status in ['invited', 'accepted', 'library']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startAt', 'askedBy', 'ready', 'play', 'video', 'updatedAt'])
           && validVideo()
-          && request.resource.data.status in ['invited', 'accepted', 'declined', 'cancelled', 'ended']
+          && request.resource.data.status in ['invited', 'accepted', 'declined', 'cancelled', 'ended', 'library']
+          // 'library' is only for uploaded videos
+          && (request.resource.data.status != 'library' || resource.data.mode == 'upload')
           && validPlay(request.resource.data.play)
           // the one who asked can't say yes for the other
           && !(resource.data.status == 'invited' && request.resource.data.status == 'accepted' && resource.data.askedBy == mySlot())
-          // a new time is always my own ask
+          // a new time is always my own ask; for an uploaded video either of you can start it or plan it (no yes needed)
           && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['startAt', 'askedBy'])
-            || (request.resource.data.askedBy == mySlot() && request.resource.data.status == 'invited'))
+            || (request.resource.data.askedBy == mySlot()
+              && (request.resource.data.status == 'invited' || resource.data.mode == 'upload')))
           // nobody can mark the other person ready
           && (request.resource.data.ready[otherSlotOf(mySlot())] == resource.data.ready[otherSlotOf(mySlot())]
             || request.resource.data.ready[otherSlotOf(mySlot())] == false);

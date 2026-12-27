@@ -16,7 +16,7 @@ service firebase.storage {
       allow create: if request.auth != null
         && request.auth.uid in room().members
         && movie().mode == 'upload'
-        && movie().status in ['invited', 'accepted']
+        && movie().status in ['invited', 'accepted', 'library']
         && room().slots[movie().createdBy] == request.auth.uid
         && request.resource.size <= 2 * 1024 * 1024 * 1024
         && request.resource.contentType.matches('video/.*');

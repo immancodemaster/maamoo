@@ -7,7 +7,7 @@ import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, si
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
 import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
-import { addNote, answerMovie, askMovie, deleteMovie, deleteNote, endMovie, saveVideo, saveViewer, sendPlay, setReady, suggestTime, syncClock } from '../src/lib/movies.js';
+import { addNote, addVideo, answerMovie, askMovie, backToLibrary, deleteMovie, deleteNote, endMovie, saveVideo, saveViewer, sendPlay, setReady, suggestTime, syncClock, watchAt, watchNow } from '../src/lib/movies.js';
 import { removeVideo, startUpload, uploadOf, videoUrl } from '../src/lib/movieUpload.js';
 import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
@@ -345,11 +345,52 @@ describe('maamOo flow', () => {
     await answerMovie(coupleId, film, 'partnerA', true);
     await as(B);
     await answerMovie(coupleId, id, 'partnerB', true);
-    await endMovie(coupleId, id);
-    await updateDoc(doc(db, 'couples', coupleId, 'movies', id), { video: null }); // clean-up may clear it after the end
+    await endMovie(coupleId, id, 'partnerB'); // an uploaded video goes back to the list, it doesn't end
+    expect((await getDoc(doc(db, 'couples', coupleId, 'movies', id))).data().status).toBe('library');
+    await updateDoc(doc(db, 'couples', coupleId, 'movies', id), { video: null }); // clearing a video is still allowed
     await denied(() => updateDoc(doc(db, 'couples', coupleId, 'movies', id), { video: { size: 1, at: 1 } }));
     await deleteMovie(coupleId, id, 'upload');
     await denied(() => videoUrl(coupleId, id));
+  });
+
+  it('uploaded video list: Live stream and Watch together start without a yes; back to the list after', async () => {
+    const file = new Blob([new Uint8Array(200000)], { type: 'video/mp4' });
+    const movie = async (id) => (await getDoc(doc(db, 'couples', coupleId, 'movies', id))).data();
+    await as(A);
+    const id = await addVideo(coupleId, 'partnerA', 'Our song');
+    expect((await movie(id)).status).toBe('library');
+    expect(await watchNow(coupleId, id, 'partnerA')).toBe(false); // nothing to watch before the upload
+    await startUpload(coupleId, id, file, { onDone: (v) => saveVideo(coupleId, id, v) });
+    expect((await movie(id)).video.size).toBe(200000);
+
+    await as(B); // the partner can start it live
+    await watchNow(coupleId, id, 'partnerB');
+    let m = await movie(id);
+    expect([m.status, m.play.playing, m.play.pos, m.askedBy]).toEqual(['accepted', true, 0, 'partnerB']);
+    await setReady(coupleId, id, 'partnerB');
+    await endMovie(coupleId, id, 'partnerB');
+    m = await movie(id);
+    expect([m.status, m.play, m.video.size]).toEqual(['library', null, 200000]); // the video stays
+
+    await as(A); // Watch together at a time: the play time is set ahead, no yes needed
+    const at = Date.now() + 3600000;
+    await expect(watchAt(coupleId, id, 'partnerA', Date.now() + 1000)).rejects.toThrow();
+    await watchAt(coupleId, id, 'partnerA', at);
+    m = await movie(id);
+    expect([m.status, m.startAt, m.play.playing]).toEqual(['accepted', at, true]);
+    expect(Math.abs(m.play.at - at)).toBeLessThan(60000);
+    await backToLibrary(coupleId, id, 'partnerA');
+    expect((await movie(id)).status).toBe('library');
+
+    // 'library' is only for uploads; a stranger still can't touch it
+    const film = await askMovie(coupleId, 'partnerA', { mode: 'file', title: 'y', startAt: null });
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'movies', film), { status: 'library' }));
+    await as(C);
+    await denied(() => watchNow(coupleId, id, 'partnerA'));
+    await as(A);
+    await updateDoc(doc(db, 'couples', coupleId, 'movies', film), { status: 'cancelled' });
+    await deleteMovie(coupleId, film, 'file');
+    await deleteMovie(coupleId, id, 'upload');
   });
 
   it('someone who never paired can still delete their account', async () => {
