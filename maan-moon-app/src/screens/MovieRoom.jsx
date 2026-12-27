@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileVideo, Gauge, Maximize, Pause, Play, RotateCcw, RotateCw, Send, Trash2 } from 'lucide-react';
+import { Download, FileVideo, Gauge, Maximize, Pause, Play, RotateCcw, RotateCw, Send, Trash2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import {
   addNote, deleteNote, endMovie, formatTime, isWatching, MAX_NOTE, MODES, parseTime, RATES, REACTIONS, saveViewer, sendPlay, serverNow, setReady,
   splitTimestamps, syncClock, targetAt, watchNotes, watchViewer
 } from '../lib/movies.js';
+import { videoUrl } from '../lib/movieUpload.js';
+import { UploadBox } from './MovieUpload.jsx';
 import { SyncEngine } from '../lib/movieSync.js';
 import { filePlayer, ottPlayer, youtubePlayer } from '../lib/moviePlayers.js';
 import { Button, buzz, Glass, PageHeader, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
@@ -18,6 +20,7 @@ export default function MovieRoom({ movie, onBack }) {
   const { couple, me, partner, uid, actions, toast, celebrate } = useMaamoo();
   const run = useRunner();
   const live = movie.status === 'accepted';
+  const isVideo = movie.mode === 'file' || movie.mode === 'upload'; // our own <video>, not YouTube or OTT
   const them = nameOf(couple, partner);
 
   const stageRef = useRef(null);
@@ -64,7 +67,7 @@ export default function MovieRoom({ movie, onBack }) {
 
   // ---------- player + sync engine ----------
   useEffect(() => {
-    if (!live || (movie.mode === 'file' && !fileUrl)) return undefined;
+    if (!live || (isVideo && !fileUrl)) return undefined;
     let engine = null;
     const on = {
       onReady: () => { setPlayerReady(true); setProblem(''); engine?.tick(true); },
@@ -78,7 +81,7 @@ export default function MovieRoom({ movie, onBack }) {
       }
     };
     const player = movie.mode === 'youtube' ? youtubePlayer(holderRef.current, movie.videoId, on)
-      : movie.mode === 'file' ? filePlayer(videoRef.current, on) : ottPlayer();
+      : isVideo ? filePlayer(videoRef.current, on) : ottPlayer();
     engine = new SyncEngine({
       player, now: serverNow, isHidden: () => document.hidden,
       send: (next) => sendPlay(couple.id, movie.id, me, next),
@@ -93,7 +96,7 @@ export default function MovieRoom({ movie, onBack }) {
       player.destroy();
       if (engineRef.current === engine) engineRef.current = null;
     };
-  }, [live, movie.id, movie.mode, movie.videoId, fileUrl, couple.id, me, toast, finish]);
+  }, [live, movie.id, movie.mode, isVideo, movie.videoId, fileUrl, couple.id, me, toast, finish]);
 
   useEffect(() => { if (joined) engineRef.current?.setPlay(movie.play); else if (engineRef.current) engineRef.current.play = movie.play; }, [movie.play, joined, fileUrl]);
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
@@ -114,6 +117,14 @@ export default function MovieRoom({ movie, onBack }) {
     }, TICK_MS);
     return () => window.clearInterval(id);
   }, [live, reportMe]);
+
+  const uploaded = movie.mode === 'upload' && Boolean(movie.video);
+  useEffect(() => {
+    if (!uploaded) return undefined;
+    let off = false;
+    videoUrl(couple.id, movie.id).then((url) => { if (!off) setFileUrl(url); }).catch(() => { if (!off) setProblem('Video open aagala. Net check pannitu thirumba ulla vaanga.'); });
+    return () => { off = true; };
+  }, [uploaded, couple.id, movie.id]);
 
   // ---------- clock, partner, comments ----------
   useEffect(() => {
@@ -215,10 +226,11 @@ export default function MovieRoom({ movie, onBack }) {
         <>
           <div className={`movie-stage mode-${movie.mode}`} ref={stageRef}>
             {movie.mode === 'youtube' ? <div className="movie-screen" ref={holderRef} /> : null}
-            {movie.mode === 'file' ? (
+            {isVideo ? (
               <div className="movie-screen">
                 <video ref={videoRef} src={fileUrl || undefined} playsInline preload="auto" />
-                {!playerReady ? (
+                {movie.mode === 'upload' && !playerReady ? <div className="movie-pick">{uploaded ? <strong>{problem ? '🙈' : 'Open aaguthu…'}</strong> : <UploadBox movie={movie} />}</div> : null}
+                {movie.mode === 'file' && !playerReady ? (
                   <label className="movie-pick"><FileVideo size={30} /><strong>{fileUrl && !problem ? 'Open aaguthu…' : 'Unga phone la irukra padam file'}</strong><span className="tiny">Upload aagathu, phone la ye irukum</span><input type="file" accept="video/*,.mkv" onChange={pickFile} /></label>
                 ) : null}
               </div>
@@ -253,6 +265,7 @@ export default function MovieRoom({ movie, onBack }) {
 
           {problem ? <p className="error">{problem}</p> : null}
           {!joined ? <Button className="pulse-ring" disabled={!playerReady || !clockReady} onClick={join}>{movie.play ? 'Ulla vaa, sendhu paakalam' : 'Naan ready ✋'}</Button> : null}
+          {uploaded && fileUrl ? <a className="link" href={fileUrl} target="_blank" rel="noreferrer"><Download size={14} /> Phone la download pannu</a> : null}
           {joined && blocked ? <Button onClick={() => { setBlocked(false); engineRef.current?.tick(true); }}>Phone play ah block panniduchu. Inga thodunga ▶</Button> : null}
           {lengthsDiffer ? <p className="error">Rendu file um vera vera length ({formatTime(duration)} / {formatTime(theirs.dur)}). Scene konjam maari varalam.</p> : null}
           {over && joined ? (
@@ -262,7 +275,7 @@ export default function MovieRoom({ movie, onBack }) {
             </Glass>
           ) : null}
         </>
-      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.</p></Glass>}
+      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.{uploaded ? ' Video 24 mani nerathula delete aagum.' : ''}</p>{uploaded && fileUrl ? <a className="link" href={fileUrl} target="_blank" rel="noreferrer"><Download size={14} /> Phone la download pannu</a> : null}</Glass>}
 
       <Comments notes={notes} me={me} couple={couple} canWrite={live} pos={target.started && live && !over ? target.pos : null}
         onJump={canControl ? (t) => command({ pos: t }) : null}

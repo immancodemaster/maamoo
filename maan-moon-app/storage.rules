@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// The only files maamOo stores: a personal video for one Movie Night.
+// Only the two people in the room can open it, and only the person who planned the night can upload it.
+// (Storage rules may read at most two Firestore documents per request: the room and the movie.)
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /couples/{coupleId}/movies/{movieId}/video {
+      function room() {
+        return firestore.get(/databases/(default)/documents/couples/$(coupleId)).data;
+      }
+      function movie() {
+        return firestore.get(/databases/(default)/documents/couples/$(coupleId)/movies/$(movieId)).data;
+      }
+      allow get, delete: if request.auth != null && request.auth.uid in room().members;
+      allow create: if request.auth != null
+        && request.auth.uid in room().members
+        && movie().mode == 'upload'
+        && movie().status in ['invited', 'accepted']
+        && room().slots[movie().createdBy] == request.auth.uid
+        && request.resource.size <= 2 * 1024 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+    }
+  }
+}

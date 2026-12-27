@@ -103,6 +103,15 @@ Fixed today:
 
 ## Changelog
 
+### 2026-12-27 — Own video upload for Movie Night (branch `feat/movie-upload`, on top of `feat/movie-night`, not merged)
+- New mode "Namma video": the person who plans the night uploads a personal video (up to 2 GB), both stream it with the same sync, with a download link. They must tick that it's their own video or that they may share it, and that it isn't a cinema film.
+- Storage: Firebase Cloud Storage, Imman's choice on 2026-12-27 over Cloudflare R2. Needs the Blaze plan. Free: 5 GB stored and 100 GB downloaded a month, only for buckets in us-central1, us-west1 or us-east1. No hard spending cap, so set a budget alert.
+- Off until `VITE_MOVIE_UPLOAD=true`. Turn on in this order: Blaze, Storage > Get started (US region), `npm run deploy:storage` (say yes when it asks to let Storage rules read Firestore), `.env`, `npm run deploy:web`. Add the same line to the `MAAMOO_ENV` GitHub secret, or the next automatic deploy hides it again.
+- `storage.rules`: only the two in the room can open a video, only the planner can upload. The link itself works for anyone who has it until the video is deleted.
+- Deleted a day after the night ends, at once if cancelled, or after 14 days. There is no server job: it happens when either of them next opens the app. Add a 15 day delete rule on the bucket as a backstop (Google Cloud console > Storage > Lifecycle).
+- An upload survives bad net but not closing the app: then it starts again from 0.
+- Not tested: the real bucket, a 1.6 GB file, uploading from an Android phone.
+
 ### 2026-12-27 — Movie Night (branch `feat/movie-night`, not merged)
 - Ask "Sendhu paklama?" with a fixed time or "Ippove"; the other person says yes, no, or suggests another time.
 - Three modes: a YouTube link, a video file each person already has (only the position is synced), or OTT (a shared timer that tells you when to play / pause). maamOo never uploads, hosts or shares a film; the rules accept a YouTube video id and nothing else. No Telegram or download links, by decision.

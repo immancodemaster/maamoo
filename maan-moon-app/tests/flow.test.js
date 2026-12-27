@@ -7,7 +7,8 @@ import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, si
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
 import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
-import { addNote, answerMovie, askMovie, deleteMovie, deleteNote, endMovie, saveViewer, sendPlay, setReady, suggestTime, syncClock } from '../src/lib/movies.js';
+import { addNote, answerMovie, askMovie, deleteMovie, deleteNote, endMovie, saveVideo, saveViewer, sendPlay, setReady, suggestTime, syncClock } from '../src/lib/movies.js';
+import { removeVideo, startUpload, uploadOf, videoUrl } from '../src/lib/movieUpload.js';
 import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
 const stamp = Date.now();
@@ -312,6 +313,45 @@ describe('maamOo flow', () => {
     await addNote(coupleId, open, 'partnerA', a.uid, { kind: 'comment', text: 'popcorn', t: null });
   });
 
+  it('own video: only the planner uploads, only the two can open it, gone after', async () => {
+    const file = new Blob([new Uint8Array(400000)], { type: 'video/mp4' });
+    await as(A);
+    const id = await askMovie(coupleId, 'partnerA', { mode: 'upload', title: 'Our trip', startAt: null });
+    let saved = null;
+    const up = (who) => startUpload(coupleId, who, file, { onDone: (v) => { saved = v; return saveVideo(coupleId, who, v); } });
+
+    await as(B); // the partner can't upload into it, nor claim it's there
+    await up(id);
+    expect(uploadOf(id).error).toBeTruthy();
+    await denied(() => saveVideo(coupleId, id, { size: 1, at: 1 }));
+
+    await as(A);
+    await up(id);
+    expect(saved.size).toBe(400000);
+    expect(uploadOf(id)).toBeNull();
+    await as(B);
+    const url = await videoUrl(coupleId, id);
+    const part = await fetch(url, { headers: { Range: 'bytes=1000-1999' } });
+    expect([part.status, (await part.arrayBuffer()).byteLength]).toEqual([206, 1000]);
+    expect(part.headers.get('content-disposition')).toContain('attachment'); // the download link saves, not plays
+    await as(C);
+    await denied(() => videoUrl(coupleId, id));
+    await denied(() => removeVideo(coupleId, id));
+
+    await as(A);
+    const film = await askMovie(coupleId, 'partnerA', { mode: 'file', title: 'x', startAt: null });
+    await up(film); // only "upload" nights can hold a video
+    expect(uploadOf(film).error).toBeTruthy();
+    await answerMovie(coupleId, film, 'partnerA', true);
+    await as(B);
+    await answerMovie(coupleId, id, 'partnerB', true);
+    await endMovie(coupleId, id);
+    await updateDoc(doc(db, 'couples', coupleId, 'movies', id), { video: null }); // clean-up may clear it after the end
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'movies', id), { video: { size: 1, at: 1 } }));
+    await deleteMovie(coupleId, id, 'upload');
+    await denied(() => videoUrl(coupleId, id));
+  });
+
   it('someone who never paired can still delete their account', async () => {
     await as(C);
     await deleteMyAccount(C.password, null);
@@ -326,7 +366,7 @@ describe('maamOo flow', () => {
     const a = await as(A);
     const c = await load();
     const movies = await getDocs(collection(db, 'couples', coupleId, 'movies'));
-    expect(movies.size).toBe(1);
+    expect(movies.size).toBe(2);
     await unpairAndDeleteRoom(a.uid, c);
     await as(B);
     await denied(() => getDoc(doc(db, 'couples', coupleId)));

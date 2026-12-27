@@ -1,10 +1,11 @@
 // Movie Night: two people watch the same thing at the same moment.
 //
-// Three modes, and in none of them does maamOo host, copy or share a film:
+// Modes. In the first three maamOo never holds the film:
 // - youtube : an official / own YouTube video, played in YouTube's own player
 // - file    : each person picks the video already on their own phone. Only the
 //             position is synced; the file itself never leaves the phone.
 // - ott     : each person plays it in their own OTT app; maamOo is the shared clock.
+// - upload  : a personal video, uploaded for the two of them only (see movieUpload.js), then deleted.
 //
 // Firestore (couples/{id}/movies/{movieId}):
 //   the movie doc       invite, start time, who is ready, and `play` (the shared play state)
@@ -18,6 +19,7 @@ import {
   runTransaction, serverTimestamp, setDoc, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { removeVideo } from './movieUpload.js';
 import { SLOTS } from './couple.js';
 
 export const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -27,7 +29,8 @@ export const MAX_NOTE = 300;
 export const MODES = {
   youtube: { label: 'YouTube', emoji: '▶️', hint: 'Official padam illa unga sondha video link' },
   file: { label: 'Phone file', emoji: '📱', hint: 'Rendu phone layum irukra video file' },
-  ott: { label: 'OTT', emoji: '📺', hint: 'Avanga avanga OTT app, timing inga' }
+  ott: { label: 'OTT', emoji: '📺', hint: 'Avanga avanga OTT app, timing inga' },
+  upload: { label: 'Namma video', emoji: '🎥', hint: 'Unga sondha video, rendu perum mattum paakalam' }
 };
 
 // ---------- pure helpers ----------
@@ -146,7 +149,7 @@ export async function askMovie(coupleId, me, { mode, title, link, startAt }) {
   if (startAt && startAt < Date.now() - 60000) throw new Error('Andha time mudinjiduchu. Vera time podunga.');
   const now = Date.now();
   const ref = await addDoc(movies(coupleId), {
-    mode, title: clean, videoId, startAt: startAt || null, status: 'invited', askedBy: me, createdBy: me,
+    mode, title: clean, videoId, video: null, startAt: startAt || null, status: 'invited', askedBy: me, createdBy: me,
     ready: { partnerA: false, partnerB: false }, play: null, createdAt: now, updatedAt: now
   });
   return ref.id;
@@ -178,6 +181,25 @@ export function suggestTime(coupleId, movieId, me, startAt) {
 
 export const cancelMovie = (coupleId, movieId) => change(coupleId, movieId, (m) => (isOpen(m) && !m.play ? { status: 'cancelled' } : null));
 
+// ---------- uploaded video ----------
+export const saveVideo = (coupleId, movieId, video) => change(coupleId, movieId, (m) => (m.mode === 'upload' && isOpen(m) ? { video } : null));
+
+// Uploaded videos don't stay: a day after the night ends, at once if it was called off, two weeks at most.
+export function videoExpired(m, now = Date.now()) {
+  if (!m.video) return false;
+  if (m.status === 'cancelled' || m.status === 'declined') return true;
+  if (m.status === 'ended') return now - m.updatedAt > 86400000;
+  return now - m.video.at > 14 * 86400000;
+}
+
+// There is no server job, so whoever opens the app next does it (like expired snaps).
+export async function cleanupVideos(coupleId, list) {
+  for (const m of list.filter((x) => videoExpired(x))) {
+    await removeVideo(coupleId, m.id);
+    await change(coupleId, m.id, (cur) => (cur.video ? { video: null } : null));
+  }
+}
+
 // ---------- watching ----------
 export const setReady = (coupleId, movieId, me) => change(coupleId, movieId, (m) => {
   if (m.status !== 'accepted') return null;
@@ -207,7 +229,8 @@ export function addNote(coupleId, movieId, me, uid, { kind, text, t }) {
 export const deleteNote = (coupleId, movieId, noteId) => deleteDoc(doc(notesRef(coupleId, movieId), noteId));
 
 // Notes first: the rules look at the movie doc to decide if its notes may go.
-export async function deleteMovie(coupleId, movieId) {
+export async function deleteMovie(coupleId, movieId, mode) {
+  if (mode === 'upload') await removeVideo(coupleId, movieId);
   const notes = await getDocs(notesRef(coupleId, movieId));
   for (let i = 0; i < notes.docs.length; i += 400) {
     const batch = writeBatch(db);
@@ -223,5 +246,5 @@ export async function deleteMovie(coupleId, movieId) {
 // Used when the whole room is removed (the room is already marked `closing`).
 export async function deleteAllMovies(coupleId) {
   const all = await getDocs(movies(coupleId));
-  for (const m of all.docs) await deleteMovie(coupleId, m.id);
+  for (const m of all.docs) await deleteMovie(coupleId, m.id, m.data().mode);
 }

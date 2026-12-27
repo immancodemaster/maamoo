@@ -8,7 +8,7 @@ rules_version = '2';
 // - couples/{id}/snaps     : 24h snap metadata; members only; you can only add your own heart
 // - couples/{id}/snapMedia : the photo/video itself; unreadable before a night drop's 10 PM
 //                            and after 24h unless both partners kept it
-// - couples/{id}/movies    : Movie Night invites + shared play state; members only. No media is stored.
+// - couples/{id}/movies    : Movie Night invites + shared play state; members only. No media in here.
 //                            notes = comments/reactions (your own only), viewers = your own status
 // - invites/{code}         : anyone signed in can GET a single code (not list); only room members create/delete
 // - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
@@ -157,24 +157,33 @@ service cloud.firestore {
             && p.playing is bool && p.pos is number && p.pos >= 0 && p.at is number
             && p.rate is number && p.rate >= 0.25 && p.rate <= 2 && p.seq is int);
         }
+        // Only the one who planned it can mark their upload as there.
+        function validVideo() {
+          let v = request.resource.data.get('video', null);
+          return v == null || v == resource.data.get('video', null)
+            || (resource.data.mode == 'upload' && resource.data.createdBy == mySlot()
+              && v.keys().hasOnly(['size', 'at']) && v.size is int && v.at is int);
+        }
         allow read: if isMember(coupleId);
         // Only a YouTube id can be saved: no other links, no files.
         allow create: if isMember(coupleId)
-          && request.resource.data.keys().hasOnly(['mode', 'title', 'videoId', 'startAt', 'status', 'askedBy', 'createdBy', 'ready', 'play', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['mode', 'title', 'videoId', 'video', 'startAt', 'status', 'askedBy', 'createdBy', 'ready', 'play', 'createdAt', 'updatedAt'])
           && request.resource.data.createdBy == mySlot()
           && request.resource.data.askedBy == mySlot()
           && request.resource.data.status == 'invited'
           && request.resource.data.play == null
+          && request.resource.data.get('video', null) == null
           && request.resource.data.ready == {'partnerA': false, 'partnerB': false}
           && request.resource.data.title is string
           && request.resource.data.title.size() > 0
           && request.resource.data.title.size() <= 80
           && (request.resource.data.startAt == null || request.resource.data.startAt is number)
           && ((request.resource.data.mode == 'youtube' && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$'))
-            || (request.resource.data.mode in ['file', 'ott'] && request.resource.data.videoId == null));
+            || (request.resource.data.mode in ['file', 'ott', 'upload'] && request.resource.data.videoId == null));
         allow update: if isMember(coupleId)
           && resource.data.status in ['invited', 'accepted']
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startAt', 'askedBy', 'ready', 'play', 'updatedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startAt', 'askedBy', 'ready', 'play', 'video', 'updatedAt'])
+          && validVideo()
           && request.resource.data.status in ['invited', 'accepted', 'declined', 'cancelled', 'ended']
           && validPlay(request.resource.data.play)
           // the one who asked can't say yes for the other
@@ -185,6 +194,10 @@ service cloud.firestore {
           // nobody can mark the other person ready
           && (request.resource.data.ready[otherSlotOf(mySlot())] == resource.data.ready[otherSlotOf(mySlot())]
             || request.resource.data.ready[otherSlotOf(mySlot())] == false);
+        // After it's over, only clearing the deleted upload is allowed.
+        allow update: if isMember(coupleId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['video', 'updatedAt'])
+          && request.resource.data.video == null;
         allow delete: if isMember(coupleId)
           && (!(resource.data.status in ['invited', 'accepted']) || coupleData(coupleId).get('closing', false) == true);
 

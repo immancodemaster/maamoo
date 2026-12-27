@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Clapperboard, Plus, Trash2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { answerMovie, askMovie, cancelMovie, deleteMovie, isOpen, MODES, needsMyAnswer, suggestTime } from '../lib/movies.js';
+import { checkVideo, stopUpload, uploadsOn } from '../lib/movieUpload.js';
+import { UploadBox, uploadFor } from './MovieUpload.jsx';
 import { syncReminders } from '../lib/movieReminders.js';
 import { Button, EmptyState, Field, Glass, IconButton, PageHeader, Pill, Segmented, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
 import MovieRoom from './MovieRoom.jsx';
@@ -62,13 +64,18 @@ function AskForm({ onDone }) {
   const [title, setTitle] = useState('');
   const [link, setLink] = useState('');
   const [when, setWhen] = useState(() => freshWhen());
+  const [file, setFile] = useState(null);
+  const [own, setOwn] = useState(false);
   const [busy, setBusy] = useState(false);
+  const modes = Object.entries(MODES).filter(([key]) => key !== 'upload' || uploadsOn);
 
   const send = async () => {
     setBusy(true);
     const ok = await run(async () => {
       const startAt = readWhen(when);
-      await askMovie(couple.id, me, { mode, title, link, startAt });
+      if (mode === 'upload') checkVideo(file);
+      const id = await askMovie(couple.id, me, { mode, title, link, startAt });
+      if (mode === 'upload') uploadFor(couple.id, id, me, file).catch(() => {}); // the card shows a failed upload
       await actions.movieNotice('Sendhu paklama? 🍿', `"${title.trim()}" · ${whenText(startAt)}`);
       syncReminders(movies, { ask: true });
     }, { ok: `${nameOf(couple, partner)} kitta kettachu!` });
@@ -78,14 +85,21 @@ function AskForm({ onDone }) {
 
   return (
     <div className="stack">
-      <Segmented value={mode} onChange={setMode} options={Object.entries(MODES).map(([value, m]) => ({ value, label: `${m.emoji} ${m.label}` }))} />
+      <Segmented value={mode} onChange={setMode} options={modes.map(([value, m]) => ({ value, label: `${m.emoji} ${m.label}` }))} />
       <p className="muted small">{MODES[mode].hint}</p>
       <Field label="Padam peru"><input value={title} maxLength={80} placeholder="Enna padam?" onChange={(e) => setTitle(e.target.value)} /></Field>
       {mode === 'youtube' ? <Field label="YouTube link" hint="private video play aagathu"><input value={link} inputMode="url" placeholder="https://youtu.be/…" onChange={(e) => setLink(e.target.value)} /></Field> : null}
       {mode === 'file' ? <p className="muted small">Rendu perum avanga avanga phone la irukra file ah ulla ponadhum choose pannanum. File upload aagathu, timing mattum sync aagum.</p> : null}
       {mode === 'ott' ? <p className="muted small">Padam TV illa laptop la, maamOo phone la vachukonga. Play / pause neenga dhaan pannanum, eppo nu inga kaamikum.</p> : null}
+      {mode === 'upload' ? (
+        <>
+          <Field label="Video" hint="MP4, 2 GB varaikum"><input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+          <label className="check"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span>Idhu en sondha video, illa share panna enakku permission iruku. Cinema padam illa.</span></label>
+          <p className="muted small">Wi-Fi la upload pannunga, mudiyura varaikum app ah open la vainga. Paathu mudicha 24 mani nerathula video delete aagum.</p>
+        </>
+      ) : null}
       <WhenPicker value={when} onChange={setWhen} />
-      <Button disabled={busy || !title.trim()} onClick={send}>Sendhu paklama? 🍿</Button>
+      <Button disabled={busy || !title.trim() || (mode === 'upload' && (!file || !own))} onClick={send}>Sendhu paklama? 🍿</Button>
     </div>
   );
 }
@@ -108,6 +122,7 @@ function PlanCard({ movie, onTime }) {
 
   const cancel = () => run(async () => {
     if (!await cancelMovie(couple.id, movie.id)) return false;
+    stopUpload(movie.id);
     await actions.movieNotice('Movie Night cancel', `"${movie.title}" cancel pannitaanga`);
     return true;
   }, { ok: 'Cancel aagiduchu' });
@@ -120,6 +135,7 @@ function PlanCard({ movie, onTime }) {
       {mine ? <p className="small">{them} kekuraanga: sendhu paklama?</p> : null}
       {movie.status === 'invited' && !mine ? <p className="small muted">{them} badhil ku wait pannurom…</p> : null}
       {mine ? <div className="row"><Button className="grow" onClick={() => answer(true)}>Paakalam!</Button><Button variant="ghost" onClick={() => answer(false)}>Vendam</Button></div> : null}
+      {movie.mode === 'upload' && !movie.video ? <UploadBox movie={movie} /> : null}
       {accepted ? <Button onClick={() => openMovie(movie.id)}>Ulla po 🎬</Button> : null}
       {!movie.play ? (
         <div className="row">
@@ -170,7 +186,7 @@ export default function Movies({ onBack }) {
             {past.map((m) => (
               <li key={m.id}>
                 <button className="movie-past grow" onClick={() => openMovie(m.id)}><strong>{m.title}</strong><span className="muted small">{new Date(m.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} · comments paaru</span></button>
-                <IconButton label={`Delete ${m.title}`} className="danger" onClick={() => run(() => deleteMovie(couple.id, m.id), { ok: 'Delete aagiduchu' })}><Trash2 size={16} /></IconButton>
+                <IconButton label={`Delete ${m.title}`} className="danger" onClick={() => run(() => deleteMovie(couple.id, m.id, m.mode), { ok: 'Delete aagiduchu' })}><Trash2 size={16} /></IconButton>
               </li>
             ))}
           </ul>

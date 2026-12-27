@@ -11,7 +11,8 @@
     "android:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android",
     "deploy:web": "npm run build && firebase deploy --only hosting,firestore:rules",
-    "test:emulators": "firebase emulators:exec --only auth,firestore --project demo-maamoo --config firebase.emu.json \"vitest run --environment node --testTimeout 30000\""
+    "deploy:storage": "firebase deploy --only storage",
+    "test:emulators": "firebase emulators:exec --only auth,firestore,storage --project demo-maamoo --config firebase.emu.json \"vitest run --environment node --testTimeout 30000\""
   },
   "dependencies": {
     "@capacitor/app": "^8.1.2",
