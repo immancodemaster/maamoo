@@ -493,3 +493,20 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .movie-react-line { align-self: flex-start; }
 .movie-react-line.mine { align-self: flex-end; }
 .movie-del { border: 0; background: none; padding: 4px; opacity: .7; }
+
+/* ---------- solo try mode (demo room) ---------- */
+.pair-icon.mint { background: #1f9d74; }
+.demo-banner {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px;
+  width: calc(100% - 28px); max-width: 448px; margin: 8px auto 0; padding: 10px 12px; border-radius: 16px;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+.demo-banner b { font-weight: 800; }
+.demo-banner-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  border: 0; border-radius: 999px; padding: 7px 12px; background: var(--accent); color: #fff;
+  font: inherit; font-weight: 700; cursor: pointer;
+}
+.demo-locked { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 28px 20px; margin-top: 12px; }
+.demo-locked-icon { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--ink); color: #fff; }

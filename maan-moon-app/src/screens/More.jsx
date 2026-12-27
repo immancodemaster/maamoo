@@ -9,8 +9,8 @@ export default function More() {
   const items = [
     { id: 'snaps', label: 'Snaps', sub: 'Daily dare, moon streak, keep jar', icon: Camera, tone: 'rose', badge: count('snap') },
     { id: 'movies', label: 'Movie Night', sub: 'Sendhu padam paakalam', icon: Clapperboard, tone: 'butter', badge: movies.filter((x) => needsMyAnswer(x, me)).length },
-    { id: 'punishments', label: 'Crimes & punishments', sub: 'Crime cart, reviews, bonus', icon: ShoppingCart, tone: 'rose', badge: count('crime') + count('punishment') + count('bonus') },
-    { id: 'pickup', label: 'Pick-up lines', sub: 'Earn bonus by making them blush', icon: MessageCircleHeart, tone: 'lilac', badge: count('pickup') },
+    { id: 'punishments', label: 'Cases & thandanai', sub: 'Repeat cases, reviews, escape pass', icon: ShoppingCart, tone: 'rose', badge: count('crime') + count('punishment') + count('bonus') },
+    { id: 'pickup', label: 'Pick-up lines', sub: 'Avangala blush panna vachu escape pass jeyinga', icon: MessageCircleHeart, tone: 'lilac', badge: count('pickup') },
     { id: 'naatamai', label: 'Naatamai', sub: 'AI panchayat for fights', icon: Gavel, tone: 'butter', badge: count('naatamai') },
     { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, PIN locked', icon: Moon, tone: 'mint', badge: count('asel') },
     { id: 'friends', label: 'Friends gang', sub: 'Add friends, compare levels, poke', icon: Users, tone: 'lilac' },

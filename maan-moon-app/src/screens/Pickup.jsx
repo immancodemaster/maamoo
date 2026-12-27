@@ -30,7 +30,7 @@ export default function Pickup({ onBack }) {
 
   return (
     <div className="screen">
-      <PageHeader title="Pick-up lines" subtitle={`Make ${nameOf(couple, partner)} blush. Loved lines = +1 bonus`} onBack={onBack} right={<Pill tone="rose">💘 {loved} landed</Pill>} />
+      <PageHeader title="Pick-up lines" subtitle={`Make ${nameOf(couple, partner)} blush. Loved lines = +1 escape pass`} onBack={onBack} right={<Pill tone="rose">💘 {loved} landed</Pill>} />
       <Glass className="card" delay={0.04}>
         <form className="stack" onSubmit={send}>
           <Segmented value={type} onChange={setType} options={[{ value: 'question', label: 'Question + reveal' }, { value: 'quote', label: 'One-liner' }]} />
@@ -72,7 +72,7 @@ function Line({ line, delay }) {
       {line.punchline && line.status !== 'waiting_prompt' ? <p className="punchline pop-in">→ {line.punchline}</p> : null}
       {line.status === 'waiting_rating' && forMe ? (
         <div className="row">
-          <Button className="grow" onClick={() => run(() => actions.ratePickup(line.id, true), { ok: 'They got +1 bonus', celebrate: true })}>💘 Loved it</Button>
+          <Button className="grow" onClick={() => run(() => actions.ratePickup(line.id, true), { ok: 'Avangalukku +1 escape pass', celebrate: true })}>💘 Loved it</Button>
           <Button variant="dark" className="grow" onClick={() => run(() => actions.ratePickup(line.id, false), { ok: 'Cringe noted 🙄' })}>🙄 Cringe</Button>
         </div>
       ) : null}

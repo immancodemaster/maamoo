@@ -238,6 +238,12 @@ function trim(c) {
   };
 }
 
+// Same finishing step as a Firestore write: trim old items, bump the daily streak.
+// The demo room (lib/demo.js) uses it to keep a local room in the same shape.
+export function finalizeCouple(next) {
+  return trim({ ...next, stats: bumpStreak(next.stats) });
+}
+
 async function mutate(coupleId, producer) {
   if (!db) throw new Error('Firebase is not configured.');
   const ref = doc(db, 'couples', coupleId);
@@ -255,9 +261,14 @@ async function mutate(coupleId, producer) {
 }
 
 // ---------- public actions (bound to a couple + the acting slot) ----------
-export function makeActions(coupleId, me) {
+// `store` is optional: the demo room passes a local store { mutate(producer), setField(path, value) }
+// so the same actions run on an in-memory room instead of Firestore.
+export function makeActions(coupleId, me, store = null) {
   const partner = otherSlot(me);
-  const m = (producer) => mutate(coupleId, producer);
+  const m = store ? store.mutate : (producer) => mutate(coupleId, producer);
+  const setField = store
+    ? store.setField
+    : (path, value) => updateDoc(doc(db, 'couples', coupleId), { [path]: value }).catch(() => {});
 
   const finishGameRewards = (c, game, players) => {
     if (!game.finished || !game.winner) return c;
@@ -272,9 +283,9 @@ export function makeActions(coupleId, me) {
     me,
     partner,
 
-    touchPresence: () => updateDoc(doc(db, 'couples', coupleId), { [`presence.${me}`]: Date.now() }).catch(() => {}),
+    touchPresence: () => setField(`presence.${me}`, Date.now()),
 
-    markTourSeen: (uid) => updateDoc(doc(db, 'couples', coupleId), { [`tourSeen.${uid}`]: true }).catch(() => {}),
+    markTourSeen: (uid) => setField(`tourSeen.${uid}`, true),
 
     updateMyProfile: (patch) => m((c) => ({ ...c, profiles: { ...c.profiles, [me]: { ...c.profiles[me], ...patch } } })),
 
@@ -299,8 +310,8 @@ export function makeActions(coupleId, me) {
       };
       let next = { ...c, proposals: [proposal, ...c.proposals] };
       next = addXp(next, me, XP.propose);
-      next = notice(next, { title: 'New proposal', message: `${nameOf(c, me)} proposed "${proposal.crimeName}"`, target: partner, type: 'proposal' });
-      return activity(next, `${nameOf(c, me)} proposed "${proposal.crimeName}"`, me);
+      next = notice(next, { title: 'Pudhu case ⚖️', message: `${nameOf(c, me)} unga mela case pottaanga: "${proposal.crimeName}"`, target: partner, type: 'proposal' });
+      return activity(next, `${nameOf(c, me)} case pottaanga: "${proposal.crimeName}"`, me);
     }),
 
     acceptProposal: (proposalId, editedPunishment) => m((c) => {
@@ -396,7 +407,7 @@ export function makeActions(coupleId, me) {
       let next = { ...c, gameSessions: c.gameSessions.map((x) => (x.id === sessionId ? { ...x, game } : x)) };
       next = finishGameRewards(next, game, s.players);
       if (game.finished) {
-        const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} (+1 bonus)` : `${game.title} ended in a draw`;
+        const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} (+1 escape pass)` : `${game.title} ended in a draw`;
         next = notice(next, { title: 'Game over', message: text, target: 'both', type: 'game' });
         next = activity(next, text, game.winner || me);
       }
@@ -417,8 +428,8 @@ export function makeActions(coupleId, me) {
       const logs = items.map((i) => ({ ...i, id: createId('l'), loggedBy: me, against: partner, status: 'pending', createdAt: Date.now() }));
       let next = { ...c, carts: { ...c.carts, [me]: [] }, loggedCrimes: [...logs, ...c.loggedCrimes] };
       next = addXp(next, me, XP.cart);
-      next = notice(next, { title: 'Crimes logged 🚨', message: `${nameOf(c, me)} logged ${logs.length} crime${logs.length > 1 ? 's' : ''} against you`, target: partner, type: 'crime' });
-      return activity(next, `${nameOf(c, me)} logged ${logs.length} crime${logs.length > 1 ? 's' : ''}`, me);
+      next = notice(next, { title: 'Case pottaachu ⚖️', message: `${nameOf(c, me)} unga mela ${logs.length} case pottaanga`, target: partner, type: 'crime' });
+      return activity(next, `${nameOf(c, me)} ${logs.length} case pottaanga`, me);
     }),
 
     claimDone: (logId) => m((c) => {
@@ -444,16 +455,16 @@ export function makeActions(coupleId, me) {
       const log = c.loggedCrimes.find((l) => l.id === logId);
       if (!log || log.against !== me || !isActive(log) || (c.bonus[me] || 0) < 1) return c;
       let next = { ...c, bonus: { ...c.bonus, [me]: c.bonus[me] - 1 }, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: 'removed_by_bonus', removedAt: Date.now() } : l)) };
-      next = notice(next, { title: 'Bonus used', message: `${nameOf(c, me)} used 1 bonus to skip "${log.punishment}"`, target: partner, type: 'punishment' });
-      return activity(next, `${nameOf(c, me)} used a bonus to escape "${log.punishment}"`, me);
+      next = notice(next, { title: 'Escape pass used', message: `${nameOf(c, me)} escape pass vachu "${log.punishment}" skip pannitaanga`, target: partner, type: 'punishment' });
+      return activity(next, `${nameOf(c, me)} escape pass vachu "${log.punishment}" la irundhu thappichaanga`, me);
     }),
 
     giftBonus: (points, reason) => m((c) => {
       const pts = Math.max(1, Math.min(10, Number(points) || 1));
       let next = { ...c, bonus: { ...c.bonus, [partner]: (c.bonus[partner] || 0) + pts } };
       next = addXp(next, me, XP.bonusGift);
-      next = notice(next, { title: `+${pts} bonus gift 🎁`, message: `${nameOf(c, me)} gifted you ${pts} bonus${reason ? ` — ${reason}` : ''}`, target: partner, type: 'bonus' });
-      return activity(next, `${nameOf(c, me)} gifted ${pts} bonus to ${nameOf(c, partner)}`, me);
+      next = notice(next, { title: `+${pts} escape pass gift 🎁`, message: `${nameOf(c, me)} unga-ku ${pts} escape pass gift pannaanga${reason ? ` — ${reason}` : ''}`, target: partner, type: 'bonus' });
+      return activity(next, `${nameOf(c, me)} ${nameOf(c, partner)}-ku ${pts} escape pass gift pannaanga`, me);
     }),
 
     // Pick-up lines --------------------------------------------------------
@@ -485,7 +496,7 @@ export function makeActions(coupleId, me) {
       if (loved) {
         next = { ...next, bonus: { ...next.bonus, [line.author]: (next.bonus[line.author] || 0) + 1 } };
         next = addXp(next, line.author, XP.pickupLoved);
-        next = notice(next, { title: 'Line landed! +1 bonus', message: `${nameOf(c, me)} loved your pick-up line`, target: line.author, type: 'pickup' });
+        next = notice(next, { title: 'Line landed! +1 escape pass', message: `${nameOf(c, me)} loved your pick-up line`, target: line.author, type: 'pickup' });
       }
       return next;
     }),
@@ -566,7 +577,7 @@ export function makeActions(coupleId, me) {
       return notice(next, { title: 'Secret love note 💌', message: `${nameOf(c, me)} left you a note. Tap the heart on Home.`, target: partner, type: 'note' });
     }),
 
-    markLoveNoteSeen: () => updateDoc(doc(db, 'couples', coupleId), { [`loveNotes.${partner}.seen`]: true }).catch(() => {}),
+    markLoveNoteSeen: () => setField(`loveNotes.${partner}.seen`, true),
 
     // Panchayat (AI judge chat) ---------------------------------------------
     sendPanchayat: (text, kind = 'chat', actor = me) => m((c) => {

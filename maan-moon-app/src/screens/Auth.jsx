@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus } from 'lucide-react';
+import { Copy, Gamepad2, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus } from 'lucide-react';
 import { createCouple, deleteMyAccount, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
 import { cleanRelation, MAX_CUSTOM_RELATION, relationInfo, RELATIONS } from '../lib/relations.js';
 import { Button, DeerMoon, Field, Glass, Segmented, Sheet, useMaamoo, Wordmark } from '../ui/kit.jsx';
@@ -55,7 +55,7 @@ export function AuthScreen() {
         <DeerMoon size={104} />
         <Wordmark size={40} />
         <p className="tagline">Being cringe, personally.</p>
-        <p className="muted auth-blurb">Rules, playful crimes, cute punishments and tiny games — a private room just for you two.</p>
+        <p className="muted auth-blurb">Rule podunga, thappu pannaa Case போடுங்க, cute thandanai kudunga. Unga special person kooda oru private room.</p>
       </div>
       <Glass className="auth-card" delay={0.1}>
         {mode !== 'reset' ? (
@@ -155,6 +155,20 @@ export function RelationPicker({ value, onChange, name = 'them' }) {
   );
 }
 
+// Solo try mode entry: lets someone explore with maamOo Bot before their person joins.
+function TryDemoCard({ delay = 0.2 }) {
+  const { startDemo } = useMaamoo();
+  if (!startDemo) return null;
+  return (
+    <Glass className="pair-card demo-card" delay={delay}>
+      <div className="pair-icon mint"><Gamepad2 size={22} /></div>
+      <h2>Partner illaama try pannunga 🎮</h2>
+      <p className="muted">Demo room-la maamOo Bot unga partner. Case போடுங்க, game aadunga, pick-up line anuppunga. Unga aal join pannina real room open aagum.</p>
+      <Button variant="ghost" onClick={startDemo}>Demo-va try pannunga</Button>
+    </Glass>
+  );
+}
+
 export function PairScreen({ roomGone }) {
   const { authUser, userDoc, toast } = useMaamoo();
   const [busy, setBusy] = useState(false);
@@ -201,6 +215,7 @@ export function PairScreen({ roomGone }) {
         </form>
       </Glass>
       {!ready ? <p className="muted small center">Pick step 1 first.</p> : null}
+      <TryDemoCard delay={0.22} />
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
       <DeleteAccountLink />
     </div>
@@ -267,6 +282,7 @@ export function WaitingForPartner({ couple }) {
         </div>
       </Glass>
       <p className="muted small center">This screen opens your room automatically when they join.</p>
+      <TryDemoCard delay={0.16} />
       <button className="link" onClick={async () => { await unpairAndDeleteRoom(authUser.uid, couple); }}>Cancel and delete this room</button>
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
       <DeleteAccountLink couple={couple} />

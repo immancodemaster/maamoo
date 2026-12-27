@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookHeart, Gamepad2, Home as HomeIcon, LayoutGrid, MessagesSquare } from 'lucide-react';
+import { BookHeart, Gamepad2, Home as HomeIcon, LayoutGrid, Lock, MessagesSquare, Send } from 'lucide-react';
 import { firebaseReady } from './lib/firebase.js';
 import { watchAuth, watchUserDoc } from './lib/account.js';
 import { currentStreak, levelInfo, makeActions, nameOf, otherSlot, slotForUid, subscribeCouple } from './lib/couple.js';
 import { ensureFriendCode, publishPublicProfile, watchFriendships } from './lib/friends.js';
 import { bondTitle } from './lib/relations.js';
-import { Blobs, buzz, Confetti, DeerMoon, MaamooContext, ToastRack, useToasts, Wordmark } from './ui/kit.jsx';
+import { applyDemoChange, BOT, clearDemo, createDemoCouple, DEMO_LOCKED, loadDemo, nextBotStep, saveDemo, setPath } from './lib/demo.js';
+import { Blobs, Button, buzz, Confetti, DeerMoon, Glass, MaamooContext, PageHeader, ToastRack, useToasts, Wordmark } from './ui/kit.jsx';
 import { AuthScreen, PairScreen, ProfileSetup, WaitingForPartner } from './screens/Auth.jsx';
 import Home from './screens/Home.jsx';
 import Proposals from './screens/Proposals.jsx';
@@ -26,7 +27,7 @@ import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
 const TABS = [
   { id: 'home', label: 'Home', icon: HomeIcon },
-  { id: 'proposals', label: 'Proposals', icon: MessagesSquare },
+  { id: 'proposals', label: 'Cases', icon: MessagesSquare },
   { id: 'games', label: 'Games', icon: Gamepad2 },
   { id: 'stories', label: 'Stories', icon: BookHeart },
   { id: 'more', label: 'More', icon: LayoutGrid }
@@ -61,13 +62,19 @@ export default function App() {
     </div>
   );
 
-  const ctxBase = useMemo(() => ({ toast, celebrate, authUser, userDoc }), [toast, celebrate, authUser, userDoc]);
+  const demo = useDemoRoom(authUser?.uid, userDoc);
+  const paired = Boolean(userDoc?.coupleId && couple?.slots?.partnerB);
+  // Their person joined: the real room takes over and the demo is thrown away.
+  useEffect(() => { if (paired && demo.couple) demo.exit(); }, [paired, demo]);
+
+  const ctxBase = useMemo(() => ({ toast, celebrate, authUser, userDoc, startDemo: demo.start }), [toast, celebrate, authUser, userDoc, demo.start]);
 
   if (!firebaseReady) return shell(<SetupNeeded />);
   if (authUser === undefined || (authUser && userDoc === undefined)) return shell(<Splash />);
   if (!authUser) return shell(<MaamooContext.Provider value={ctxBase}><AuthScreen /></MaamooContext.Provider>);
   if (!userDoc?.nickname) return shell(<MaamooContext.Provider value={ctxBase}><ProfileSetup /></MaamooContext.Provider>);
   if (userDoc.coupleId && couple === undefined) return shell(<Splash text="Opening your room…" />);
+  if (demo.couple && !paired) return shell(<Room key="demo" couple={demo.couple} base={ctxBase} demo={demo} />);
   if (!userDoc.coupleId || !couple) return shell(<MaamooContext.Provider value={ctxBase}><PairScreen roomGone={Boolean(userDoc.coupleId && couple === null)} /></MaamooContext.Provider>);
   if (!couple.slots.partnerB) return shell(<MaamooContext.Provider value={{ ...ctxBase, couple }}><WaitingForPartner couple={couple} /></MaamooContext.Provider>);
 
@@ -75,11 +82,44 @@ export default function App() {
   return shell(<Room couple={couple} base={ctxBase} />);
 }
 
-function Room({ couple, base }) {
+// Solo try mode: a local demo room with maamOo Bot as the partner (see lib/demo.js).
+function useDemoRoom(uid, userDoc) {
+  const [room, setRoom] = useState(() => loadDemo(uid));
+  const ref = useRef(room);
+  useEffect(() => { const saved = loadDemo(uid); ref.current = saved; setRoom(saved); }, [uid]);
+
+  const commit = useCallback((next) => { ref.current = next; setRoom(next); if (uid) saveDemo(uid, next); }, [uid]);
+  const store = useMemo(() => ({
+    mutate: async (producer) => {
+      if (!ref.current) return false;
+      const next = applyDemoChange(ref.current, producer);
+      if (!next) return false;
+      commit(next);
+      return true;
+    },
+    setField: async (path, value) => { if (ref.current) commit(setPath(ref.current, path, value)); }
+  }), [commit]);
+  const start = useCallback(() => { if (uid) commit(createDemoCouple(uid, userDoc)); }, [uid, userDoc, commit]);
+  const exit = useCallback(() => { if (uid) clearDemo(uid); ref.current = null; setRoom(null); }, [uid]);
+  return useMemo(() => ({ couple: room, store, start, exit }), [room, store, start, exit]);
+}
+
+function Room({ couple, base, demo = null }) {
   const uid = base.authUser.uid;
   const me = slotForUid(couple, uid);
   const partner = otherSlot(me);
-  const actions = useMemo(() => makeActions(couple.id, me), [couple.id, me]);
+  const store = demo?.store || null;
+  const actions = useMemo(() => makeActions(couple.id, me, store), [couple.id, me, store]);
+
+  // Demo: maamOo Bot answers whatever the user just did (accepts cases, plays its move, rates lines…).
+  const botActions = useMemo(() => (store ? makeActions(couple.id, BOT, store) : null), [couple.id, store]);
+  useEffect(() => {
+    if (!botActions) return undefined;
+    const step = nextBotStep(couple);
+    if (!step) return undefined;
+    const id = window.setTimeout(() => { step.run(botActions).catch(() => {}); }, step.delay);
+    return () => window.clearTimeout(id);
+  }, [couple, botActions]);
   const [tab, setTab] = useState('home');
   const [sub, setSub] = useState(null);
   const [tourOpen, setTourOpen] = useState(false);
@@ -97,7 +137,7 @@ function Room({ couple, base }) {
   const [movies, setMovies] = useState([]);
   const [moviesError, setMoviesError] = useState(false);
   const [movieOpen, setMovieOpen] = useState(null);
-  useEffect(() => watchMovies(couple.id, (list) => { setMovies(list); setMoviesError(false); }, () => setMoviesError(true)), [couple.id]);
+  useEffect(() => (demo ? undefined : watchMovies(couple.id, (list) => { setMovies(list); setMoviesError(false); }, () => setMoviesError(true))), [couple.id, demo]);
   const planKey = JSON.stringify(movies.filter((m) => m.status === 'accepted').map((m) => [m.id, m.startAt, m.title, Boolean(m.play)]));
   const moviesRef = useRef(movies);
   useEffect(() => { moviesRef.current = movies; }, [movies]);
@@ -116,9 +156,9 @@ function Room({ couple, base }) {
   // friends: my friend code + the small public card my friends can see
   const [friendships, setFriendships] = useState([]);
   const [pokeSeen, setPokeSeen] = useState(() => pokesSeenAt(uid));
-  useEffect(() => watchFriendships(uid, setFriendships), [uid]);
+  useEffect(() => (demo ? undefined : watchFriendships(uid, setFriendships)), [uid, demo]);
   const friendCode = base.userDoc?.friendCode || null;
-  useEffect(() => { if (!friendCode) ensureFriendCode(uid, base.userDoc).catch(() => {}); }, [friendCode, uid, base.userDoc]);
+  useEffect(() => { if (!demo && !friendCode) ensureFriendCode(uid, base.userDoc).catch(() => {}); }, [friendCode, uid, base.userDoc, demo]);
   const card = useMemo(() => {
     const xp = couple.stats?.[me]?.xp || 0;
     const bond = bondTitle(couple.profiles?.[me]?.relation, couple.profiles?.[partner]?.relation);
@@ -128,7 +168,7 @@ function Room({ couple, base }) {
       xp, level: levelInfo(xp).level, streak: currentStreak(couple.stats?.streak), bestStreak: couple.stats?.streak?.best || 0
     });
   }, [couple, me, partner, friendCode]);
-  useEffect(() => { publishPublicProfile(uid, JSON.parse(card)).catch(() => {}); }, [card, uid]);
+  useEffect(() => { if (!demo) publishPublicProfile(uid, JSON.parse(card)).catch(() => {}); }, [card, uid, demo]);
 
   // colour theme from my profile
   const myTheme = couple.profiles?.[me]?.theme || 'rose';
@@ -177,15 +217,22 @@ function Room({ couple, base }) {
   };
 
   const ctx = { ...base, couple, me, partner, uid, actions, go, unread, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
-  const SubPage = sub ? SUBPAGES[sub] : null;
+  const locked = (id) => Boolean(demo) && DEMO_LOCKED.has(id);
+  const SubPage = sub ? (locked(sub) ? DemoLocked : SUBPAGES[sub]) : null;
   const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
-  const Screen = screens[tab];
+  const Screen = locked(tab) ? DemoLocked : screens[tab];
 
   return (
     <MaamooContext.Provider value={ctx}>
       <main className="room" ref={scrollRef}>
+        {demo ? (
+          <div className="demo-banner pop-in">
+            <span className="grow">🎮 <b>Demo room</b> · maamOo Bot thaan unga partner</span>
+            <button className="demo-banner-btn" onClick={demo.exit}><Send size={14} /> Invite pannunga</button>
+          </div>
+        ) : null}
         <div className="room-inner" key={sub || tab}>
-          {SubPage ? <SubPage onBack={() => setSub(null)} /> : <Screen />}
+          {SubPage ? <SubPage onBack={() => setSub(null)} feature={sub} onExit={demo?.exit} /> : <Screen feature={tab} onExit={demo?.exit} />}
         </div>
       </main>
       {sub === 'movies' && movieOpen ? null : <MovieBanner />}
@@ -214,6 +261,23 @@ function Room({ couple, base }) {
         </div>
       ) : null}
     </MaamooContext.Provider>
+  );
+}
+
+const LOCKED_NAMES = { movies: 'Movie Night', stories: 'Stories', snaps: 'Snaps', jar: 'Keep jar', naatamai: 'Naatamai', friends: 'Friends', settings: 'Settings' };
+
+function DemoLocked({ feature, onBack, onExit }) {
+  const name = LOCKED_NAMES[feature] || 'Idhu';
+  return (
+    <>
+      {onBack ? <PageHeader title={name} subtitle="Demo room" onBack={onBack} /> : null}
+      <Glass className="demo-locked" delay={0.04}>
+        <div className="demo-locked-icon"><Lock size={22} /></div>
+        <h2>{name} real room-la thaan</h2>
+        <p className="muted">Unga person join pannina udane idhu unlock aagum. Ippo Cases, Games, Pick-up lines try pannunga.</p>
+        <Button onClick={onExit}><Send size={16} /> Unga aala invite pannunga</Button>
+      </Glass>
+    </>
   );
 }
 

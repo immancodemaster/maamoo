@@ -30,7 +30,7 @@ export default function Games() {
 
       {view === 'new' ? (
         <>
-          <p className="muted small">Pick a game. {nameOf(couple, partner)} gets an invite. Winner gets +1 bonus & +15 XP.</p>
+          <p className="muted small">Pick a game. {nameOf(couple, partner)} gets an invite. Winner gets +1 escape pass & +15 XP.</p>
           <GameChooser onChoose={(type) => { run(() => actions.inviteGame(type), { ok: 'Game invite sent' }); setView('live'); }} />
         </>
       ) : null}
