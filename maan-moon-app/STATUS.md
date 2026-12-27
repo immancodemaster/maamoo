@@ -2,7 +2,7 @@
 
 _Living tracker. Update the date, the board and the changelog every work session. Details and setup live in [HANDOFF.md](./HANDOFF.md)._
 
-**Last updated:** 2026-12-09 (evening) · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
+**Last updated:** 2026-12-27 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
 
 ## Where we are
 
@@ -21,6 +21,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
+| Movie Night: watch together (YouTube link, phone file, OTT timer) | ✅ Built 2026-12-27 on `feat/movie-night`, tested on emulators — ⏳ real YouTube + real phones untested, **deploy rules before the web app** |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
 
@@ -101,6 +102,17 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-27 — Movie Night (branch `feat/movie-night`, not merged)
+- Ask "Sendhu paklama?" with a fixed time or "Ippove"; the other person says yes, no, or suggests another time.
+- Three modes: a YouTube link, a video file each person already has (only the position is synced), or OTT (a shared timer that tells you when to play / pause). maamOo never uploads, hosts or shares a film; the rules accept a YouTube video id and nothing else. No Telegram or download links, by decision.
+- Pause, play, ±10 s, seek and speed apply to both. Reactions, comments, tappable timestamps ("12:45"). 15 XP each when a film ends after 10+ minutes.
+- Sync: `src/lib/movieSync.js` (no Firebase, unit tested). The movie doc stores "at server time X the film was at Y seconds", so nothing is written while it plays except a 30 s "I'm here" per person (about 480 writes for a 2 hour film; the free plan allows 20,000 a day).
+- Data: `couples/{id}/movies/{movieId}` + `notes` + `viewers`. **Deploy the new rules first**: without them Movie Night doesn't load and Unpair / Delete account fail, because they also clean up movies.
+- Reminders 10 min before and at the start: Android only, set on the phone itself (`@capacitor/local-notifications`), so a phone gets them only if maamOo was opened after the plan was confirmed. The invite itself needs push (still v2.1). They can be a few minutes late: we don't ask for exact alarms.
+- Check on real phones: YouTube inside the Android app (YouTube needs a referrer; the app sends `https://localhost`, error 153 means it was refused), MKV / HEVC files (often not supported by the WebView; MP4 H.264 is safe), full screen.
+- YouTube rule to keep: nothing may be drawn on top of its player, so reactions stay in the bar below it.
+- Tests need Java 25 with the newest firebase-tools; with Java 21 use `firebase-tools@14`.
 
 ### 2026-12-17 — Photo mirror fix + 3 sec paatu voice
 - Photo now uses an in-app camera (front camera by default, Gallery button too). The saved photo is the true view, and a Flip button in review lets you mirror it before Send. The old native camera picker sometimes saved selfies mirrored.

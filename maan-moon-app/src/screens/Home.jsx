@@ -7,6 +7,7 @@ import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
 import DailyQuestion from './DailyQuestion.jsx';
 import PingStrip from './PingStrip.jsx';
+import { MovieHomeCard } from './Movies.jsx';
 import { DareCard, MoonCard } from './Snaps.jsx';
 
 const WEEK = 7 * 86400000;
@@ -77,6 +78,8 @@ export default function Home() {
 
       <MoonCard delay={0.14} onOpen={() => go('snaps')} />
       <DareCard delay={0.15} onSnap={() => go('snaps')} />
+
+      <MovieHomeCard delay={0.155} />
 
       <DailyQuestion delay={0.16} />
 

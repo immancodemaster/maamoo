@@ -7,6 +7,7 @@ import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, si
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
 import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
+import { addNote, answerMovie, askMovie, deleteMovie, deleteNote, endMovie, saveViewer, sendPlay, setReady, suggestTime, syncClock } from '../src/lib/movies.js';
 import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
 const stamp = Date.now();
@@ -258,6 +259,59 @@ describe('maamOo flow', () => {
     expect(c).toBeNull();
   });
 
+  it('movie night: ask, other time, yes, ready, shared pause, comments, end', async () => {
+    const a = await as(A);
+    const at = (id) => doc(db, 'couples', coupleId, 'movies', id);
+    const get = async (id) => (await getDoc(at(id))).data();
+    await expect(askMovie(coupleId, 'partnerA', { mode: 'youtube', title: 'X', link: 'https://t.me/films/123' })).rejects.toThrow();
+    const id = await askMovie(coupleId, 'partnerA', { mode: 'youtube', title: 'Our film', link: 'https://youtu.be/dQw4w9WgXcQ', startAt: Date.now() + 3600000 });
+    // I can't say yes to my own invite, not even with a direct write
+    expect(await answerMovie(coupleId, id, 'partnerA', true)).toBe(false);
+    await denied(() => updateDoc(at(id), { status: 'accepted' }));
+    // no other link can be stored
+    const { ...raw } = await get(id);
+    await denied(() => setDoc(at('bad1'), { ...raw, videoId: 'https://t.me/x' }));
+    await denied(() => setDoc(at('bad2'), { ...raw, fileUrl: 'https://x.y/film.mp4' }));
+
+    const b = await as(B);
+    await suggestTime(coupleId, id, 'partnerB', null);
+    await denied(() => updateDoc(at(id), { status: 'accepted' }));
+    await as(A);
+    expect(await answerMovie(coupleId, id, 'partnerA', true)).toBeTruthy();
+    await denied(() => updateDoc(at(id), { 'ready.partnerB': true }));
+    const clock = await syncClock(coupleId, id, 'partnerA', 1);
+    expect(Math.abs(clock.offset)).toBeLessThan(2000);
+    await denied(() => setDoc(doc(db, 'couples', coupleId, 'movies', id, 'viewers', 'partnerB'), { pos: 1 }));
+    await setReady(coupleId, id, 'partnerA');
+    expect((await get(id)).play).toBeNull();
+    await as(B);
+    await setReady(coupleId, id, 'partnerB');
+    expect((await get(id)).play).toMatchObject({ playing: true, pos: 0, seq: 1 });
+    await sendPlay(coupleId, id, 'partnerB', { playing: false, pos: 765, rate: 1, at: Date.now() });
+    expect((await get(id)).play).toMatchObject({ playing: false, pos: 765, by: 'partnerB', seq: 2 });
+    await saveViewer(coupleId, id, 'partnerB', { pos: 765, away: false });
+
+    const note = await addNote(coupleId, id, 'partnerB', b.uid, { kind: 'comment', text: '12:45 semma', t: 765 });
+    await denied(() => addNote(coupleId, id, 'partnerA', b.uid, { kind: 'comment', text: 'fake', t: 1 }));
+    await as(A);
+    await denied(() => deleteNote(coupleId, id, note.id));
+    await addNote(coupleId, id, 'partnerA', a.uid, { kind: 'reaction', text: '😂', t: 765 });
+    await denied(() => deleteMovie(coupleId, id)); // not while it is on
+
+    await as(C);
+    await denied(() => getDoc(at(id)));
+    await denied(() => addNote(coupleId, id, 'partnerA', auth.currentUser.uid, { kind: 'comment', text: 'hi', t: 1 }));
+    await as(A);
+    expect(await endMovie(coupleId, id)).toBeTruthy();
+    expect(await endMovie(coupleId, id)).toBe(false);
+    expect(await sendPlay(coupleId, id, 'partnerA', { playing: true, pos: 0, rate: 1, at: 1 })).toBe(false);
+    await deleteMovie(coupleId, id);
+    expect((await getDoc(at(id))).exists()).toBe(false);
+    // left open on purpose: unpairing below has to clean it up
+    const open = await askMovie(coupleId, 'partnerA', { mode: 'ott', title: 'Later', startAt: null });
+    await addNote(coupleId, open, 'partnerA', a.uid, { kind: 'comment', text: 'popcorn', t: null });
+  });
+
   it('someone who never paired can still delete their account', async () => {
     await as(C);
     await deleteMyAccount(C.password, null);
@@ -271,6 +325,8 @@ describe('maamOo flow', () => {
   it('unpair deletes the room; B can delete their account', async () => {
     const a = await as(A);
     const c = await load();
+    const movies = await getDocs(collection(db, 'couples', coupleId, 'movies'));
+    expect(movies.size).toBe(1);
     await unpairAndDeleteRoom(a.uid, c);
     await as(B);
     await denied(() => getDoc(doc(db, 'couples', coupleId)));

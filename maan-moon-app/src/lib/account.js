@@ -9,6 +9,7 @@ import {
 import { auth, db } from './firebase.js';
 import { createId, emptyCouple, normalizeCouple } from './couple.js';
 import { deleteFriendData, publishPublicProfile } from './friends.js';
+import { deleteAllMovies } from './movies.js';
 import { cleanRelation } from './relations.js';
 
 const notReady = () => new Error('Firebase is not configured. Copy .env.example to .env and fill in your Firebase keys.');
@@ -128,6 +129,7 @@ async function deleteCoupleData(coupleId, inviteCode) {
     });
     await b.commit();
   }
+  await deleteAllMovies(coupleId);
   await cancelInvite(inviteCode);
   await deleteDoc(doc(db, 'couples', coupleId));
 }

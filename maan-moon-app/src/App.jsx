@@ -19,6 +19,9 @@ import Dreams from './screens/Dreams.jsx';
 import { Notifications, Settings } from './screens/Settings.jsx';
 import Friends, { pokesSeenAt } from './screens/Friends.jsx';
 import Tour from './screens/Tour.jsx';
+import Movies, { MovieBanner } from './screens/Movies.jsx';
+import { syncReminders } from './lib/movieReminders.js';
+import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
 const TABS = [
@@ -29,7 +32,7 @@ const TABS = [
   { id: 'more', label: 'More', icon: LayoutGrid }
 ];
 
-const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, snaps: Snaps, jar: KeepJar };
+const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar };
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -90,6 +93,17 @@ function Room({ couple, base }) {
     scrollRef.current?.scrollTo({ top: 0 });
   }, []);
 
+  // Movie Night: invites and plans, plus the phone reminders for them
+  const [movies, setMovies] = useState([]);
+  const [moviesError, setMoviesError] = useState(false);
+  const [movieOpen, setMovieOpen] = useState(null);
+  useEffect(() => watchMovies(couple.id, (list) => { setMovies(list); setMoviesError(false); }, () => setMoviesError(true)), [couple.id]);
+  const planKey = JSON.stringify(movies.filter((m) => m.status === 'accepted').map((m) => [m.id, m.startAt, m.title, Boolean(m.play)]));
+  const moviesRef = useRef(movies);
+  useEffect(() => { moviesRef.current = movies; }, [movies]);
+  useEffect(() => { syncReminders(moviesRef.current); }, [planKey]);
+  const openMovie = useCallback((id) => { setMovieOpen(id); setSub('movies'); scrollRef.current?.scrollTo({ top: 0 }); }, []);
+
   // presence heartbeat
   useEffect(() => {
     actions.touchPresence();
@@ -141,6 +155,7 @@ function Room({ couple, base }) {
         const backdrop = document.querySelector('.sheet-backdrop, .levelup-backdrop, .tour-backdrop');
         if (backdrop) { backdrop.click(); return; }
         if (sub === 'jar') { setSub('snaps'); return; }
+        if (sub === 'movies' && movieOpen) { setMovieOpen(null); return; }
         if (sub) { setSub(null); return; }
         if (tab !== 'home') { setTab('home'); return; }
         CapApp.minimizeApp();
@@ -148,7 +163,7 @@ function Room({ couple, base }) {
       if (disposed) h.remove(); else handle = h;
     }).catch(() => {});
     return () => { disposed = true; handle?.remove(); };
-  }, [sub, tab]);
+  }, [sub, tab, movieOpen]);
 
   const unread = couple.notifications.filter((n) => (n.target === 'both' || n.target === me) && !n.readBy?.includes(me));
   const badges = {
@@ -157,10 +172,11 @@ function Room({ couple, base }) {
       .filter((x) => { const g = x.game; return g.type === 'tictactoe' || g.type === 'ludo' ? g.turn === me : !g.moves?.[me]; }).length,
     stories: unread.filter((n) => n.type === 'story').length,
     more: unread.filter((n) => !['story', 'proposal', 'game'].includes(n.type)).length
+      + movies.filter((m) => isOpen(m) && needsMyAnswer(m, me)).length
       + friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length
   };
 
-  const ctx = { ...base, couple, me, partner, uid, actions, go, unread, friendships, pokeSeen, setPokeSeen, openTour: () => setTourOpen(true) };
+  const ctx = { ...base, couple, me, partner, uid, actions, go, unread, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
   const SubPage = sub ? SUBPAGES[sub] : null;
   const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
   const Screen = screens[tab];
@@ -172,6 +188,7 @@ function Room({ couple, base }) {
           {SubPage ? <SubPage onBack={() => setSub(null)} /> : <Screen />}
         </div>
       </main>
+      {sub === 'movies' && movieOpen ? null : <MovieBanner />}
       <nav className="bottom-nav" aria-label="Main">
         {TABS.map((t) => {
           const Icon = t.icon;

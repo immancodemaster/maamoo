@@ -8,6 +8,8 @@ rules_version = '2';
 // - couples/{id}/snaps     : 24h snap metadata; members only; you can only add your own heart
 // - couples/{id}/snapMedia : the photo/video itself; unreadable before a night drop's 10 PM
 //                            and after 24h unless both partners kept it
+// - couples/{id}/movies    : Movie Night invites + shared play state; members only. No media is stored.
+//                            notes = comments/reactions (your own only), viewers = your own status
 // - invites/{code}         : anyone signed in can GET a single code (not list); only room members create/delete
 // - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
 // - friendships/{a_b}      : members only; requester creates pending, the other person accepts; pokes per person
@@ -76,6 +78,9 @@ service cloud.firestore {
       function mySlot() {
         return coupleData(coupleId).slots.partnerA == request.auth.uid ? 'partnerA' : 'partnerB';
       }
+      function otherSlotOf(slot) {
+        return slot == 'partnerA' ? 'partnerB' : 'partnerA';
+      }
       function nowMs() {
         return request.time.toMillis();
       }
@@ -140,6 +145,71 @@ service cloud.firestore {
           && (resource.data.authorUid != request.auth.uid
             || (resource.data.kept != true && nowMs() >= resource.data.expiresAt)
             || coupleData(coupleId).get('closing', false) == true);
+      }
+
+      // ---------- movie night ----------
+      match /movies/{movieId} {
+        function movie() {
+          return get(/databases/$(database)/documents/couples/$(coupleId)/movies/$(movieId)).data;
+        }
+        function validPlay(p) {
+          return p == null || (p.keys().hasOnly(['playing', 'pos', 'rate', 'at', 'by', 'seq'])
+            && p.playing is bool && p.pos is number && p.pos >= 0 && p.at is number
+            && p.rate is number && p.rate >= 0.25 && p.rate <= 2 && p.seq is int);
+        }
+        allow read: if isMember(coupleId);
+        // Only a YouTube id can be saved: no other links, no files.
+        allow create: if isMember(coupleId)
+          && request.resource.data.keys().hasOnly(['mode', 'title', 'videoId', 'startAt', 'status', 'askedBy', 'createdBy', 'ready', 'play', 'createdAt', 'updatedAt'])
+          && request.resource.data.createdBy == mySlot()
+          && request.resource.data.askedBy == mySlot()
+          && request.resource.data.status == 'invited'
+          && request.resource.data.play == null
+          && request.resource.data.ready == {'partnerA': false, 'partnerB': false}
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && (request.resource.data.startAt == null || request.resource.data.startAt is number)
+          && ((request.resource.data.mode == 'youtube' && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$'))
+            || (request.resource.data.mode in ['file', 'ott'] && request.resource.data.videoId == null));
+        allow update: if isMember(coupleId)
+          && resource.data.status in ['invited', 'accepted']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startAt', 'askedBy', 'ready', 'play', 'updatedAt'])
+          && request.resource.data.status in ['invited', 'accepted', 'declined', 'cancelled', 'ended']
+          && validPlay(request.resource.data.play)
+          // the one who asked can't say yes for the other
+          && !(resource.data.status == 'invited' && request.resource.data.status == 'accepted' && resource.data.askedBy == mySlot())
+          // a new time is always my own ask
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['startAt', 'askedBy'])
+            || (request.resource.data.askedBy == mySlot() && request.resource.data.status == 'invited'))
+          // nobody can mark the other person ready
+          && (request.resource.data.ready[otherSlotOf(mySlot())] == resource.data.ready[otherSlotOf(mySlot())]
+            || request.resource.data.ready[otherSlotOf(mySlot())] == false);
+        allow delete: if isMember(coupleId)
+          && (!(resource.data.status in ['invited', 'accepted']) || coupleData(coupleId).get('closing', false) == true);
+
+        match /notes/{noteId} {
+          allow read: if isMember(coupleId);
+          allow create: if isMember(coupleId)
+            && request.resource.data.keys().hasOnly(['kind', 'text', 't', 'author', 'authorUid', 'createdAt'])
+            && request.resource.data.authorUid == request.auth.uid
+            && request.resource.data.author == mySlot()
+            && request.resource.data.kind in ['comment', 'reaction']
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 300
+            && (request.resource.data.t == null || request.resource.data.t is int)
+            && request.resource.data.createdAt is int;
+          allow delete: if isMember(coupleId)
+            && (resource.data.authorUid == request.auth.uid
+              || !(movie().status in ['invited', 'accepted'])
+              || coupleData(coupleId).get('closing', false) == true);
+        }
+
+        match /viewers/{slot} {
+          allow read, delete: if isMember(coupleId);
+          allow create, update: if isMember(coupleId) && slot == mySlot();
+        }
       }
     }
 

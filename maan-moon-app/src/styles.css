@@ -451,3 +451,45 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .beg-btn { border: 0; border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12px; font-weight: 700; background: rgba(42, 22, 80, .1); color: inherit; cursor: pointer; }
 .snaps-hidden .snap-media, .snaps-hidden .voice-snap, .snaps-hidden .jar-item { filter: blur(28px) brightness(.6); }
 .screen img, .screen video { -webkit-user-drag: none; }
+
+/* ---------- Movie Night ---------- */
+.movie-home { display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%; text-align: left; color: inherit; }
+.movie-home .grow { display: flex; flex-direction: column; }
+.movie-past { border: 0; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; }
+.movie-banner {
+  position: fixed; z-index: 21; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 22px + var(--safe-b));
+  width: min(448px, calc(100% - 24px)); min-height: 48px; padding: 10px 16px; border: 0; border-radius: 18px;
+  display: flex; align-items: center; gap: 8px; text-align: left; font-size: 14px; font-weight: 700;
+  background: var(--butter); color: var(--butter-ink); box-shadow: 0 12px 30px rgba(43, 35, 64, .25);
+}
+.movie-stage { border-radius: var(--radius); overflow: hidden; background: #1d1630; color: #fff; display: flex; flex-direction: column; }
+.movie-screen { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; background: #000; }
+.movie-screen > video, .movie-screen > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; object-fit: contain; }
+.movie-pick { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; background: #1d1630; cursor: pointer; }
+.movie-pick input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+.movie-clock { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; background: #1d1630; }
+.movie-clock .big { font-size: 52px; font-variant-numeric: tabular-nums; }
+.movie-clock.alert { background: var(--gold); color: var(--ink); }
+.movie-clock.alert strong { font-size: 22px; }
+.movie-bar { position: relative; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.movie-controls { display: flex; align-items: center; justify-content: space-between; }
+.movie-controls button { border: 0; background: rgba(255, 255, 255, .12); color: #fff; min-width: 46px; height: 46px; border-radius: 23px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 0 10px; }
+.movie-controls .main { width: 58px; height: 58px; border-radius: 50%; background: var(--accent); }
+.movie-scrub { flex: 1; padding: 0; height: 32px; border: 0; background: none; accent-color: var(--accent); touch-action: none; }
+.movie-bar .tiny { font-variant-numeric: tabular-nums; }
+.movie-reacts { display: flex; justify-content: space-between; }
+.movie-reacts button { border: 0; background: none; font-size: 24px; min-width: 44px; min-height: 44px; }
+.movie-reacts button:active { transform: scale(1.3); }
+/* Reactions rise over my own file or the OTT clock. YouTube doesn't allow anything on top of its player, so there they stay inside the bar. */
+.movie-floats { position: absolute; left: 0; right: 0; bottom: 100%; height: 160px; pointer-events: none; overflow: hidden; }
+.mode-youtube .movie-floats { bottom: 0; height: 100%; }
+.movie-floats span { position: absolute; bottom: 0; font-size: 32px; animation: rise 2.8s ease-out both; }
+.movie-stage:fullscreen { border-radius: 0; height: 100%; }
+.movie-stage:fullscreen .movie-screen { flex: 1; aspect-ratio: auto; min-height: 0; }
+.movie-chat { padding: 0; min-height: 0; display: block; overflow: hidden; }
+.movie-notes { padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 140px; max-height: 38vh; overflow-y: auto; }
+.movie-stamp { border: 0; border-radius: 8px; padding: 2px 6px; font: inherit; font-weight: 800; background: var(--lilac); color: var(--ink); }
+.movie-stamp:disabled { cursor: default; }
+.movie-react-line { align-self: flex-start; }
+.movie-react-line.mine { align-self: flex-end; }
+.movie-del { border: 0; background: none; padding: 4px; opacity: .7; }

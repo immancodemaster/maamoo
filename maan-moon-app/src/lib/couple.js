@@ -20,7 +20,7 @@ export function levelInfo(xp = 0) {
 
 export const XP = {
   propose: 5, accept: 20, gameWin: 15, gameLose: 5, punishmentDone: 30, reviewer: 5,
-  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5, weekly: 15, snap: 3, dare: 5, keep: 3
+  pickupLoved: 10, pickupSent: 3, story: 5, dream: 10, cart: 5, bonusGift: 3, dailyQ: 5, weekly: 15, snap: 3, dare: 5, keep: 3, movie: 15
 };
 
 export const starterTemplates = [
@@ -606,6 +606,10 @@ export function makeActions(coupleId, me) {
       target: partner, type: 'snap'
     })),
     snapDeleted: () => m((c) => notice(c, { title: 'Snap delete aagiduchu', message: `${nameOf(c, me)} un snap-a delete pannitaanga 😌`, target: partner, type: 'snap' })),
+
+    // Movie Night (the night itself lives in the movies subcollection) ---------
+    movieNotice: (title, message) => m((c) => notice(c, { title, message: `${nameOf(c, me)}: ${message}`, target: partner, type: 'movie' })),
+    rewardMovie: (name) => m((c) => activity(addXp(addXp(c, me, XP.movie), partner, XP.movie), `Rendu perum "${name}" sendhu paathaanga 🍿`, me)),
 
     rewardKeep: () => m((c) => activity(addXp(addXp(c, me, XP.keep), partner, XP.keep), 'A snap went into the keep jar 🫙', me))
   };
