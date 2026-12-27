@@ -50,6 +50,17 @@ jobs:
           npx --yes firebase-tools@14 deploy --only firestore:rules --project maamoo-ad539 --non-interactive
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
+      # Movie Night uploads go to Cloud Storage, so its rules ship with every deploy.
+      # Needs the Blaze plan with Storage turned on in the Firebase console first.
+      - name: Deploy Storage rules
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MAAMOO }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-key.json
+        run: |
+          printf '%s' "$SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx --yes firebase-tools@14 deploy --only storage --project maamoo-ad539 --non-interactive
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:

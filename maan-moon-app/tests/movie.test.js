@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstPlay, formatTime, parseTime, splitTimestamps, START_DELAY_MS, targetAt, videoExpired, youtubeId } from '../src/lib/movies.js';
+import { firstPlay, formatTime, parseTime, splitTimestamps, START_DELAY_MS, targetAt, youtubeId } from '../src/lib/movies.js';
 import { remindersFor } from '../src/lib/movieReminders.js';
 import { SyncEngine } from '../src/lib/movieSync.js';
 
@@ -29,16 +29,6 @@ describe('movie helpers', () => {
     expect(targetAt({ ...play, rate: 1.5 }, 110000)).toMatchObject({ playing: true, pos: 15 });
   });
 
-  it('uploaded videos do not stay', () => {
-    const now = 1e12; const day = 86400000;
-    const m = { status: 'ended', updatedAt: now - 2 * day, video: { size: 1, at: now - 3 * day } };
-    expect(videoExpired(m, now)).toBe(true);
-    expect(videoExpired({ ...m, updatedAt: now - day / 2 }, now)).toBe(false);
-    expect(videoExpired({ ...m, status: 'accepted' }, now)).toBe(false);
-    expect(videoExpired({ ...m, status: 'accepted', video: { size: 1, at: now - 15 * day } }, now)).toBe(true);
-    expect(videoExpired({ ...m, status: 'cancelled', updatedAt: now }, now)).toBe(true);
-    expect(videoExpired({ ...m, video: null }, now)).toBe(false);
-  });
 
   it('reminds 10 minutes before and at the start, only for confirmed plans', () => {
     const now = 1e12;

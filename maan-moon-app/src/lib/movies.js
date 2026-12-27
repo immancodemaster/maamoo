@@ -184,21 +184,7 @@ export const cancelMovie = (coupleId, movieId) => change(coupleId, movieId, (m) 
 // ---------- uploaded video ----------
 export const saveVideo = (coupleId, movieId, video) => change(coupleId, movieId, (m) => (m.mode === 'upload' && isOpen(m) ? { video } : null));
 
-// Uploaded videos don't stay: a day after the night ends, at once if it was called off, two weeks at most.
-export function videoExpired(m, now = Date.now()) {
-  if (!m.video) return false;
-  if (m.status === 'cancelled' || m.status === 'declined') return true;
-  if (m.status === 'ended') return now - m.updatedAt > 86400000;
-  return now - m.video.at > 14 * 86400000;
-}
-
-// There is no server job, so whoever opens the app next does it (like expired snaps).
-export async function cleanupVideos(coupleId, list) {
-  for (const m of list.filter((x) => videoExpired(x))) {
-    await removeVideo(coupleId, m.id);
-    await change(coupleId, m.id, (cur) => (cur.video ? { video: null } : null));
-  }
-}
+// Uploaded videos stay until one of you deletes that Movie Night (Imman, 2026-12-27: no automatic delete).
 
 // ---------- watching ----------
 export const setReady = (coupleId, movieId, me) => change(coupleId, movieId, (m) => {

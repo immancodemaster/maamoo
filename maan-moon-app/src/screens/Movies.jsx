@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Clapperboard, Plus, Trash2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { answerMovie, askMovie, cancelMovie, deleteMovie, isOpen, MODES, needsMyAnswer, suggestTime } from '../lib/movies.js';
-import { checkVideo, stopUpload, uploadsOn } from '../lib/movieUpload.js';
+import { checkVideo, stopUpload } from '../lib/movieUpload.js';
 import { UploadBox, uploadFor } from './MovieUpload.jsx';
 import { syncReminders } from '../lib/movieReminders.js';
 import { Button, EmptyState, Field, Glass, IconButton, PageHeader, Pill, Segmented, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
@@ -60,22 +60,22 @@ const freshWhen = (startAt) => ({ now: false, at: toInput(startAt || defaultStar
 function AskForm({ onDone }) {
   const { couple, me, partner, actions, movies } = useMaamoo();
   const run = useRunner();
-  const [mode, setMode] = useState('youtube');
+  // Upload-only: the planner uploads a video and both watch it together here.
+  // (Old YouTube / phone-file / OTT nights still open in the room; new ones are upload.)
+  const mode = 'upload';
   const [title, setTitle] = useState('');
-  const [link, setLink] = useState('');
   const [when, setWhen] = useState(() => freshWhen());
   const [file, setFile] = useState(null);
   const [own, setOwn] = useState(false);
   const [busy, setBusy] = useState(false);
-  const modes = Object.entries(MODES).filter(([key]) => key !== 'upload' || uploadsOn);
 
   const send = async () => {
     setBusy(true);
     const ok = await run(async () => {
       const startAt = readWhen(when);
-      if (mode === 'upload') checkVideo(file);
-      const id = await askMovie(couple.id, me, { mode, title, link, startAt });
-      if (mode === 'upload') uploadFor(couple.id, id, me, file).catch(() => {}); // the card shows a failed upload
+      checkVideo(file);
+      const id = await askMovie(couple.id, me, { mode, title, link: '', startAt });
+      uploadFor(couple.id, id, me, file).catch(() => {}); // the card shows a failed upload
       await actions.movieNotice('Sendhu paklama? 🍿', `"${title.trim()}" · ${whenText(startAt)}`);
       syncReminders(movies, { ask: true });
     }, { ok: `${nameOf(couple, partner)} kitta kettachu!` });
@@ -85,21 +85,13 @@ function AskForm({ onDone }) {
 
   return (
     <div className="stack">
-      <Segmented value={mode} onChange={setMode} options={modes.map(([value, m]) => ({ value, label: `${m.emoji} ${m.label}` }))} />
-      <p className="muted small">{MODES[mode].hint}</p>
-      <Field label="Padam peru"><input value={title} maxLength={80} placeholder="Enna padam?" onChange={(e) => setTitle(e.target.value)} /></Field>
-      {mode === 'youtube' ? <Field label="YouTube link" hint="private video play aagathu"><input value={link} inputMode="url" placeholder="https://youtu.be/…" onChange={(e) => setLink(e.target.value)} /></Field> : null}
-      {mode === 'file' ? <p className="muted small">Rendu perum avanga avanga phone la irukra file ah ulla ponadhum choose pannanum. File upload aagathu, timing mattum sync aagum.</p> : null}
-      {mode === 'ott' ? <p className="muted small">Padam TV illa laptop la, maamOo phone la vachukonga. Play / pause neenga dhaan pannanum, eppo nu inga kaamikum.</p> : null}
-      {mode === 'upload' ? (
-        <>
-          <Field label="Video" hint="MP4, 2 GB varaikum"><input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
-          <label className="check"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span>Idhu en sondha video, illa share panna enakku permission iruku. Cinema padam illa.</span></label>
-          <p className="muted small">Wi-Fi la upload pannunga, mudiyura varaikum app ah open la vainga. Paathu mudicha 24 mani nerathula video delete aagum.</p>
-        </>
-      ) : null}
+      <p className="muted small">{MODES.upload.emoji} Neenga video upload pannunga, rendu perum indha app-laye sync-aa paakalam.</p>
+      <Field label="Padam peru"><input value={title} maxLength={80} placeholder="Enna video?" onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Field label="Video" hint="MP4, 2 GB varaikum"><input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+      <label className="check"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span>Idhu en sondha video, illa share panna enakku permission iruku. Cinema padam illa.</span></label>
+      <p className="muted small">Wi-Fi la upload pannunga, mudiyura varaikum app ah open la vainga. Neenga delete pannura varaikum video irukkum, download-um pannalam.</p>
       <WhenPicker value={when} onChange={setWhen} />
-      <Button disabled={busy || !title.trim() || (mode === 'upload' && (!file || !own))} onClick={send}>Sendhu paklama? 🍿</Button>
+      <Button disabled={busy || !title.trim() || !file || !own} onClick={send}>Sendhu paklama? 🍿</Button>
     </div>
   );
 }

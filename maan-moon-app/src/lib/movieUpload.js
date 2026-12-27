@@ -1,8 +1,8 @@
 // A personal video for one Movie Night, in the project's private storage bucket.
-// Off unless VITE_MOVIE_UPLOAD=true, because the bucket needs a paid-plan Firebase project.
+// Movie Night is upload-only. The bucket needs a paid-plan (Blaze) Firebase project with Cloud Storage on.
 import { app } from './firebase.js';
 
-export const uploadsOn = import.meta.env.VITE_MOVIE_UPLOAD === 'true';
+export const uploadsOn = true;
 export const MAX_VIDEO_BYTES = 2 * 1024 ** 3;
 
 let storageJob = null;

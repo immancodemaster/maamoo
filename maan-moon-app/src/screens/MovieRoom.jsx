@@ -275,7 +275,7 @@ export default function MovieRoom({ movie, onBack }) {
             </Glass>
           ) : null}
         </>
-      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.{uploaded ? ' Video 24 mani nerathula delete aagum.' : ''}</p>{uploaded && fileUrl ? <a className="link" href={fileUrl} target="_blank" rel="noreferrer"><Download size={14} /> Phone la download pannu</a> : null}</Glass>}
+      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.{uploaded ? ' Neenga delete pannura varaikum video irukkum.' : ''}</p>{uploaded && fileUrl ? <a className="link" href={fileUrl} target="_blank" rel="noreferrer"><Download size={14} /> Phone la download pannu</a> : null}</Glass>}
 
       <Comments notes={notes} me={me} couple={couple} canWrite={live} pos={target.started && live && !over ? target.pos : null}
         onJump={canControl ? (t) => command({ pos: t }) : null}
