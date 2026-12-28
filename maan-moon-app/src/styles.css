@@ -487,6 +487,16 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .movie-floats span { position: absolute; bottom: 0; font-size: 32px; animation: rise 2.8s ease-out both; }
 .movie-stage:fullscreen { border-radius: 0; height: 100%; }
 .movie-stage:fullscreen .movie-screen { flex: 1; aspect-ratio: auto; min-height: 0; }
+/* Full-screen watching: the video fills the screen and the controls float over it. */
+.movie-stage.immersive { position: fixed; inset: 0; z-index: 45; border-radius: 0; background: #000; }
+.movie-stage.immersive .movie-screen { position: absolute; inset: 0; aspect-ratio: auto; min-height: 0; height: 100%; }
+.movie-stage.immersive .movie-screen video { width: 100%; height: 100%; object-fit: contain; }
+.movie-stage.immersive .movie-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px max(16px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); background: linear-gradient(transparent, rgba(0, 0, 0, .75) 40%); transition: opacity .3s; }
+.movie-stage.immersive.bar-hidden .movie-bar { background: transparent; pointer-events: none; }
+.movie-stage.immersive .movie-bar > * { transition: opacity .3s; }
+.movie-stage.immersive.bar-hidden .movie-bar > :not(.movie-floats) { opacity: 0; }
+.movie-stage.immersive.bar-hidden { cursor: none; }
+body.movie-immersive .bottom-nav, body.movie-immersive .movie-banner { display: none; }
 .movie-chat { padding: 0; min-height: 0; display: block; overflow: hidden; }
 .movie-notes { padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 140px; max-height: 38vh; overflow-y: auto; }
 .movie-stamp { border: 0; border-radius: 8px; padding: 2px 6px; font: inherit; font-weight: 800; background: var(--lilac); color: var(--ink); }

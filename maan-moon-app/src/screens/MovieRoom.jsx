@@ -10,6 +10,8 @@ import { UploadBox } from './MovieUpload.jsx';
 import { SyncEngine } from '../lib/movieSync.js';
 import { filePlayer, ottPlayer, youtubePlayer } from '../lib/moviePlayers.js';
 import { Button, buzz, Glass, PageHeader, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { Capacitor } from '@capacitor/core';
+import { controlsVisible, HIDE_AFTER_MS, isImmersive } from '../lib/immersive.js';
 
 const TICK_MS = 500;
 const HEARTBEAT_MS = 30000;
@@ -37,6 +39,35 @@ export default function MovieRoom({ movie, onBack }) {
   const [mine, setMine] = useState(null);
   const [notes, setNotes] = useState([]);
   const [floats, setFloats] = useState([]);
+  // Full-screen watching (sideways phone or full-screen button): video fills, controls hide till a touch.
+  const readScreen = () => ({ fullscreen: Boolean(document.fullscreenElement), width: window.innerWidth, height: window.innerHeight });
+  const [screenNow, setScreenNow] = useState(readScreen);
+  const [lastTouch, setLastTouch] = useState(Date.now());
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const on = () => setScreenNow(readScreen());
+    window.addEventListener('resize', on);
+    window.addEventListener('orientationchange', on);
+    document.addEventListener('fullscreenchange', on);
+    return () => { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on); document.removeEventListener('fullscreenchange', on); };
+  }, []);
+  const immersive = isImmersive(screenNow);
+  const hideable = isVideo; // a YouTube frame swallows taps, so its controls stay
+  useEffect(() => {
+    document.body.classList.toggle('movie-immersive', immersive);
+    return () => document.body.classList.remove('movie-immersive');
+  }, [immersive]);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    import('@capacitor/status-bar').then(({ StatusBar }) => (immersive ? StatusBar.hide() : StatusBar.show())).catch(() => {});
+    return () => { import('@capacitor/status-bar').then(({ StatusBar }) => StatusBar.show()).catch(() => {}); };
+  }, [immersive]);
+  useEffect(() => {
+    if (!immersive) return undefined;
+    const t = setTimeout(() => setTick((n) => n + 1), HIDE_AFTER_MS + 50);
+    return () => clearTimeout(t);
+  }, [immersive, lastTouch]);
+  const touch = () => setLastTouch(Date.now());
   const [sheet, setSheet] = useState(null);
   const [doneSeq, setDoneSeq] = useState(0);
   // What the screen shows about the film, refreshed twice a second.
@@ -224,7 +255,8 @@ export default function MovieRoom({ movie, onBack }) {
 
       {live ? (
         <>
-          <div className={`movie-stage mode-${movie.mode}`} ref={stageRef}>
+          <div className={`movie-stage mode-${movie.mode} ${immersive ? 'immersive' : ''} ${controlsVisible({ immersive: immersive && hideable, playing: target.playing, lastTouch, now: Date.now() }) ? '' : 'bar-hidden'}`}
+            ref={stageRef} onPointerDown={touch}>
             {movie.mode === 'youtube' ? <div className="movie-screen" ref={holderRef} /> : null}
             {isVideo ? (
               <div className="movie-screen">
