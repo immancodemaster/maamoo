@@ -3,9 +3,11 @@ import { UploadCloud } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { saveVideo, saveViewer, watchViewer } from '../lib/movies.js';
 import { removeVideo, startUpload, uploadOf, watchUploads } from '../lib/movieUpload.js';
+import { nativeUploads, pickNativeVideo, startNativeUpload } from '../lib/nativeUpload.js';
 import { useMaamoo } from '../ui/kit.jsx';
 
 export function uploadFor(coupleId, movieId, me, file) {
+  if (file?.native) return startNativeUpload(coupleId, movieId, me, file);
   return startUpload(coupleId, movieId, file, {
     // away: true, because uploading isn't watching
     onPct: (pct) => { if (pct % 5 === 0) saveViewer(coupleId, movieId, me, { uploadPct: pct, away: true }).catch(() => {}); },
@@ -25,19 +27,28 @@ export function UploadBox({ movie }) {
   if (job && !job.error) {
     return (
       <div className="movie-upload" role="status">
-        <span className="small">Upload aaguthu · {job.pct}% · screen on la irukum, app ah close pannadheenga</span>
+        <span className="small">Upload aaguthu · {job.pct}% · {nativeUploads ? 'background la upload aagum, app ah close pannalaam' : 'screen on la irukum, app ah close pannadheenga'}</span>
         <progress max={100} value={job.pct} aria-label="Upload" />
       </div>
     );
   }
-  const pick = (e) => {
-    const file = e.target.files?.[0];
-    if (file) uploadFor(couple.id, movie.id, me, file).catch((err) => toast(err.message, 'error'));
-  };
+  const pick = (file) => { if (file) uploadFor(couple.id, movie.id, me, file).catch((err) => toast(err.message, 'error')); };
   return (
-    <label className="movie-upload">
+    <div className="movie-upload">
       <span className="row tight small"><UploadCloud size={18} /> <b>{job?.error || 'Upload mudiyala. Video va thirumba choose pannunga.'}</b></span>
-      <input type="file" accept="video/*" aria-label="Video choose pannunga" onChange={pick} />
-    </label>
+      <VideoInput onFile={pick} />
+    </div>
+  );
+}
+
+// Choosing the video: the phone's own picker in the Android app (so it can upload in the background), a file box on the website.
+export function VideoInput({ onFile, file = null }) {
+  const { toast } = useMaamoo();
+  if (!nativeUploads) return <input type="file" accept="video/*" aria-label="Video choose pannunga" onChange={(e) => onFile(e.target.files?.[0] || null)} />;
+  const choose = () => pickNativeVideo().then((f) => { if (f) onFile(f); }).catch((err) => { if (!/cancel/i.test(err?.message || '')) toast(err.message, 'error'); });
+  return (
+    <button type="button" className="btn btn-ghost" onClick={choose}>
+      <UploadCloud size={16} /> {file ? file.name : 'Video choose pannunga'}
+    </button>
   );
 }

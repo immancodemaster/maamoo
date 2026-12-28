@@ -29,6 +29,9 @@ const listeners = new Set();
 const tell = () => listeners.forEach((fn) => fn());
 export const watchUploads = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const uploadOf = (movieId) => running.get(movieId) || null;
+// For the Android app's background upload (nativeUpload.js), which reports into the same list.
+export const setJob = (movieId, patch) => { running.set(movieId, { ...running.get(movieId), ...patch }); tell(); };
+export const clearJob = (movieId) => { running.delete(movieId); tell(); };
 
 export async function startUpload(coupleId, movieId, file, { onPct = () => {}, onDone }) {
   checkVideo(file);
@@ -60,7 +63,7 @@ export async function startUpload(coupleId, movieId, file, { onPct = () => {}, o
   }
 }
 
-export const stopUpload = (movieId) => running.get(movieId)?.task?.cancel();
+export const stopUpload = (movieId) => { const t = running.get(movieId)?.task; if (t?.cancel) t.cancel(); else if (t?.stop) t.stop(); };
 
 export const videoUrl = async (coupleId, movieId) => { const { mod, at } = await sdk(); return mod.getDownloadURL(at(coupleId, movieId)); };
 

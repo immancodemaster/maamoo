@@ -22,6 +22,7 @@ import Friends, { pokesSeenAt } from './screens/Friends.jsx';
 import Tour from './screens/Tour.jsx';
 import Movies, { MovieBanner } from './screens/Movies.jsx';
 import { syncReminders } from './lib/movieReminders.js';
+import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
@@ -142,6 +143,7 @@ function Room({ couple, base, demo = null }) {
   const moviesRef = useRef(movies);
   useEffect(() => { moviesRef.current = movies; }, [movies]);
   useEffect(() => { syncReminders(moviesRef.current); }, [planKey]);
+  useEffect(() => { resumeNativeUploads(); }, []);
   const openMovie = useCallback((id) => { setMovieOpen(id); setSub('movies'); scrollRef.current?.scrollTo({ top: 0 }); }, []);
 
   // presence heartbeat

@@ -3,7 +3,7 @@ import { CalendarClock, Clapperboard, Download, Plus, Radio, Trash2, Users } fro
 import { nameOf } from '../lib/couple.js';
 import { addVideo, answerMovie, backToLibrary, cancelMovie, deleteMovie, isLibrary, isOpen, MODES, needsMyAnswer, startsLater, suggestTime, watchAt, watchNow } from '../lib/movies.js';
 import { checkVideo, stopUpload, videoUrl } from '../lib/movieUpload.js';
-import { UploadBox, uploadFor } from './MovieUpload.jsx';
+import { UploadBox, VideoInput, uploadFor } from './MovieUpload.jsx';
 import { syncReminders } from '../lib/movieReminders.js';
 import { Button, EmptyState, Field, Glass, IconButton, PageHeader, Pill, Segmented, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
 import MovieRoom from './MovieRoom.jsx';
@@ -81,7 +81,7 @@ function AddVideoForm({ onDone }) {
     <div className="stack">
       <p className="muted small">{MODES.upload.emoji} Video upload pannunga. Apram Download, Live stream, illa Watch together, unga choice.</p>
       <Field label="Video peru"><input value={title} maxLength={80} placeholder="Enna video?" onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="Video" hint="MP4, 2 GB varaikum"><input type="file" accept="video/*" onChange={(e) => setFile(e.target.files?.[0] || null)} /></Field>
+      <Field label="Video" hint="MP4, 2 GB varaikum"><VideoInput file={file} onFile={setFile} /></Field>
       <label className="check"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span>Idhu en sondha video, illa share panna enakku permission iruku. Cinema padam illa.</span></label>
       <p className="muted small">Wi-Fi la upload pannunga, mudiyura varaikum app ah open la vainga. Neenga delete pannura varaikum video irukkum.</p>
       <Button disabled={busy || !title.trim() || !file || !own} onClick={send}>Upload pannu</Button>

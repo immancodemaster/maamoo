@@ -9,6 +9,8 @@ import { postStory, toggleReaction } from '../src/lib/stories.js';
 import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
 import { addNote, addVideo, answerMovie, askMovie, backToLibrary, deleteMovie, deleteNote, endMovie, saveVideo, saveViewer, sendPlay, setReady, suggestTime, syncClock, watchAt, watchNow } from '../src/lib/movies.js';
 import { removeVideo, startUpload, uploadOf, videoUrl } from '../src/lib/movieUpload.js';
+import { finishHeaders, startResumable } from '../src/lib/nativeUpload.js';
+import { app } from '../src/lib/firebase.js';
 import { acceptFriend, ensureFriendCode, friendshipId, pokeFriend, publishPublicProfile, sendFriendRequest, watchFriendships } from '../src/lib/friends.js';
 
 const stamp = Date.now();
@@ -390,6 +392,36 @@ describe('maamOo flow', () => {
     await as(A);
     await updateDoc(doc(db, 'couples', coupleId, 'movies', film), { status: 'cancelled' });
     await deleteMovie(coupleId, film, 'file');
+    await deleteMovie(coupleId, id, 'upload');
+  });
+
+  it('background upload (Android app): the same two requests the phone sends; only the planner may upload', async () => {
+    const movie = async (id) => (await getDoc(doc(db, 'couples', coupleId, 'movies', id))).data();
+    const base = 'http://127.0.0.1:9199';
+    const bucket = app.options.storageBucket;
+    const path = (id) => `couples/${coupleId}/movies/${id}/video`;
+    const sendAll = async (token, id, type = 'video/mp4') => {
+      try {
+        const url = await startResumable({ token, bucket, path: path(id), size: 150000, type, base });
+        return (await fetch(url, { method: 'POST', headers: finishHeaders(token, type), body: new Uint8Array(150000) })).ok;
+      } catch { return false; }
+    };
+    await as(A);
+    const id = await addVideo(coupleId, 'partnerA', 'Big film');
+    const aToken = await auth.currentUser.getIdToken(true);
+    expect(await sendAll(aToken, id, 'text/plain')).toBe(false); // only videos
+    expect(await sendAll(aToken, id)).toBe(true);
+    expect(await saveVideo(coupleId, id, { size: 150000, at: Date.now() })).toBeTruthy();
+    expect((await movie(id)).video.size).toBe(150000);
+
+    await as(B); // the partner can open it, but uploading this one isn't theirs
+    expect(await videoUrl(coupleId, id)).toMatch(/^http/);
+    expect(await sendAll(await auth.currentUser.getIdToken(true), id)).toBe(false);
+    const other = await addVideo(coupleId, 'partnerA', 'Not mine').catch(() => null);
+    expect(other).toBeNull(); // B can't add a video in A's name either
+    await as(C);
+    expect(await sendAll(await auth.currentUser.getIdToken(true), id)).toBe(false);
+    await as(A);
     await deleteMovie(coupleId, id, 'upload');
   });
 
