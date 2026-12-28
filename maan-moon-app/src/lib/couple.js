@@ -310,7 +310,7 @@ export function makeActions(coupleId, me, store = null) {
       };
       let next = { ...c, proposals: [proposal, ...c.proposals] };
       next = addXp(next, me, XP.propose);
-      next = notice(next, { title: 'Pudhu case ⚖️', message: `${nameOf(c, me)} unga mela case pottaanga: "${proposal.crimeName}"`, target: partner, type: 'proposal' });
+      next = notice(next, { title: 'New case ⚖️', message: `${nameOf(c, me)} filed a case on you: "${proposal.crimeName}"`, target: partner, type: 'proposal' });
       return activity(next, `${nameOf(c, me)} case pottaanga: "${proposal.crimeName}"`, me);
     }),
 
@@ -428,7 +428,7 @@ export function makeActions(coupleId, me, store = null) {
       const logs = items.map((i) => ({ ...i, id: createId('l'), loggedBy: me, against: partner, status: 'pending', createdAt: Date.now() }));
       let next = { ...c, carts: { ...c.carts, [me]: [] }, loggedCrimes: [...logs, ...c.loggedCrimes] };
       next = addXp(next, me, XP.cart);
-      next = notice(next, { title: 'Case pottaachu ⚖️', message: `${nameOf(c, me)} unga mela ${logs.length} case pottaanga`, target: partner, type: 'crime' });
+      next = notice(next, { title: 'Cases filed ⚖️', message: `${nameOf(c, me)} filed ${logs.length} case(s) on you`, target: partner, type: 'crime' });
       return activity(next, `${nameOf(c, me)} ${logs.length} case pottaanga`, me);
     }),
 
@@ -455,16 +455,16 @@ export function makeActions(coupleId, me, store = null) {
       const log = c.loggedCrimes.find((l) => l.id === logId);
       if (!log || log.against !== me || !isActive(log) || (c.bonus[me] || 0) < 1) return c;
       let next = { ...c, bonus: { ...c.bonus, [me]: c.bonus[me] - 1 }, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: 'removed_by_bonus', removedAt: Date.now() } : l)) };
-      next = notice(next, { title: 'Escape pass used', message: `${nameOf(c, me)} escape pass vachu "${log.punishment}" skip pannitaanga`, target: partner, type: 'punishment' });
-      return activity(next, `${nameOf(c, me)} escape pass vachu "${log.punishment}" la irundhu thappichaanga`, me);
+      next = notice(next, { title: 'Escape pass used', message: `${nameOf(c, me)} used an escape pass to skip "${log.punishment}"`, target: partner, type: 'punishment' });
+      return activity(next, `${nameOf(c, me)} skipped "${log.punishment}" with an escape pass`, me);
     }),
 
     giftBonus: (points, reason) => m((c) => {
       const pts = Math.max(1, Math.min(10, Number(points) || 1));
       let next = { ...c, bonus: { ...c.bonus, [partner]: (c.bonus[partner] || 0) + pts } };
       next = addXp(next, me, XP.bonusGift);
-      next = notice(next, { title: `+${pts} escape pass gift 🎁`, message: `${nameOf(c, me)} unga-ku ${pts} escape pass gift pannaanga${reason ? ` — ${reason}` : ''}`, target: partner, type: 'bonus' });
-      return activity(next, `${nameOf(c, me)} ${nameOf(c, partner)}-ku ${pts} escape pass gift pannaanga`, me);
+      next = notice(next, { title: `+${pts} escape pass gift 🎁`, message: `${nameOf(c, me)} gave you ${pts} escape pass${reason ? ` — ${reason}` : ''}`, target: partner, type: 'bonus' });
+      return activity(next, `${nameOf(c, me)} gave ${nameOf(c, partner)} ${pts} escape pass`, me);
     }),
 
     // Pick-up lines --------------------------------------------------------
@@ -538,9 +538,9 @@ export function makeActions(coupleId, me, store = null) {
     // "Thinking of you" tap: at most once every 30 minutes; the partner can answer with one emoji.
     pingPartner: () => m((c) => {
       const last = c.pings[me];
-      if (last && Date.now() - last.at < 30 * 60000) throw new Error('Konjam neram kazhichu thirumba ninainga 😄');
+      if (last && Date.now() - last.at < 30 * 60000) throw new Error('You just sent one. Try again later 😄');
       const next = { ...c, pings: { ...c.pings, [me]: { at: Date.now(), reply: null } } };
-      return notice(next, { title: `${nameOf(c, me)} is thinking of you 💭`, message: 'Oru emoji-la reply pannunga', target: partner, type: 'ping' });
+      return notice(next, { title: `${nameOf(c, me)} is thinking of you 💭`, message: 'Reply with an emoji', target: partner, type: 'ping' });
     }),
     replyPing: (emoji) => m((c) => {
       const theirs = c.pings[partner];
@@ -613,14 +613,14 @@ export function makeActions(coupleId, me, store = null) {
     // "Enkitta kenji": ask the partner to delete a snap (only they can).
     begDelete: (filterName) => m((c) => notice(c, {
       title: `${nameOf(c, me)} kenjuraanga 🙏`,
-      message: filterName ? `"${filterName}" filter snap-a delete pannu nu kenjuraanga` : 'Andha snap-a delete pannu nu kenjuraanga',
+      message: filterName ? `Begging you to delete the "${filterName}" snap` : 'Begging you to delete that snap',
       target: partner, type: 'snap'
     })),
-    snapDeleted: () => m((c) => notice(c, { title: 'Snap delete aagiduchu', message: `${nameOf(c, me)} un snap-a delete pannitaanga 😌`, target: partner, type: 'snap' })),
+    snapDeleted: () => m((c) => notice(c, { title: 'Snap deleted', message: `${nameOf(c, me)} deleted your snap 😌`, target: partner, type: 'snap' })),
 
     // Movie Night (the night itself lives in the movies subcollection) ---------
     movieNotice: (title, message) => m((c) => notice(c, { title, message: `${nameOf(c, me)}: ${message}`, target: partner, type: 'movie' })),
-    rewardMovie: (name) => m((c) => activity(addXp(addXp(c, me, XP.movie), partner, XP.movie), `Rendu perum "${name}" sendhu paathaanga 🍿`, me)),
+    rewardMovie: (name) => m((c) => activity(addXp(addXp(c, me, XP.movie), partner, XP.movie), `You watched "${name}" together 🍿`, me)),
 
     rewardKeep: () => m((c) => activity(addXp(addXp(c, me, XP.keep), partner, XP.keep), 'A snap went into the keep jar 🫙', me))
   };

@@ -4,6 +4,7 @@ import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { GameChooser, GamePlayer } from './Games.jsx';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 const STATUS = {
   pending: { label: 'Waiting', tone: 'butter' },
@@ -23,7 +24,7 @@ export default function Proposals() {
 
   return (
     <div className="screen">
-      <PageHeader title="Cases ⚖️" subtitle={`Neengalum ${nameOf(couple, partner)}-um pottukitta cases`} right={<Button onClick={() => setComposeOpen(true)} className="sm"><Plus size={16} /> Case போடு</Button>} />
+      <PageHeader title="Cases ⚖️" subtitle={`Between you and ${nameOf(couple, partner)}`} right={<Button onClick={() => setComposeOpen(true)} className="sm"><Plus size={16} /> Case போடு</Button>} />
       <Segmented value={view} onChange={setView} options={[
         { value: 'forme', label: 'For me', badge: waiting },
         { value: 'sent', label: 'Sent' },
@@ -32,7 +33,7 @@ export default function Proposals() {
       {view === 'rules' ? <RuleBook /> : (
         <div className="stack">
           {(view === 'forme' ? forMe : sent).length === 0
-            ? <EmptyState emoji={view === 'forme' ? '😇' : '📝'} title={view === 'forme' ? 'Unga mela case illa!' : 'Innum case podala'} text={view === 'forme' ? 'Enjoy the innocence while it lasts.' : 'Avanga rule meerinaa, oru cute thandanai-oda case podunga.'} action={view === 'sent' ? <Button onClick={() => setComposeOpen(true)}><Plus size={16} /> Case போடு</Button> : null} />
+            ? <EmptyState emoji={view === 'forme' ? '😇' : '📝'} title={view === 'forme' ? 'No cases on you' : 'No cases yet'} text={view === 'forme' ? 'All clear 😇' : 'If they break a rule, file a case with a cute thandanai.'} action={view === 'sent' ? <Button onClick={() => setComposeOpen(true)}><Plus size={16} /> Case போடு</Button> : null} />
             : (view === 'forme' ? forMe : sent).map((p, i) => <ProposalCard key={p.id} proposal={p} delay={i * 0.04} />)}
         </div>
       )}
@@ -78,7 +79,7 @@ export function ComposeProposal({ onDone }) {
           <button type="button" key={t.crimeName} className="chip" onClick={() => setForm((f) => ({ ...f, ...t }))}>{t.crimeName}</button>
         ))}
       </div>
-      <Field label="Thappu (enna pannaanga?)"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Called me bro" required /></Field>
+      <Field label="What did they do?"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Called me bro" required /></Field>
       <Field label="The rule"><input value={form.rule} onChange={set('rule')} maxLength={200} placeholder="Use my nickname, not bro" required /></Field>
       <Field label="Thandanai">
         <textarea value={form.punishment} onChange={set('punishment')} maxLength={200} rows={2} placeholder="Send one sweet voice note" required />
@@ -128,7 +129,7 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
       {isReceiver && p.status === 'pending' ? (
         <div className="row">
           <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted with tiny drama', xp: 20, celebrate: true })}>Accept</Button>
-          <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Game-la escape</Button>
+          <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Play to escape</Button>
         </div>
       ) : null}
 
@@ -144,11 +145,11 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
         </div>
       ) : null}
 
-      {!isReceiver && p.status === 'pending' ? <p className="muted small">{nameOf(couple, p.proposedFor)} accept pannuvaangalaa, illa game-la escape aavaangalaa…</p> : null}
+      {!isReceiver && p.status === 'pending' ? <p className="muted small">Waiting for {nameOf(couple, p.proposedFor)} to accept or play</p> : null}
       {!isReceiver && p.status === 'receiver_won' ? <p className="muted small">{nameOf(couple, p.proposedFor)} won the game and is deciding your fate 😬</p> : null}
 
       <Sheet open={chooser} onClose={() => setChooser(false)} title="Pick your weapon ⚔️">
-        <p className="muted small">Jeyichaa thandanai-a maathalam illa cancel pannalam. Thothaa case accept aagidum.</p>
+        <p className="row tight small muted">Pick a game <InfoTip title="Play to escape">Win and you can change or cancel the punishment. Lose and the case is accepted.</InfoTip></p>
         <GameChooser forProposal onChoose={(type) => { setChooser(false); run(() => actions.challengeProposal(p.id, type), { ok: 'Game on!' }); }} />
       </Sheet>
     </Glass>

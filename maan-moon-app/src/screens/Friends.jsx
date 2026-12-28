@@ -50,7 +50,7 @@ export default function Friends({ onBack }) {
     setBusy(true);
     await run(async () => {
       const r = await sendFriendRequest(uid, myName, input);
-      toast(r.status === 'accepted' ? 'Friends aagiteenga! 🎉' : 'Request anuppiyachu');
+      toast(r.status === 'accepted' ? 'You are friends now 🎉' : 'Request sent');
       setInput('');
     });
     setBusy(false);
@@ -69,7 +69,7 @@ export default function Friends({ onBack }) {
 
   return (
     <div className="screen">
-      <PageHeader title="Friends gang" subtitle="Your room stays private. Friends only see your level, streak and bond." onBack={onBack} />
+      <PageHeader title="Friends" subtitle="They only see your level, streak and bond" onBack={onBack} />
 
       <Glass className="card" delay={0.04}>
         <h2 className="section-title">Your friend code</h2>
@@ -95,7 +95,7 @@ export default function Friends({ onBack }) {
             <div key={f.id} className="friend-row">
               <Avatar name={f.names?.[otherOf(f)] || '?'} tone="rose" size={34} />
               <div className="grow"><strong>{f.names?.[otherOf(f)] || 'Someone'}</strong><p className="muted small">wants to be friends · {timeAgo(f.createdAt)}</p></div>
-              <Button className="sm" onClick={() => run(() => acceptFriend(f.id, uid, myName), { ok: 'Friends aagiteenga! 🎉', celebrate: true })}>Accept</Button>
+              <Button className="sm" onClick={() => run(() => acceptFriend(f.id, uid, myName), { ok: 'You are friends now 🎉', celebrate: true })}>Accept</Button>
               <Button className="sm" variant="ghost" onClick={() => run(() => removeFriend(f.id))}>No</Button>
             </div>
           ))}

@@ -39,7 +39,7 @@ export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim(
 
 export async function saveUserProfile(uid, { nickname, gender, theme }) {
   const clean = String(nickname || '').trim().slice(0, 24);
-  if (!clean) throw new Error('Nickname venum!');
+  if (!clean) throw new Error('Add a nickname.');
   await setDoc(doc(db, 'users', uid), { nickname: clean, gender: gender || 'other', theme: theme || 'rose', updatedAt: Date.now() }, { merge: true });
 }
 
@@ -49,7 +49,7 @@ const makeCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(
 
 const roomProfile = (userDoc, relation) => {
   const rel = cleanRelation(relation);
-  if (!rel) throw new Error('Unga relationship enna nu first choose pannunga.');
+  if (!rel) throw new Error('Pick who they are to you first.');
   return { nickname: userDoc.nickname, gender: userDoc.gender || 'other', theme: userDoc.theme || 'rose', relation: rel };
 };
 
@@ -83,7 +83,7 @@ export async function joinWithCode(user, userDoc, rawCode, relation) {
   if (code.length !== 6) throw new Error('Invite code 6 letters irukkanum.');
   const profile = roomProfile(userDoc, relation);
   const invite = await getDoc(doc(db, 'invites', code));
-  if (!invite.exists()) throw new Error('Indha code kedaikkala. Partner kitta check pannunga.');
+  if (!invite.exists()) throw new Error('Code not found. Check with your partner.');
   const { coupleId } = invite.data();
   try {
     // We can't read the room before joining (rules), so this is a blind, rule-checked update:
@@ -95,7 +95,7 @@ export async function joinWithCode(user, userDoc, rawCode, relation) {
       updatedAt: Date.now()
     });
   } catch {
-    throw new Error('Indha room already full aagiduchu, illa code expire aagiduchu.');
+    throw new Error('This room is full, or the code expired.');
   }
   await updateDoc(doc(db, 'users', user.uid), { coupleId });
   await deleteDoc(doc(db, 'invites', code)).catch(() => {});
@@ -156,7 +156,7 @@ export async function deleteMyAccount(password, couple) {
 // ---------- one-time import from the old single-document "rooms" app ----------
 export async function importLegacyRoom(roomId, couple, myUid) {
   const snap = await getDoc(doc(db, 'rooms', roomId.trim()));
-  if (!snap.exists()) throw new Error('Old room kedaikkala. Room ID correct-aa?');
+  if (!snap.exists()) throw new Error('Old room not found. Check the room ID.');
   const old = snap.data();
   const oldSlots = old.partnerSlots || {};
   // Map old slot → new slot using the uid (same Firebase project = same accounts).
@@ -166,7 +166,7 @@ export async function importLegacyRoom(roomId, couple, myUid) {
     const newSlot = Object.keys(couple.slots).find((s) => couple.slots[s] === uid);
     if (newSlot) slotMap[oldSlot] = newSlot;
   });
-  if (!Object.keys(slotMap).length) throw new Error('Indha old room-la unga account illa.');
+  if (!Object.keys(slotMap).length) throw new Error('Your account is not in this old room.');
   ['partnerA', 'partnerB'].forEach((s) => { if (!slotMap[s]) slotMap[s] = Object.values(slotMap)[0] === 'partnerA' ? 'partnerB' : 'partnerA'; });
   const ms = (v) => (v === 'maan' ? slotMap.partnerA : v === 'moon' ? slotMap.partnerB : slotMap[v] || v);
   const fix = (item) => {

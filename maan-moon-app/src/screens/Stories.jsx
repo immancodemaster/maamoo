@@ -31,7 +31,7 @@ export default function Stories() {
           <div className="chips-scroll">
             {MOODS.map((m) => <button type="button" key={m} className={`chip ${mood === m ? 'active' : ''}`} onClick={() => setMood(m)}>{m}</button>)}
           </div>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="Innaiku enna nadanthuchu?" aria-label="Story" required />
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="What happened today?" aria-label="Story" required />
           <Button type="submit" disabled={!text.trim()}><Send size={16} /> Post · +5 XP</Button>
         </form>
       </Glass>

@@ -6,6 +6,7 @@ import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo
 import { cleanRelation } from '../lib/relations.js';
 import { RelationPicker, ThemePicker } from './Auth.jsx';
 import { CHAT_STYLES, guessChatStyle, labelOf } from '../lib/chatStyles.js';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 export function Notifications({ onBack }) {
   const { couple, me, actions } = useMaamoo();
@@ -65,7 +66,7 @@ export function Settings({ onBack }) {
       if (danger === 'delete') await deleteMyAccount(password, couple);
       else await unpairAndDeleteRoom(uid, couple);
     } catch (err) {
-      toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Password thappu.' : err.message, 'error');
+      toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Wrong password.' : err.message, 'error');
       setBusy(false);
     }
   }
@@ -85,14 +86,14 @@ export function Settings({ onBack }) {
 
       <Glass className="card" delay={0.06}>
         <h2 className="section-title">What is {nameOf(couple, partner)} to you?</h2>
-        <p className="muted small">Only your side. {nameOf(couple, partner)} sets theirs. They can be different, adhu thappu illa.</p>
+        <p className="row tight small muted">Only your side <InfoTip title="Relationship">This is only your side. {nameOf(couple, partner)} sets theirs. They can be different.</InfoTip></p>
         <RelationPicker value={relation} onChange={setRelation} name={nameOf(couple, partner)} />
         <Button disabled={!cleanRelation(relation) || !relationChanged} onClick={() => run(() => actions.updateMyProfile({ relation: cleanRelation(relation) }), { ok: 'Relationship saved' })}>Save</Button>
       </Glass>
 
       <Glass className="card" delay={0.07}>
         <h2 className="section-title">💬 Chat style</h2>
-        <p className="muted small">How the app's AI and daily card talk to you. Auto guesses from your phone's language and time zone: {labelOf(guessChatStyle())}.</p>
+        <p className="row tight small muted">How the app talks to you <InfoTip title="Chat style">Used by the AI and the daily card. Auto picks from your phone's language and time zone: {labelOf(guessChatStyle())}.</InfoTip></p>
         <select value={chatStyle} onChange={(e) => setChatStyle(e.target.value)} aria-label="Chat style">
           {CHAT_STYLES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
@@ -108,7 +109,7 @@ export function Settings({ onBack }) {
 
       <Glass className="card" delay={0.12}>
         <h2 className="section-title"><Download size={18} /> Import from old maamOo</h2>
-        <p className="muted small">Used the first version (room ID like <code>maamoo_001</code>)? Bring your stories, rules, dreams and bonus here. Do it once.</p>
+        <p className="row tight small muted">From the first version <InfoTip title="Import">If you used the first version (room ID like maamoo_001), bring your stories, rules, dreams and bonus here. Do it only once.</InfoTip></p>
         <div className="row">
           <input className="grow" value={legacyId} onChange={(e) => setLegacyId(e.target.value)} placeholder="Old room ID" aria-label="Old room ID" />
           <Button variant="ghost" disabled={!legacyId.trim() || busy || couple.importedFrom} onClick={async () => {

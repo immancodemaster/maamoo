@@ -24,7 +24,7 @@ export default function Naatamai({ onBack }) {
 
   async function judge() {
     const chat = msgs.filter((m) => m.kind === 'chat');
-    if (!chat.some((m) => m.actor === me) || !chat.some((m) => m.actor === partner)) { toast('Rendu perum pesanum, appuram Naatamai judge pannuvaar.', 'error'); return; }
+    if (!chat.some((m) => m.actor === me) || !chat.some((m) => m.actor === partner)) { toast('Both of you need to speak first.', 'error'); return; }
     setThinking(true);
     try {
       const convo = chat.slice(-30).map((m) => `${nameOf(couple, m.actor)}: ${m.text}`).join('\n');
@@ -52,7 +52,7 @@ export default function Naatamai({ onBack }) {
       </Glass>
       <Button variant="dark" onClick={judge} disabled={thinking}><Gavel size={16} className={thinking ? 'anim-wiggle' : ''} /> {thinking ? 'Naatamai yosikkuraar…' : 'Ask Naatamai to judge'}</Button>
       <form className="composer" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Unga side sollunga…" aria-label="Message" />
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Your side…" aria-label="Message" />
         <button className="send" aria-label="Send" disabled={!text.trim()}><Send size={18} /></button>
       </form>
       <p className="muted tiny center">AI can be wrong. For serious problems, talk to someone you trust.</p>

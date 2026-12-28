@@ -9,6 +9,7 @@ import DailyQuestion from './DailyQuestion.jsx';
 import PingStrip from './PingStrip.jsx';
 import { MovieHomeCard } from './Movies.jsx';
 import { DareCard, MoonCard } from './Snaps.jsx';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 const WEEK = 7 * 86400000;
 
@@ -114,14 +115,14 @@ export default function Home() {
             <h3>{proposal.crimeName}</h3>
             <p>Thandanai: {proposal.punishment}</p>
             <div className="row">
-              <Button className="grow pulse-ring" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted with tiny drama', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
-              <Button variant="glass-dark" className="grow" onClick={() => { setShakeId(proposal.id); setTimeout(() => setShakeId(null), 600); setFightFor(proposal); }}>Game-la escape</Button>
+              <Button className="grow pulse-ring" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
+              <Button variant="glass-dark" className="grow" onClick={() => { setShakeId(proposal.id); setTimeout(() => setShakeId(null), 600); setFightFor(proposal); }}>Play to escape</Button>
             </div>
           </div>
         ) : (
           <div className="glass tile-wide pop-in quiet-card" style={{ animationDelay: '.36s' }}>
-            <div className="row between"><strong>Unga mela case illa</strong><span className="muted small">{nameOf(couple, partner)}: {stats.partnerActive} active cases</span></div>
-            <p className="muted small">All clear. Suspiciously well-behaved… 🤨</p>
+            <div className="row between"><strong>No cases on you</strong><span className="muted small">{nameOf(couple, partner)}: {stats.partnerActive} active cases</span></div>
+            <p className="muted small">All clear 😇</p>
           </div>
         )}
 
@@ -143,7 +144,7 @@ export default function Home() {
 
       {couple.activities.length ? (
         <Glass className="activity" delay={0.64}>
-          <h2 className="section-title">Recent drama</h2>
+          <h2 className="section-title">Recent activity</h2>
           <ul>
             {couple.activities.slice(0, 5).map((a) => (
               <li key={a.id}><Avatar name={nameOf(couple, a.actor)} tone={a.actor === me ? 'ink' : 'rose'} size={26} /><span className="grow">{a.text}</span><span className="muted small">{timeAgo(a.createdAt)}</span></li>
@@ -155,8 +156,8 @@ export default function Home() {
       <Sheet open={composeOpen} onClose={() => setComposeOpen(false)} title={`Propose to ${nameOf(couple, partner)}`}>
         <ComposeProposal onDone={() => setComposeOpen(false)} />
       </Sheet>
-      <Sheet open={Boolean(fightFor)} onClose={() => setFightFor(null)} title="Pick your weapon ⚔️">
-        <p className="muted small">Jeyichaa thandanai-a maathalam illa cancel pannalam. Thothaa case accept aagidum.</p>
+      <Sheet open={Boolean(fightFor)} onClose={() => setFightFor(null)} title="Pick a game">
+        <p className="row tight small muted">Pick a game <InfoTip title="Play to escape">Win and you can change or cancel the punishment. Lose and the case is accepted.</InfoTip></p>
         <GameChooser forProposal onChoose={(type) => { run(() => actions.challengeProposal(fightFor.id, type), { ok: 'Game on! Waiting for their move' }); setFightFor(null); go('games'); }} />
       </Sheet>
       <Sheet open={noteOpen} onClose={() => setNoteOpen(false)} title={`From ${nameOf(couple, partner)} 💌`}>

@@ -110,14 +110,14 @@ export function drawToJpeg(source, width, height, { flip = false, maxSide = 1080
     if (data.length <= MAX_MEDIA_CHARS) return data;
     if (attempt >= 2) side = Math.round(side * 0.75);
   }
-  throw new Error('Photo romba perusu. Vera photo try pannu.');
+  throw new Error('Photo is too big. Try another.');
 }
 
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);
-    i.onerror = () => reject(new Error('Photo open aagala. Vera photo try pannu.'));
+    i.onerror = () => reject(new Error('Could not open the photo. Try another.'));
     i.src = src;
   });
 }
@@ -141,7 +141,7 @@ export async function flipPhoto(dataUrl) {
 // Take a photo from the live camera. The saved photo is the true view (like the back camera and
 // like your partner sees you), not the mirror view the front preview shows.
 export function captureFrame(video) {
-  if (!video?.videoWidth) throw new Error('Camera innum ready aagala.');
+  if (!video?.videoWidth) throw new Error('Camera is not ready yet.');
   return drawToJpeg(video, video.videoWidth, video.videoHeight);
 }
 
@@ -151,7 +151,7 @@ function pickVideoType() {
 }
 
 export async function openCamera(facing = 'user', { audio = true, photo = false } = {}) {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Indha phone-la camera video support illa.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This phone does not support camera video here.');
   const video = photo
     ? { facingMode: facing, width: { ideal: 1440 }, height: { ideal: 1920 } }
     : { facingMode: facing, width: { ideal: 480 }, height: { ideal: 640 } };
@@ -166,7 +166,7 @@ export async function openCamera(facing = 'user', { audio = true, photo = false 
 
 // Record exactly 2 seconds from an open camera stream; returns a data URL.
 export async function recordTwoSeconds(stream, ms = VIDEO_MS) {
-  if (typeof MediaRecorder === 'undefined') throw new Error('Indha phone-la video record panna mudiyala.');
+  if (typeof MediaRecorder === 'undefined') throw new Error('This phone can\'t record video here.');
   const mimeType = pickVideoType();
   for (const bits of [600000, 300000]) {
     const rec = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: bits, audioBitsPerSecond: 32000 });
@@ -180,7 +180,7 @@ export async function recordTwoSeconds(stream, ms = VIDEO_MS) {
     const data = await readAsDataUrl(new Blob(chunks, { type: rec.mimeType || mimeType || 'video/webm' }));
     if (data.length <= MAX_MEDIA_CHARS) return data;
   }
-  throw new Error('Video romba perusu aagiduchu. Konjam light irukura idathula try pannu.');
+  throw new Error('Video is too big. Try again in better light.');
 }
 
 // ---------- reads ----------
@@ -213,9 +213,9 @@ export async function loadMedia(coupleId, snapId) {
 // ---------- writes ----------
 // opts: { kind: 'photo'|'video'|'voice', data, dare: true, nightDrop: true, replyTo: snapId }
 export async function postSnap(coupleId, { author, authorUid, kind, data, dare = false, nightDrop = false, replyTo = null, filter = null, voiceMode = null }, now = Date.now()) {
-  if (!data || data.length > MAX_MEDIA_CHARS) throw new Error('Media romba perusu.');
-  if (!['photo', 'video', 'voice'].includes(kind)) throw new Error('Indha snap type support illa.');
-  if (replyTo && kind !== 'video') throw new Error('Reply 2 sec video mattum thaan.');
+  if (!data || data.length > MAX_MEDIA_CHARS) throw new Error('File is too big.');
+  if (!['photo', 'video', 'voice'].includes(kind)) throw new Error('This snap type is not supported.');
+  if (replyTo && kind !== 'video') throw new Error('Replies can only be 2 sec videos.');
   const id = createId('snap');
   const day = localDay(now);
   const unlockAt = nightDrop && !replyTo ? nextNightDrop(now) : null;
@@ -224,7 +224,7 @@ export async function postSnap(coupleId, { author, authorUid, kind, data, dare =
   if (dare && !replyTo) {
     const d = dareFor(coupleId, day);
     const state = dareState(d, now);
-    if (state === 'waiting') throw new Error('Dare innum varala. Surprise time-ku wait pannu 😉');
+    if (state === 'waiting') throw new Error('The dare has not come yet 😉');
     dareInfo = { day, prompt: d.prompt, late: state === 'late' };
   }
   const meta = {

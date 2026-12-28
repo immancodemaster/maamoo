@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Gift, Plus, Send, Trash2 } from 'lucide-react';
 import { isActivePunishment, nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, Coin, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 const LABEL = { pending: ['Pending', 'rose'], claimed: ['Under review', 'butter'], meet_pending: ['When we meet', 'lilac'], completed: ['Done', 'mint'], removed_by_bonus: ['Escape pass used', 'mint'] };
 
@@ -14,10 +15,10 @@ export default function Punishments({ onBack }) {
 
   return (
     <div className="screen">
-      <PageHeader title="Cases & thandanai" subtitle="Repeat cases podunga, thandanai mudinga, escape pass use pannunga" onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => setGiftOpen(true)}><Gift size={16} /> Gift</Button>} />
+      <PageHeader title="Cases & thandanai" subtitle="Repeat cases, thandanai, escape passes" onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => setGiftOpen(true)}><Gift size={16} /> Gift</Button>} />
       <Glass className="bonus-strip" delay={0.04}>
         <Coin size={28} />
-        <div className="grow"><strong>{couple.bonus[me] || 0} escape pass</strong><p className="muted small">Games, pick-up lines jeyichaa kidaikkum. 1 pass = 1 thandanai skip.</p></div>
+        <div className="grow"><strong>{couple.bonus[me] || 0} escape pass</strong><p className="row tight small muted">1 pass = 1 skip <InfoTip title="Escape pass">Win games or pick-up lines to earn passes. Use one pass to skip one thandanai.</InfoTip></p></div>
         <div className="center"><span className="muted small">{nameOf(couple, partner)}</span><strong>{couple.bonus[partner] || 0}</strong></div>
       </Glass>
       <Segmented value={view} onChange={setView} options={[
@@ -25,8 +26,8 @@ export default function Punishments({ onBack }) {
         { value: 'review', label: 'To review', badge: review.length },
         { value: 'cart', label: 'Repeat cases', badge: (couple.carts[me] || []).length }
       ]} />
-      {view === 'mine' ? <List items={mine} empty="Thandanai illa. Angel mode 😇" /> : null}
-      {view === 'review' ? <List items={couple.loggedCrimes.filter((l) => l.loggedBy === me)} empty={`Repeat cases-la irundhu ${nameOf(couple, partner)} mela case podunga.`} /> : null}
+      {view === 'mine' ? <List items={mine} empty="No thandanai 😇" /> : null}
+      {view === 'review' ? <List items={couple.loggedCrimes.filter((l) => l.loggedBy === me)} empty={`File a case on ${nameOf(couple, partner)} from repeat cases.`} /> : null}
       {view === 'cart' ? <Cart /> : null}
       <GiftSheet open={giftOpen} onClose={() => setGiftOpen(false)} />
     </div>
@@ -51,7 +52,7 @@ function List({ items, empty }) {
             {isMine && ['pending', 'meet_pending'].includes(l.status) ? (
               <div className="row">
                 <Button className="grow" onClick={() => run(() => actions.claimDone(l.id), { ok: 'Sent for review' })}><Check size={16} /> I did it</Button>
-                <Button variant="ghost" className="grow" disabled={(couple.bonus[me] || 0) < 1} onClick={() => run(() => actions.useBonus(l.id), { ok: 'Escape pass use pannitinga!', celebrate: true })}><Gift size={16} /> Escape pass</Button>
+                <Button variant="ghost" className="grow" disabled={(couple.bonus[me] || 0) < 1} onClick={() => run(() => actions.useBonus(l.id), { ok: 'Escape pass used', celebrate: true })}><Gift size={16} /> Escape pass</Button>
               </div>
             ) : null}
             {!isMine && l.status === 'claimed' ? (
@@ -85,7 +86,7 @@ function Cart() {
               <Plus size={14} /><strong>{t.crimeName}</strong><span className="muted small">{t.punishment}</span>{t.id ? <Pill tone="mint">accepted rule</Pill> : null}
             </button>
           ))}
-          <button className="template dashed" onClick={() => setCustom(true)}><Plus size={14} /><strong>Pudhu thappu</strong></button>
+          <button className="template dashed" onClick={() => setCustom(true)}><Plus size={14} /><strong>New case</strong></button>
         </div>
       </Glass>
       <Glass className="card" delay={0.08}>
@@ -99,7 +100,7 @@ function Cart() {
         )}
         <Button disabled={!cart.length} onClick={() => run(() => actions.submitCart(), { ok: 'Case pottaachu ⚖️', xp: 5 })}><Send size={16} /> {nameOf(couple, partner)} mela Case போடு {cart.length ? `(${cart.length})` : ''}</Button>
       </Glass>
-      <Sheet open={custom} onClose={() => setCustom(false)} title="Pudhu thappu">
+      <Sheet open={custom} onClose={() => setCustom(false)} title="New case">
         <form className="stack" onSubmit={(e) => {
           e.preventDefault();
           const d = new FormData(e.currentTarget);
@@ -120,11 +121,11 @@ function GiftSheet({ open, onClose }) {
   const { couple, partner, actions } = useMaamoo();
   const run = useRunner();
   return (
-    <Sheet open={open} onClose={onClose} title={`${nameOf(couple, partner)}-ku escape pass gift 🎁`}>
+    <Sheet open={open} onClose={onClose} title={`Gift escape pass to ${nameOf(couple, partner)} 🎁`}>
       <form className="stack" onSubmit={(e) => {
         e.preventDefault();
         const d = new FormData(e.currentTarget);
-        run(() => actions.giftBonus(d.get('points'), String(d.get('reason') || '').slice(0, 80)), { ok: 'Escape pass gift pannitinga', celebrate: true });
+        run(() => actions.giftBonus(d.get('points'), String(d.get('reason') || '').slice(0, 80)), { ok: 'Escape pass sent 🎁', celebrate: true });
         onClose();
       }}>
         <Field label="Escape pass" hint="1–10"><input name="points" type="number" min="1" max="10" defaultValue="1" required /></Field>

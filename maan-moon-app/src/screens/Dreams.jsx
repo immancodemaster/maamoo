@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Edit3, Lock, Plus, Trash2, Unlock } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 let unlockedThisSession = false;
 
@@ -84,11 +85,11 @@ export default function Dreams({ onBack }) {
         <form className="stack" onSubmit={async (e) => {
           e.preventDefault();
           const p = String(new FormData(e.currentTarget).get('pin') || '');
-          if (p && !/^\d{4,6}$/.test(p)) { toast('PIN 4–6 digits venum', 'error'); return; }
+          if (p && !/^\d{4,6}$/.test(p)) { toast('PIN must be 4–6 digits', 'error'); return; }
           await run(async () => actions.setAselLock(p ? await hashPin(p, couple.id) : null), { ok: p ? 'PIN set 🔒' : 'Lock removed' });
           setLockSheet(false);
         }}>
-          <p className="muted small">Both of you use the same PIN. Leave empty to remove the lock. It keeps casual snoopers out on a shared phone — it's not encryption.</p>
+          <p className="row tight small muted">Shared PIN <InfoTip title="Room PIN">You both use the same PIN. Leave it empty to remove the lock. It keeps others out on a shared phone, but it is not encryption.</InfoTip></p>
           <input className="code-input" name="pin" type="password" inputMode="numeric" maxLength={6} placeholder="New PIN" aria-label="New PIN" />
           <Button type="submit">Save</Button>
         </form>

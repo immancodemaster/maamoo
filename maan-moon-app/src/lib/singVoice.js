@@ -512,12 +512,12 @@ export function resample(data, fromRate, toRate = SING_RATE) {
 
 // ---------- recording (browser only) ----------
 export async function recordVoice(ms = VOICE_MS) {
-  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Indha phone-la voice record panna mudiyala.');
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('This phone can\'t record voice here.');
   let stream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   } catch {
-    throw new Error('Mic open aagala. Settings-la microphone permission kudu.');
+    throw new Error('Mic did not open. Allow microphone in Settings.');
   }
   try {
     const rec = new MediaRecorder(stream);

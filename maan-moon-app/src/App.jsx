@@ -229,8 +229,8 @@ function Room({ couple, base, demo = null }) {
       <main className="room" ref={scrollRef}>
         {demo ? (
           <div className="demo-banner pop-in">
-            <span className="grow">🎮 <b>Demo room</b> · maamOo Bot thaan unga partner</span>
-            <button className="demo-banner-btn" onClick={demo.exit}><Send size={14} /> Invite pannunga</button>
+            <span className="grow">🎮 <b>Demo room</b> · maamOo Bot is your partner</span>
+            <button className="demo-banner-btn" onClick={demo.exit}><Send size={14} /> Invite</button>
           </div>
         ) : null}
         <div className="room-inner" key={sub || tab}>
@@ -258,7 +258,7 @@ function Room({ couple, base, demo = null }) {
             <div className="levelup-badge anim-beat">LV {levelUp.level}</div>
             <h2>Level up!</h2>
             <p>You are now a <strong>{levelUp.title}</strong></p>
-            <button className="btn btn-primary" onClick={() => setLevelUp(null)}>Semma! 🎉</button>
+            <button className="btn btn-primary" onClick={() => setLevelUp(null)}>Nice 🎉</button>
           </div>
         </div>
       ) : null}
@@ -269,21 +269,21 @@ function Room({ couple, base, demo = null }) {
 const LOCKED_NAMES = { movies: 'Movie Night', stories: 'Stories', snaps: 'Snaps', jar: 'Keep jar', naatamai: 'Naatamai', friends: 'Friends', settings: 'Settings' };
 
 function DemoLocked({ feature, onBack, onExit }) {
-  const name = LOCKED_NAMES[feature] || 'Idhu';
+  const name = LOCKED_NAMES[feature] || 'This';
   return (
     <>
       {onBack ? <PageHeader title={name} subtitle="Demo room" onBack={onBack} /> : null}
       <Glass className="demo-locked" delay={0.04}>
         <div className="demo-locked-icon"><Lock size={22} /></div>
-        <h2>{name} real room-la thaan</h2>
-        <p className="muted">Unga person join pannina udane idhu unlock aagum. Ippo Cases, Games, Pick-up lines try pannunga.</p>
-        <Button onClick={onExit}><Send size={16} /> Unga aala invite pannunga</Button>
+        <h2>{name} is in the real room</h2>
+        <p className="muted">Unlocks when your person joins. Try Cases, Games and Pick-up lines now.</p>
+        <Button onClick={onExit}><Send size={16} /> Invite your person</Button>
       </Glass>
     </>
   );
 }
 
-function Splash({ text = 'Loading the cringe…' }) {
+function Splash({ text = 'Loading…' }) {
   return (
     <div className="center-screen">
       <DeerMoon size={96} />

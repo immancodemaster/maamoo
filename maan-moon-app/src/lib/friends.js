@@ -37,9 +37,9 @@ export async function sendFriendRequest(me, myName, rawCode) {
   const code = cleanCode(rawCode);
   if (code.length !== 6) throw new Error('Friend code 6 letters irukkanum.');
   const snap = await getDoc(doc(db, 'friendCodes', code));
-  if (!snap.exists()) throw new Error('Indha friend code kedaikkala.');
+  if (!snap.exists()) throw new Error('Friend code not found.');
   const other = snap.data().uid;
-  if (other === me) throw new Error('Adhu unga own code dhaan 😅');
+  if (other === me) throw new Error('That is your own code 😅');
   const id = friendshipId(me, other);
   const ref = doc(db, 'friendships', id);
   try {
@@ -55,10 +55,10 @@ export async function sendFriendRequest(me, myName, rawCode) {
   } catch {
     // Already exists: either they asked us first (accept it) or we are already linked.
     const existing = await getDoc(ref).catch(() => null);
-    if (!existing?.exists()) throw new Error('Request anuppa mudiyala. Konjam kazhichu try pannunga.');
+    if (!existing?.exists()) throw new Error('Could not send the request. Try again later.');
     const data = existing.data();
-    if (data.status === 'accepted') throw new Error('Neenga already friends dhaan!');
-    if (data.requestedBy === me) throw new Error('Request already anuppiyachu. Wait pannunga.');
+    if (data.status === 'accepted') throw new Error('You are already friends.');
+    if (data.requestedBy === me) throw new Error('Request already sent.');
     await acceptFriend(id, me, myName);
     return { id, status: 'accepted' };
   }

@@ -3,9 +3,9 @@ import { Button, DeerMoon } from '../ui/kit.jsx';
 
 // Three steps only: rule → case → thandanai. Everything else (games, XP, escape pass) shows up as they use it.
 const STEPS = [
-  { emoji: '📜', title: '1 · Rule podunga', text: 'Unga rendu perukkum oru jolly rule. Eg: "Good night sollaama thoongakoodaadhu."' },
-  { emoji: '⚖️', title: '2 · Thappu pannaa, Case போடு', text: 'Rule-a meerinaa oru tap-la case podunga. Avanga accept pannalam, illa game-la jeyichu escape aagalam.' },
-  { emoji: '🎁', title: '3 · Cute thandanai', text: '3 voice notes, oru selfie, oru treat… Games-um pick-up lines-um jeyichaa escape pass kidaikkum.' }
+  { emoji: '📜', title: '1 · Set a rule', text: 'A fun rule for you two. Eg: "No sleeping without a good night."' },
+  { emoji: '⚖️', title: '2 · Rule broken? Case போடு', text: 'File a case in one tap. They can accept it, or win a game to escape.' },
+  { emoji: '🎁', title: '3 · Cute thandanai', text: '3 voice notes, a selfie, a treat… Win games or pick-up lines to earn escape passes.' }
 ];
 
 export default function Tour({ onClose }) {
@@ -22,7 +22,7 @@ export default function Tour({ onClose }) {
         <div className="dots" aria-hidden="true">{STEPS.map((s, k) => <i key={s.title} className={k === i ? 'on' : ''} />)}</div>
         <div className="row">
           <Button variant="ghost" className="grow" onClick={onClose}>Skip</Button>
-          <Button className="grow" onClick={() => (last ? onClose() : setI(i + 1))}>{last ? 'Start pannalaam 💘' : 'Next'}</Button>
+          <Button className="grow" onClick={() => (last ? onClose() : setI(i + 1))}>{last ? "Let's go 💘" : 'Next'}</Button>
         </div>
       </div>
     </div>

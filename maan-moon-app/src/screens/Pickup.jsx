@@ -72,7 +72,7 @@ function Line({ line, delay }) {
       {line.punchline && line.status !== 'waiting_prompt' ? <p className="punchline pop-in">→ {line.punchline}</p> : null}
       {line.status === 'waiting_rating' && forMe ? (
         <div className="row">
-          <Button className="grow" onClick={() => run(() => actions.ratePickup(line.id, true), { ok: 'Avangalukku +1 escape pass', celebrate: true })}>💘 Loved it</Button>
+          <Button className="grow" onClick={() => run(() => actions.ratePickup(line.id, true), { ok: '+1 escape pass for them', celebrate: true })}>💘 Loved it</Button>
           <Button variant="dark" className="grow" onClick={() => run(() => actions.ratePickup(line.id, false), { ok: 'Cringe noted 🙄' })}>🙄 Cringe</Button>
         </div>
       ) : null}

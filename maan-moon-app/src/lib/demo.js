@@ -55,8 +55,8 @@ export function createDemoCouple(uid, userDoc) {
       partnerA: null,
       partnerB: { text: 'Hi! Naan maamOo Bot 🦌. Idhu demo room. Enakku Case போடுங்க, game aadunga, pick-up line anuppunga. Unga aal join pannina real room open aagum 💘', updatedAt: now, seen: false }
     },
-    notifications: [{ id: createId('n'), readBy: [], createdAt: now, title: 'Pudhu case ⚖️', message: `maamOo Bot unga mela case pottaanga: "${goodnight.crimeName}"`, target: 'partnerA', type: 'proposal' }],
-    activities: [{ id: createId('a'), text: 'Demo room ready. maamOo Bot unga partner 🦌', actor: BOT, createdAt: now }]
+    notifications: [{ id: createId('n'), readBy: [], createdAt: now, title: 'New case ⚖️', message: `maamOo Bot filed a case on you: "${goodnight.crimeName}"`, target: 'partnerA', type: 'proposal' }],
+    activities: [{ id: createId('a'), text: 'Demo room ready. maamOo Bot is your partner 🦌', actor: BOT, createdAt: now }]
   };
 }
 

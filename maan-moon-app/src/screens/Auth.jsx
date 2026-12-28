@@ -3,6 +3,7 @@ import { Copy, Gamepad2, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus 
 import { createCouple, deleteMyAccount, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
 import { cleanRelation, MAX_CUSTOM_RELATION, relationInfo, RELATIONS } from '../lib/relations.js';
 import { Button, DeerMoon, Field, Glass, Segmented, Sheet, useMaamoo, Wordmark } from '../ui/kit.jsx';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 export const THEMES = [
   { value: 'rose', label: 'Rose', color: '#e8577e' },
@@ -13,12 +14,12 @@ export const THEMES = [
 
 function friendlyAuthError(error) {
   const code = error?.code || '';
-  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Email or password thappu. Check pannunga.';
-  if (code.includes('email-already-in-use')) return 'Indha email already account irukku. Login pannunga.';
-  if (code.includes('weak-password')) return 'Password at least 6 characters venum.';
-  if (code.includes('invalid-email')) return 'Email format sariyilla.';
-  if (code.includes('too-many-requests')) return 'Romba try pannitinga. Konjam neram kazhichu try pannunga.';
-  if (code.includes('network')) return 'Internet illa pola. Connection check pannunga.';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Wrong email or password.';
+  if (code.includes('email-already-in-use')) return 'This email already has an account. Log in.';
+  if (code.includes('weak-password')) return 'Password needs at least 6 characters.';
+  if (code.includes('invalid-email')) return 'Check the email address.';
+  if (code.includes('too-many-requests')) return 'Too many tries. Wait a bit and try again.';
+  if (code.includes('network')) return 'No internet. Check your connection.';
   return error?.message || 'Something went wrong.';
 }
 
@@ -34,13 +35,13 @@ export function AuthScreen() {
     setError(''); setInfo(''); setBusy(true);
     try {
       if (mode === 'signup') {
-        if (!data.get('agree')) throw new Error('Privacy policy-ku ok sollunga.');
+        if (!data.get('agree')) throw new Error('Please accept the privacy policy.');
         await signUp(data.get('email'), data.get('password'));
       } else if (mode === 'login') {
         await logIn(data.get('email'), data.get('password'));
       } else {
         await resetPassword(data.get('email'));
-        setInfo('Reset link anuppittom. Inbox (and spam) check pannunga.');
+        setInfo('Reset link sent. Check your inbox and spam.');
       }
     } catch (err) {
       setError(friendlyAuthError(err));
@@ -55,7 +56,7 @@ export function AuthScreen() {
         <DeerMoon size={104} />
         <Wordmark size={40} />
         <p className="tagline">Being cringe, personally.</p>
-        <p className="muted auth-blurb">Rule podunga, thappu pannaa Case போடுங்க, cute thandanai kudunga. Unga special person kooda oru private room.</p>
+        <p className="muted auth-blurb">A private room for you and your special person. Set rules, file cases, give cute punishments.</p>
       </div>
       <Glass className="auth-card" delay={0.1}>
         {mode !== 'reset' ? (
@@ -76,7 +77,7 @@ export function AuthScreen() {
           ) : null}
           {error ? <p className="error">{error}</p> : null}
           {info ? <p className="success">{info}</p> : null}
-          <Button type="submit" disabled={busy}>{busy ? 'Wait pannunga…' : mode === 'signup' ? 'Create account' : mode === 'login' ? 'Login' : 'Send reset link'}</Button>
+          <Button type="submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : mode === 'login' ? 'Login' : 'Send reset link'}</Button>
         </form>
         {mode === 'login' ? <button className="link" onClick={() => setMode('reset')}>Forgot password?</button> : null}
         {mode === 'reset' ? <button className="link" onClick={() => setMode('login')}>Back to login</button> : null}
@@ -117,7 +118,7 @@ export function ProfileSetup() {
     <div className="auth-screen" data-theme={theme}>
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
-        <h1 className="hero-title">Unga peru enna?</h1>
+        <h1 className="hero-title">Your name</h1>
         <p className="muted">Your partner will see this nickname everywhere.</p>
       </div>
       <Glass className="auth-card" delay={0.1}>
@@ -162,9 +163,9 @@ function TryDemoCard({ delay = 0.2 }) {
   return (
     <Glass className="pair-card demo-card" delay={delay}>
       <div className="pair-icon mint"><Gamepad2 size={22} /></div>
-      <h2>Partner illaama try pannunga 🎮</h2>
-      <p className="muted">Demo room-la maamOo Bot unga partner. Case போடுங்க, game aadunga, pick-up line anuppunga. Unga aal join pannina real room open aagum.</p>
-      <Button variant="ghost" onClick={startDemo}>Demo-va try pannunga</Button>
+      <h2>Try it solo 🎮</h2>
+      <p className="row tight muted">Play with maamOo Bot till your person joins. <InfoTip title="Demo room">In the demo, maamOo Bot is your partner. File cases, play games and send pick-up lines. When your person joins, your real room opens.</InfoTip></p>
+      <Button variant="ghost" onClick={startDemo}>Try demo</Button>
     </Glass>
   );
 }
@@ -195,8 +196,8 @@ export function PairScreen({ roomGone }) {
       </div>
       <Glass className="pair-card" delay={0.04}>
         <div className="pair-icon"><Sparkles size={22} /></div>
-        <h2>Step 1 · Avanga unga-ku yaaru?</h2>
-        <p className="muted small">Your pick, only from your side. They choose theirs when they join. Rendum same ah irukanum nu avasiyam illa 😉</p>
+        <h2>Step 1 · Who are they to you?</h2>
+        <p className="row tight small muted">Only your side <InfoTip title="Your pick">This is only your side. They pick theirs when they join. The two picks don't have to match.</InfoTip></p>
         <RelationPicker value={relation} onChange={setRelation} />
       </Glass>
       <Glass className={`pair-card ${ready ? '' : 'dim'}`} delay={0.1}>
@@ -231,7 +232,7 @@ export function DeleteAccountLink({ couple = null }) {
   async function confirm() {
     setBusy(true);
     try { await deleteMyAccount(password, couple); } catch (err) {
-      toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Password thappu.' : err.message, 'error');
+      toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Wrong password.' : err.message, 'error');
       setBusy(false);
     }
   }
@@ -272,7 +273,7 @@ export function WaitingForPartner({ couple }) {
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
         <h1 className="hero-title">Waiting for your {rel ? rel.label.toLowerCase() : 'partner'}…</h1>
-        <p className="muted">Send them this code. They create an account, pick what you are to them, and tap <b>Join</b>.</p>
+        <p className="row tight muted">Send them this code <InfoTip title="Invite">They create an account, pick what you are to them, then enter this code and tap Join.</InfoTip></p>
       </div>
       <Glass className="code-card" delay={0.1}>
         <div className="code-display anim-beat-soft" aria-label={`Invite code ${code}`}>{code || '······'}</div>

@@ -23,10 +23,10 @@ export default function DailyQuestion({ delay = 0 }) {
   const hint = streak.doneToday
     ? null
     : streak.savable
-      ? 'Nethu miss aachu. Rendu perum innaiku answer panna, intha vaara freeze 🧊 vechu streak save aagum.'
+      ? 'Missed yesterday. Both answer today to save the streak with this week\'s freeze 🧊'
       : streak.count
-        ? `Rendu perum answer panna 🔥 ${streak.count + 1} aagum.`
-        : 'Rendu perum answer panna together streak start aagum 🔥';
+        ? `Both answer to make it 🔥 ${streak.count + 1}`
+        : 'Both answer to start a streak 🔥';
 
   const week = weekOf(day);
   const challenge = challengeFor(week);
@@ -57,13 +57,13 @@ export default function DailyQuestion({ delay = 0 }) {
       {hint && <p className="muted tiny">{hint}</p>}
       {!mine ? (
         <form className="stack" onSubmit={submit}>
-          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={theirs ? 'Answer pannunga, appo dhaan reveal aagum…' : 'Un answer…'} aria-label="Your answer" required />
+          <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={theirs ? 'Answer to see theirs…' : 'Your answer…'} aria-label="Your answer" required />
           <Button type="submit" disabled={!text.trim()}><Send size={16} /> Answer · +5 XP</Button>
         </form>
       ) : (
         <div className="stack small">
           <p><b>You:</b> {mine.text}</p>
-          {theirs ? <p><b>{partnerName}:</b> {theirs.text}</p> : <p className="muted">{partnerName} answer pannadhum reveal aagum 🔒</p>}
+          {theirs ? <p><b>{partnerName}:</b> {theirs.text}</p> : <p className="muted">Shows when {partnerName} answers 🔒</p>}
         </div>
       )}
       {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} days</p>}

@@ -23,7 +23,7 @@ export default function PingStrip() {
           ))}
         </>
       ) : (
-        <button className="chip glass-chip" onClick={() => run(() => actions.pingPartner(), { ok: `${name}-ku solliyaachu 💭` })}>💭 Ninaichen</button>
+        <button className="chip glass-chip" onClick={() => run(() => actions.pingPartner(), { ok: `Sent to ${name} 💭` })}>💭 Thinking of you</button>
       )}
       {fresh(mine) && mine.reply && <span className="muted">{name}: {mine.reply}</span>}
     </div>
