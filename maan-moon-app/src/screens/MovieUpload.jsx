@@ -25,7 +25,7 @@ export function UploadBox({ movie }) {
   if (job && !job.error) {
     return (
       <div className="movie-upload" role="status">
-        <span className="small">Upload aaguthu · {job.pct}% · app ah open la vainga</span>
+        <span className="small">Upload aaguthu · {job.pct}% · screen on la irukum, app ah close pannadheenga</span>
         <progress max={100} value={job.pct} aria-label="Upload" />
       </div>
     );

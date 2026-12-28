@@ -1,6 +1,7 @@
 // A personal video for one Movie Night, in the project's private storage bucket.
 // Movie Night is upload-only. The bucket needs a paid-plan (Blaze) Firebase project with Cloud Storage on.
 import { app } from './firebase.js';
+import { holdAwake } from './keepAwake.js';
 
 export const uploadsOn = true;
 export const MAX_VIDEO_BYTES = 2 * 1024 ** 3;
@@ -34,6 +35,7 @@ export async function startUpload(coupleId, movieId, file, { onPct = () => {}, o
   if (running.get(movieId)?.task) return;
   const set = (patch) => { running.set(movieId, { ...running.get(movieId), ...patch }); tell(); };
   set({ pct: 0, error: '', task: null });
+  const letSleep = holdAwake(); // screen stays on till the upload ends
   try {
     const { mod, at } = await sdk();
     const task = mod.uploadBytesResumable(at(coupleId, movieId), file, {
@@ -53,6 +55,8 @@ export async function startUpload(coupleId, movieId, file, { onPct = () => {}, o
     if (e?.code === 'storage/canceled') { running.delete(movieId); tell(); return; }
     console.warn('movie upload', e);
     set({ task: null, error: e?.code === 'storage/unauthorized' ? 'Upload ku permission illa.' : 'Upload nindhuduchu. Thirumba try pannunga.' });
+  } finally {
+    letSleep();
   }
 }
 
