@@ -7,6 +7,7 @@ import { UploadBox, VideoInput, uploadFor } from './MovieUpload.jsx';
 import { syncReminders } from '../lib/movieReminders.js';
 import { Button, EmptyState, Field, Glass, IconButton, PageHeader, Pill, Segmented, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
 import MovieRoom from './MovieRoom.jsx';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 const pad = (n) => String(n).padStart(2, '0');
 const toInput = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -19,9 +20,9 @@ function defaultStart(now = Date.now()) {
 }
 
 function whenText(startAt) {
-  if (!startAt) return 'Ippove, rendu perum ready aana udane';
+  if (!startAt) return 'Now, when you are both ready';
   const d = new Date(startAt);
-  const day = d.toDateString() === new Date().toDateString() ? 'Innaiku' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = d.toDateString() === new Date().toDateString() ? 'Today' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
   return `${day}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
 }
 
@@ -33,17 +34,17 @@ function useNow(ms) {
 
 function untilText(startAt, now) {
   const m = Math.ceil((startAt - now) / 60000);
-  if (m <= 0) return 'Time aagiduchu!';
-  return m < 60 ? `${m} nimisham iruku` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m iruku` : `${Math.floor(m / 1440)} naal iruku`;
+  if (m <= 0) return 'Now';
+  return m < 60 ? `in ${m} min` : m < 1440 ? `in ${Math.floor(m / 60)}h ${m % 60}m` : `in ${Math.floor(m / 1440)} days`;
 }
 
 function WhenPicker({ value, onChange }) {
   return (
     <>
-      <Segmented value={value.now ? 'now' : 'time'} onChange={(v) => onChange({ ...value, now: v === 'now' })} options={[{ value: 'time', label: 'Time fix' }, { value: 'now', label: 'Ippove' }]} />
+      <Segmented value={value.now ? 'now' : 'time'} onChange={(v) => onChange({ ...value, now: v === 'now' })} options={[{ value: 'time', label: 'Set a time' }, { value: 'now', label: 'Now' }]} />
       {value.now
-        ? <p className="muted small">Rendu perum Ready thotta 5 second la start aagum.</p>
-        : <Field label="Eppo?"><input type="datetime-local" value={value.at} min={toInput(Date.now())} onChange={(e) => onChange({ ...value, at: e.target.value })} /></Field>}
+        ? <p className="muted small">Starts 5 seconds after you are both ready.</p>
+        : <Field label="When"><input type="datetime-local" value={value.at} min={toInput(Date.now())} onChange={(e) => onChange({ ...value, at: e.target.value })} /></Field>}
     </>
   );
 }
@@ -51,7 +52,7 @@ function WhenPicker({ value, onChange }) {
 function readWhen(when) {
   if (when.now) return null;
   const ts = new Date(when.at).getTime();
-  if (!Number.isFinite(ts)) throw new Error('Time podunga.');
+  if (!Number.isFinite(ts)) throw new Error('Pick a time.');
   return ts;
 }
 
@@ -72,19 +73,18 @@ function AddVideoForm({ onDone }) {
       checkVideo(file);
       const id = await addVideo(couple.id, me, title);
       uploadFor(couple.id, id, me, file).catch(() => {}); // the card shows a failed upload
-    }, { ok: 'Upload start aagiduchu. App ah open la vainga.' });
+    }, { ok: 'Upload started' });
     setBusy(false);
     if (ok) onDone();
   };
 
   return (
     <div className="stack">
-      <p className="muted small">{MODES.upload.emoji} Video upload pannunga. Apram Download, Live stream, illa Watch together, unga choice.</p>
-      <Field label="Video peru"><input value={title} maxLength={80} placeholder="Enna video?" onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="Video" hint="MP4, 2 GB varaikum"><VideoInput file={file} onFile={setFile} /></Field>
-      <label className="check"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span>Idhu en sondha video, illa share panna enakku permission iruku. Cinema padam illa.</span></label>
-      <p className="muted small">Wi-Fi la upload pannunga, mudiyura varaikum app ah open la vainga. Neenga delete pannura varaikum video irukkum.</p>
-      <Button disabled={busy || !title.trim() || !file || !own} onClick={send}>Upload pannu</Button>
+      <p className="row tight small muted">Add a video <InfoTip title="Adding a video">Upload once. Then pick Download, Live stream or Watch together on its card. Upload on Wi-Fi. The video stays until one of you deletes it.</InfoTip></p>
+      <Field label="Title"><input value={title} maxLength={80} placeholder="Movie name" onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Field label="Video" hint="MP4, up to 2 GB"><VideoInput file={file} onFile={setFile} /></Field>
+      <label className="check"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.target.checked)} /><span>This is my own video, or I have permission to share it</span></label>
+      <Button disabled={busy || !title.trim() || !file || !own} onClick={send}>Upload</Button>
     </div>
   );
 }
@@ -104,11 +104,11 @@ function VideoCard({ movie, onPlan }) {
 
   const live = () => run(async () => {
     if (!await watchNow(couple.id, movie.id, me)) return false;
-    await actions.movieNotice('Live ah paakalam 🔴', `"${movie.title}" ippo start aaguthu, ulla vaanga!`);
+    await actions.movieNotice('Live now 🔴', `"${movie.title}" has started. Join now.`);
     openMovie(movie.id);
     return true;
   });
-  const remove = () => { if (window.confirm(`"${movie.title}" delete pannanuma? Video poidum.`)) run(() => deleteMovie(couple.id, movie.id, movie.mode), { ok: 'Delete aagiduchu' }); };
+  const remove = () => { if (window.confirm(`Delete "${movie.title}"? The video will be removed.`)) run(() => deleteMovie(couple.id, movie.id, movie.mode), { ok: 'Deleted' }); };
 
   return (
     <Glass className="card">
@@ -133,17 +133,17 @@ function WatchTogetherSheet({ movie, onClose }) {
     const ok = await run(async () => {
       const startAt = new Date(at).getTime();
       if (!await watchAt(couple.id, movie.id, me, startAt)) return false;
-      await actions.movieNotice('Movie Night fix 🍿', `"${movie.title}" · ${whenText(startAt)}`);
+      await actions.movieNotice('Movie night set 🍿', `"${movie.title}" · ${whenText(startAt)}`);
       syncReminders(movies.map((m) => (m.id === movie.id ? { ...m, status: 'accepted', startAt, play: null } : m)), { ask: true });
       return true;
-    }, { ok: 'Time fix aagiduchu. Andha time ku notification varum.' });
+    }, { ok: 'Time set. You both get a reminder.' });
     if (ok) onClose();
   };
   return (
     <Sheet open onClose={onClose} title="Watch together">
-      <p className="muted small">Andha time ku padam start aagi odum. Yaaru late-aa vandhaalum odura idathula irundhu paappaanga. Pause, rewind rendu perukum.</p>
-      <Field label="Eppo?"><input type="datetime-local" value={at} min={toInput(Date.now())} onChange={(e) => setAt(e.target.value)} /></Field>
-      <Button onClick={send}>Time fix pannu</Button>
+      <p className="row tight small muted">Pick a time <InfoTip title="Watch together">At this time the movie starts for both of you. If one of you is late, they join where it is playing. Pause and rewind work for both.</InfoTip></p>
+      <Field label="When"><input type="datetime-local" value={at} min={toInput(Date.now())} onChange={(e) => setAt(e.target.value)} /></Field>
+      <Button onClick={send}>Set time</Button>
     </Sheet>
   );
 }
@@ -156,23 +156,23 @@ function UploadPlanCard({ movie }) {
   const later = startsLater(movie, now);
   const cancel = () => run(async () => {
     if (!await backToLibrary(couple.id, movie.id, me)) return false;
-    await actions.movieNotice('Movie Night cancel', `"${movie.title}" plan cancel pannitaanga`);
+    await actions.movieNotice('Movie Night cancel', `"${movie.title}" plan cancelled`);
     return true;
-  }, { ok: 'Cancel aagiduchu' });
+  }, { ok: 'Cancelled' });
   const stop = () => {
-    if (!window.confirm(`"${movie.title}" live ah stop pannanuma? Rendu perukum nikkum, video list la irukum.`)) return;
+    if (!window.confirm(`Stop "${movie.title}" for both? The video stays in your list.`)) return;
     run(async () => {
       if (!await endMovie(couple.id, movie.id, me)) return false;
-      await actions.movieNotice('Live stop ⏹', `"${movie.title}" live ah stop pannitaanga`);
+      await actions.movieNotice('Stopped ⏹', `"${movie.title}" was stopped`);
       return true;
-    }, { ok: 'Live stop aagiduchu' });
+    }, { ok: 'Stopped' });
   };
   return (
     <Glass className="card" tone={later ? '' : 'butter'}>
       <div className="row between"><h3>{movie.title}</h3>{later && movie.startAt ? <span className="small muted">{untilText(movie.startAt, now)}</span> : null}</div>
-      <p className="row tight small"><CalendarClock size={16} /> {later && movie.startAt ? whenText(movie.startAt) : 'Odikitu iruku 🔴'}</p>
-      <Button onClick={() => openMovie(movie.id)}>Ulla po 🎬</Button>
-      {later ? <Button variant="ghost" className="sm" onClick={cancel}>Plan cancel</Button> : <Button variant="danger-ghost" className="sm" onClick={stop}><Square size={14} /> Live stop</Button>}
+      <p className="row tight small"><CalendarClock size={16} /> {later && movie.startAt ? whenText(movie.startAt) : 'Live now 🔴'}</p>
+      <Button onClick={() => openMovie(movie.id)}>Open</Button>
+      {later ? <Button variant="ghost" className="sm" onClick={cancel}>Cancel plan</Button> : <Button variant="danger-ghost" className="sm" onClick={stop}><Square size={14} /> Stop</Button>}
     </Glass>
   );
 }
@@ -188,31 +188,31 @@ function PlanCard({ movie, onTime }) {
   const answer = (yes) => run(async () => {
     const done = await answerMovie(couple.id, movie.id, me, yes);
     if (!done) return false;
-    await actions.movieNotice(yes ? 'Movie Night confirm! 🎬' : 'Innaiku vendam 🙈', `"${movie.title}" ${yes ? 'paakalam!' : 'vera naal paakalam'}`);
+    await actions.movieNotice(yes ? 'Movie night confirmed 🎬' : 'Not today 🙈', `"${movie.title}" ${yes ? 'is on' : 'another day'}`);
     if (yes) syncReminders(movies.map((m) => (m.id === movie.id ? { ...m, status: 'accepted' } : m)), { ask: true });
     return true;
-  }, { ok: yes ? 'Confirm! Popcorn ready pannunga 🍿' : 'Solliyachu', celebrate: yes });
+  }, { ok: yes ? 'Confirmed 🍿' : 'Solliyachu', celebrate: yes });
 
   const cancel = () => run(async () => {
     if (!await cancelMovie(couple.id, movie.id)) return false;
     stopUpload(movie.id);
-    await actions.movieNotice('Movie Night cancel', `"${movie.title}" cancel pannitaanga`);
+    await actions.movieNotice('Movie Night cancel', `"${movie.title}" cancelled`);
     return true;
-  }, { ok: 'Cancel aagiduchu' });
+  }, { ok: 'Cancelled' });
 
   return (
     <Glass className="card" tone={mine ? 'butter' : ''}>
       <div className="row between"><Pill tone="lilac">{MODES[movie.mode].emoji} {MODES[movie.mode].label}</Pill>{movie.startAt && accepted && !movie.play ? <span className="small muted">{untilText(movie.startAt, now)}</span> : null}</div>
       <h3>{movie.title}</h3>
-      <p className="row tight small"><CalendarClock size={16} /> {movie.play && !startsLater(movie, now) ? 'Odikitu iruku' : whenText(movie.startAt)}</p>
+      <p className="row tight small"><CalendarClock size={16} /> {movie.play && !startsLater(movie, now) ? 'Playing' : whenText(movie.startAt)}</p>
       {mine ? <p className="small">{them} kekuraanga: sendhu paklama?</p> : null}
       {movie.status === 'invited' && !mine ? <p className="small muted">{them} badhil ku wait pannurom…</p> : null}
       {mine ? <div className="row"><Button className="grow" onClick={() => answer(true)}>Paakalam!</Button><Button variant="ghost" onClick={() => answer(false)}>Vendam</Button></div> : null}
       {movie.mode === 'upload' && !movie.video ? <UploadBox movie={movie} /> : null}
-      {accepted ? <Button onClick={() => openMovie(movie.id)}>Ulla po 🎬</Button> : null}
+      {accepted ? <Button onClick={() => openMovie(movie.id)}>Open</Button> : null}
       {!movie.play ? (
         <div className="row">
-          <Button variant="ghost" className="grow sm" onClick={() => onTime(movie)}>Vera time</Button>
+          <Button variant="ghost" className="grow sm" onClick={() => onTime(movie)}>Other time</Button>
           {!mine ? <Button variant="ghost" className="sm" onClick={cancel}>Cancel</Button> : null}
         </div>
       ) : null}
@@ -228,12 +228,12 @@ function TimeSheet({ movie, onClose }) {
     const ok = await run(async () => {
       const startAt = readWhen(when);
       if (!await suggestTime(couple.id, movie.id, me, startAt)) return false;
-      await actions.movieNotice('Vera time ok va? ⏰', `"${movie.title}" · ${whenText(startAt)}`);
+      await actions.movieNotice('How about another time? ⏰', `"${movie.title}" · ${whenText(startAt)}`);
       return true;
-    }, { ok: 'Pudhu time anupiyachu' });
+    }, { ok: 'New time sent' });
     if (ok) onClose();
   };
-  return <Sheet open onClose={onClose} title="Vera time"><WhenPicker value={when} onChange={setWhen} /><Button onClick={send}>Idhu ok va nu kelu</Button></Sheet>;
+  return <Sheet open onClose={onClose} title="Another time"><WhenPicker value={when} onChange={setWhen} /><Button onClick={send}>Suggest</Button></Sheet>;
 }
 
 export default function Movies({ onBack }) {
@@ -251,19 +251,19 @@ export default function Movies({ onBack }) {
   const past = movies.filter((m) => m.status === 'ended');
   return (
     <div className="screen">
-      <PageHeader title="Movie Night" subtitle="Thooramaa irundhaalum sendhu paakalam" onBack={onBack} right={<IconButton label="Video upload" onClick={() => setAsking(true)}><Plus size={20} /></IconButton>} />
-      {moviesError ? <p className="error">Movie Night load aagala. Net check pannitu thirumba open pannunga.</p> : null}
+      <PageHeader title="Movie Night" subtitle="Watch together, even far apart" onBack={onBack} right={<IconButton label="Video upload" onClick={() => setAsking(true)}><Plus size={20} /></IconButton>} />
+      {moviesError ? <p className="error">Could not load Movie Night. Check your internet.</p> : null}
       {open.map((m) => (m.mode === 'upload' ? <UploadPlanCard key={m.id} movie={m} /> : <PlanCard key={m.id} movie={m} onTime={setTimeFor} />))}
       {library.map((m) => <VideoCard key={m.id} movie={m} onPlan={setPlanFor} />)}
-      {!open.length && !library.length ? <EmptyState emoji="🍿" title="Innum video illa" text="Oru video upload pannunga. Live-aa illa oru time fix panni rendu perum sendhu paakalam." action={<Button onClick={() => setAsking(true)}><Plus size={16} /> Video upload</Button>} /> : null}
+      {!open.length && !library.length ? <EmptyState emoji="🍿" title="No videos yet" text="Upload a video, then watch it live or at a set time." action={<Button onClick={() => setAsking(true)}><Plus size={16} /> Video upload</Button>} /> : null}
       {past.length ? (
         <Glass className="card">
-          <h2 className="section-title">Sendhu paathadhu</h2>
+          <h2 className="section-title">Watched</h2>
           <ul className="history">
             {past.map((m) => (
               <li key={m.id}>
                 <button className="movie-past grow" onClick={() => openMovie(m.id)}><strong>{m.title}</strong><span className="muted small">{new Date(m.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} · comments paaru</span></button>
-                <IconButton label={`Delete ${m.title}`} className="danger" onClick={() => run(() => deleteMovie(couple.id, m.id, m.mode), { ok: 'Delete aagiduchu' })}><Trash2 size={16} /></IconButton>
+                <IconButton label={`Delete ${m.title}`} className="danger" onClick={() => run(() => deleteMovie(couple.id, m.id, m.mode), { ok: 'Deleted' })}><Trash2 size={16} /></IconButton>
               </li>
             ))}
           </ul>
@@ -291,12 +291,12 @@ export function MovieHomeCard({ delay = 0 }) {
   const { couple, me, partner, movies, go, openMovie } = useMaamoo();
   const now = useNow(20000);
   const m = nextMovie(movies, me);
-  const line = !m ? 'Sendhu oru padam paklama?'
-    : needsMyAnswer(m, me) ? `${nameOf(couple, partner)} kekuraanga: "${m.title}" paklama?`
-      : m.status === 'invited' ? `"${m.title}" · badhil ku waiting`
+  const line = !m ? 'Watch a movie together'
+    : needsMyAnswer(m, me) ? `${nameOf(couple, partner)} asks: watch "${m.title}"?`
+      : m.status === 'invited' ? `"${m.title}" · waiting for reply`
         : startsLater(m, now) ? `"${m.title}" · ${untilText(m.startAt || m.play.at, now)}`
-          : m.play ? `"${m.title}" odikitu iruku, ulla vaa!`
-          : `"${m.title}" · ${m.startAt ? untilText(m.startAt, now) : 'ready aana udane start'}`;
+          : m.play ? `"${m.title}" is playing. Join now.`
+          : `"${m.title}" · ${m.startAt ? untilText(m.startAt, now) : 'starts when you are both ready'}`;
   return (
     <button className={`glass ${m && needsMyAnswer(m, me) ? 'glass-butter' : ''} movie-home pop-in`} style={{ animationDelay: `${delay}s` }} onClick={() => (m?.status === 'accepted' ? openMovie(m.id) : go('movies'))}>
       <span className="action-ic"><Clapperboard size={18} /></span>
@@ -312,5 +312,5 @@ export function MovieBanner() {
   const now = useNow(5000);
   const m = movies.find((x) => x.status === 'accepted' && x.startAt && x.startAt - now < 5 * 60000 && now - x.startAt < 30 * 60000);
   if (!m) return null;
-  return <button className="movie-banner" onClick={() => openMovie(m.id)}>🍿 <span className="grow">{m.title} · {m.startAt > now ? untilText(m.startAt, now) : 'start aagiduchu'}</span><b>Ulla po</b></button>;
+  return <button className="movie-banner" onClick={() => openMovie(m.id)}>🍿 <span className="grow">{m.title} · {m.startAt > now ? untilText(m.startAt, now) : 'has started'}</span><b>Open</b></button>;
 }

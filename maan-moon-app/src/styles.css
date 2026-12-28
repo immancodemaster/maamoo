@@ -525,3 +525,5 @@ body.movie-immersive .bottom-nav, body.movie-immersive .movie-banner { display: 
 .movie-upload progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .movie-pick .movie-upload input { position: static; height: auto; opacity: 1; }
 a.btn { text-decoration: none; }
+.info-tip { border: 0; background: none; color: inherit; opacity: .7; padding: 2px; display: inline-flex; align-items: center; vertical-align: middle; cursor: pointer; }
+.info-body { line-height: 1.5; padding-bottom: 8px; }

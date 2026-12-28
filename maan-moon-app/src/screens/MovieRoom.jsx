@@ -11,7 +11,8 @@ import { SyncEngine } from '../lib/movieSync.js';
 import { filePlayer, ottPlayer, youtubePlayer } from '../lib/moviePlayers.js';
 import { Button, buzz, Glass, PageHeader, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { Capacitor } from '@capacitor/core';
-import { controlsVisible, HIDE_AFTER_MS, isImmersive } from '../lib/immersive.js';
+import { HIDE_AFTER_MS, isImmersive } from '../lib/immersive.js';
+import { InfoTip } from '../ui/InfoTip.jsx';
 
 const TICK_MS = 500;
 const HEARTBEAT_MS = 30000;
@@ -42,8 +43,8 @@ export default function MovieRoom({ movie, onBack }) {
   // Full-screen watching (sideways phone or full-screen button): video fills, controls hide till a touch.
   const readScreen = () => ({ fullscreen: Boolean(document.fullscreenElement), width: window.innerWidth, height: window.innerHeight });
   const [screenNow, setScreenNow] = useState(readScreen);
-  const [lastTouch, setLastTouch] = useState(Date.now());
-  const [, setTick] = useState(0);
+  const [lastTouch, setLastTouch] = useState(() => Date.now());
+  const [barHidden, setBarHidden] = useState(false);
   useEffect(() => {
     const on = () => setScreenNow(readScreen());
     window.addEventListener('resize', on);
@@ -62,12 +63,7 @@ export default function MovieRoom({ movie, onBack }) {
     import('@capacitor/status-bar').then(({ StatusBar }) => (immersive ? StatusBar.hide() : StatusBar.show())).catch(() => {});
     return () => { import('@capacitor/status-bar').then(({ StatusBar }) => StatusBar.show()).catch(() => {}); };
   }, [immersive]);
-  useEffect(() => {
-    if (!immersive) return undefined;
-    const t = setTimeout(() => setTick((n) => n + 1), HIDE_AFTER_MS + 50);
-    return () => clearTimeout(t);
-  }, [immersive, lastTouch]);
-  const touch = () => setLastTouch(Date.now());
+  const touch = () => { setLastTouch(Date.now()); setBarHidden(false); };
   const [sheet, setSheet] = useState(null);
   const [doneSeq, setDoneSeq] = useState(0);
   // What the screen shows about the film, refreshed twice a second.
@@ -116,7 +112,7 @@ export default function MovieRoom({ movie, onBack }) {
     engine = new SyncEngine({
       player, now: serverNow, isHidden: () => document.hidden,
       send: (next) => sendPlay(couple.id, movie.id, me, next),
-      onError: () => toast('Net illa, adhu partner ku pogala. Thirumba try pannunga.', 'error')
+      onError: () => toast('No internet. It did not reach your partner. Try again.', 'error')
     });
     engineRef.current = engine;
     engine.play = latest.current.movie.play;
@@ -153,7 +149,7 @@ export default function MovieRoom({ movie, onBack }) {
   useEffect(() => {
     if (!uploaded) return undefined;
     let off = false;
-    videoUrl(couple.id, movie.id).then((url) => { if (!off) setFileUrl(url); }).catch(() => { if (!off) setProblem('Video open aagala. Net check pannitu thirumba ulla vaanga.'); });
+    videoUrl(couple.id, movie.id).then((url) => { if (!off) setFileUrl(url); }).catch(() => { if (!off) setProblem('Could not open the video. Check your internet and try again.'); });
     return () => { off = true; };
   }, [uploaded, couple.id, movie.id]);
 
@@ -181,7 +177,7 @@ export default function MovieRoom({ movie, onBack }) {
     }
     seenNotes.current = new Set(list.map((n) => n.id));
     setNotes(list);
-  }, () => toast('Comments load aagala.', 'error')), [couple.id, movie.id, toast]);
+  }, () => toast('Could not load comments.', 'error')), [couple.id, movie.id, toast]);
 
   // ---------- "I'm here" for the other person ----------
   useEffect(() => {
@@ -240,38 +236,46 @@ export default function MovieRoom({ movie, onBack }) {
   const lengthsDiffer = movie.mode === 'file' && theirs?.dur > 0 && duration > 0 && Math.abs(theirs.dur - duration) > 3;
   const canControl = live && joined && target.started && !over;
 
+  // Hide the floating controls a while after the last touch, only while it plays full screen.
+  const hidePlaying = immersive && hideable && target.playing && canControl;
+  useEffect(() => {
+    if (!hidePlaying) { setBarHidden(false); return undefined; }
+    const t = setTimeout(() => setBarHidden(true), HIDE_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [hidePlaying, lastTouch]);
+
   const status = !target.started
     ? target.startsIn != null
-      ? target.startsIn <= 10 ? `${Math.ceil(target.startsIn)}…` : `${formatTime(target.startsIn)} la start`
-      : joined ? `${them} Ready thodanum, apo start aagum` : 'Ready thotta start aagum'
-    : over ? 'Neram mudinjiduchu'
-      : view.state === 'buffering' ? 'Net slow, load aaguthu…'
-        : `${target.playing ? 'Odikitu iruku' : 'Pause'}${view.seq > 1 && view.by ? ` · ${view.by === me ? 'neenga' : nameOf(couple, view.by)}` : ''}`;
-  const partnerLine = theyWatch ? (theirs.buffering ? `${them} ku load aaguthu` : `${them} inga irukaanga`) : movie.ready?.[partner] ? `${them} ippo inga illa` : `${them} innum varala`;
+      ? target.startsIn <= 10 ? `${Math.ceil(target.startsIn)}…` : `Starts in ${formatTime(target.startsIn)}`
+      : joined ? `Waiting for ${them}` : 'Starts when you are both ready'
+    : over ? 'Ended'
+      : view.state === 'buffering' ? 'Loading…'
+        : `${target.playing ? 'Playing' : 'Paused'}${view.seq > 1 && view.by ? ` · by ${view.by === me ? 'you' : nameOf(couple, view.by)}` : ''}`;
+  const partnerLine = theyWatch ? (theirs.buffering ? `${them} is loading` : `${them} is watching`) : movie.ready?.[partner] ? `${them} left` : `${them} not here yet`;
 
   return (
     <div className="screen movie-room">
-      <PageHeader title={movie.title} subtitle={`${MODES[movie.mode].emoji} ${MODES[movie.mode].label}`} onBack={onBack} />
+      <PageHeader title={movie.title} subtitle={movie.mode === 'upload' ? undefined : `${MODES[movie.mode].emoji} ${MODES[movie.mode].label}`} onBack={onBack} />
 
       {live ? (
         <>
-          <div className={`movie-stage mode-${movie.mode} ${immersive ? 'immersive' : ''} ${controlsVisible({ immersive: immersive && hideable, playing: target.playing, lastTouch, now: Date.now() }) ? '' : 'bar-hidden'}`}
+          <div className={`movie-stage mode-${movie.mode} ${immersive ? 'immersive' : ''} ${barHidden ? 'bar-hidden' : ''}`}
             ref={stageRef} onPointerDown={touch}>
             {movie.mode === 'youtube' ? <div className="movie-screen" ref={holderRef} /> : null}
             {isVideo ? (
               <div className="movie-screen">
                 <video ref={videoRef} src={fileUrl || undefined} playsInline preload="auto" />
-                {movie.mode === 'upload' && !playerReady ? <div className="movie-pick">{uploaded ? <strong>{problem ? '🙈' : 'Open aaguthu…'}</strong> : <UploadBox movie={movie} />}</div> : null}
+                {movie.mode === 'upload' && !playerReady ? <div className="movie-pick">{uploaded ? <strong>{problem ? '🙈' : 'Opening…'}</strong> : <UploadBox movie={movie} />}</div> : null}
                 {movie.mode === 'file' && !playerReady ? (
-                  <label className="movie-pick"><FileVideo size={30} /><strong>{fileUrl && !problem ? 'Open aaguthu…' : 'Unga phone la irukra padam file'}</strong><span className="tiny">Upload aagathu, phone la ye irukum</span><input type="file" accept="video/*,.mkv" onChange={pickFile} /></label>
+                  <label className="movie-pick"><FileVideo size={30} /><strong>{fileUrl && !problem ? 'Opening…' : 'Choose the movie file on your phone'}</strong><span className="tiny">Stays on your phone</span><input type="file" accept="video/*,.mkv" onChange={pickFile} /></label>
                 ) : null}
               </div>
             ) : null}
             {movie.mode === 'ott' ? (
               <div className={`movie-screen movie-clock ${askMe ? 'alert' : ''}`} aria-live="assertive">
                 {askMe
-                  ? <><strong>{target.playing ? '▶ Play pannunga' : '⏸ Pause pannunga'}</strong><span className="big">{formatTime(target.pos)}</span><Button variant="dark" onClick={() => setDoneSeq(view.seq)}>Panniten</Button></>
-                  : <><span className="big">{target.started ? formatTime(target.pos) : target.startsIn != null ? formatTime(Math.ceil(target.startsIn)) : '🍿'}</span><span className="small">{target.started ? 'OTT la indha neram irukanum' : 'OTT app la padatha open panni 0:00 la vachukonga'}</span></>}
+                  ? <><strong>{target.playing ? '▶ Press play' : '⏸ Press pause'}</strong><span className="big">{formatTime(target.pos)}</span><Button variant="dark" onClick={() => setDoneSeq(view.seq)}>Panniten</Button></>
+                  : <><span className="big">{target.started ? formatTime(target.pos) : target.startsIn != null ? formatTime(Math.ceil(target.startsIn)) : '🍿'}</span><span className="small">{target.started ? 'OTT la indha neram irukanum' : 'Open the movie in your OTT app at 0:00'}</span></>}
               </div>
             ) : null}
 
@@ -296,32 +300,32 @@ export default function MovieRoom({ movie, onBack }) {
           </div>
 
           {problem ? <p className="error">{problem}</p> : null}
-          {!joined ? <Button className="pulse-ring" disabled={!playerReady || !clockReady} onClick={join}>{movie.play ? 'Ulla vaa, sendhu paakalam' : 'Naan ready ✋'}</Button> : null}
-          {joined && blocked ? <Button onClick={() => { setBlocked(false); engineRef.current?.tick(true); }}>Phone play ah block panniduchu. Inga thodunga ▶</Button> : null}
-          {lengthsDiffer ? <p className="error">Rendu file um vera vera length ({formatTime(duration)} / {formatTime(theirs.dur)}). Scene konjam maari varalam.</p> : null}
+          {!joined ? <Button className="pulse-ring" disabled={!playerReady || !clockReady} onClick={join}>{movie.play ? 'Join' : "I'm ready"}</Button> : null}
+          {joined && blocked ? <Button onClick={() => { setBlocked(false); engineRef.current?.tick(true); }}>Tap to play ▶</Button> : null}
+          {lengthsDiffer ? <p className="error">Your files have different lengths ({formatTime(duration)} / {formatTime(theirs.dur)}). Scenes may not match.</p> : null}
           {over && joined ? (
             <Glass className="card">
-              <p>Yaarum illadha neram padam odi mudinjiduchu.</p>
-              <Button onClick={() => command({ playing: true, pos: resumeAt })}>{formatTime(resumeAt)} la irundhu paakalam</Button>
+              <p>The movie kept playing while nobody was here.</p>
+              <Button onClick={() => command({ playing: true, pos: resumeAt })}>Resume from {formatTime(resumeAt)}</Button>
             </Glass>
           ) : null}
         </>
-      ) : <Glass className="card"><strong>Sendhu paathachu 🍿</strong><p className="muted small">Unga comments ellam inga iruku.</p></Glass>}
+      ) : <Glass className="card"><strong>Watched together 🍿</strong><p className="muted small">Your comments are below.</p></Glass>}
 
       <Comments notes={notes} me={me} couple={couple} canWrite={live} pos={target.started && live && !over ? target.pos : null}
         onJump={canControl ? (t) => command({ pos: t }) : null}
         onSend={(text, t) => addNote(couple.id, movie.id, me, uid, { kind: 'comment', text, t })}
         onDelete={(id) => run(() => deleteNote(couple.id, movie.id, id))} />
 
-      {movie.play ? <Button variant="danger-ghost" onClick={() => setSheet('end')}>{movie.mode === 'upload' ? '⏹ Live stop' : 'Padam mudichachu'}</Button> : null}
+      {movie.play ? <Button variant="danger-ghost" onClick={() => setSheet('end')}>{movie.mode === 'upload' ? '⏹ Stop' : 'End movie'}</Button> : null}
 
-      <Sheet open={sheet === 'rate'} onClose={() => setSheet(null)} title="Speed (rendu perukum)">
+      <Sheet open={sheet === 'rate'} onClose={() => setSheet(null)} title="Speed (for both)">
         <div className="choices">{RATES.map((r) => <button key={r} className={`chip ${r === target.rate ? 'active' : ''}`} onClick={() => { command({ rate: r }); setSheet(null); }}>{r}x</button>)}</div>
       </Sheet>
       {sheet === 'goto' ? <GoTo onClose={() => setSheet(null)} onGo={(pos) => command({ pos })} /> : null}
-      <Sheet open={sheet === 'end'} onClose={() => setSheet(null)} title={movie.mode === 'upload' ? 'Live stop pannanuma?' : 'Padam mudicha?'}>
-        <p className="muted small">{movie.mode === 'upload' ? 'Rendu perukum nikkum. Video list la irukum, apram thirumba paakalam.' : 'Rendu perukum Movie Night mudiyum. Comments irukum.'}</p>
-        <Button variant={movie.mode === 'upload' ? 'danger' : 'primary'} onClick={() => { setSheet(null); run(() => finish(over ? 0 : target.pos)); }}>{movie.mode === 'upload' ? 'Aama, stop' : 'Aama, mudichachu'}</Button>
+      <Sheet open={sheet === 'end'} onClose={() => setSheet(null)} title={movie.mode === 'upload' ? 'Stop for both?' : 'End movie night?'}>
+        <p className="muted small">{movie.mode === 'upload' ? 'The video stays in your list.' : 'Comments are kept.'}</p>
+        <Button variant={movie.mode === 'upload' ? 'danger' : 'primary'} onClick={() => { setSheet(null); run(() => finish(over ? 0 : target.pos)); }}>{movie.mode === 'upload' ? 'Stop' : 'End'}</Button>
       </Sheet>
     </div>
   );
@@ -346,8 +350,8 @@ function GoTo({ onClose, onGo }) {
   const [text, setText] = useState('');
   const pos = parseTime(text);
   return (
-    <Sheet open onClose={onClose} title="Endha neram?">
-      <p className="muted small">Unga OTT la irukra neram podunga (12:45 illa 1:02:30). Rendu perukum maarum.</p>
+    <Sheet open onClose={onClose} title="Go to time">
+      <p className="muted small">Type the time shown in your OTT app (12:45 or 1:02:30). It changes for both.</p>
       <input value={text} placeholder="12:45" onChange={(e) => setText(e.target.value)} />
       <Button disabled={pos == null} onClick={() => { onGo(pos); onClose(); }}>Po</Button>
     </Sheet>
@@ -367,14 +371,14 @@ function Comments({ notes, me, couple, canWrite, pos, onJump, onSend, onDelete }
     const clean = text.trim();
     if (!clean) return;
     setText(''); setAt(null);
-    try { await onSend(clean, at); } catch { setText(clean); toast('Comment pogala. Thirumba try pannunga.', 'error'); }
+    try { await onSend(clean, at); } catch { setText(clean); toast('Comment not sent. Try again.', 'error'); }
   };
-  const stamp = (t, label = formatTime(t)) => <button className="movie-stamp" disabled={!onJump} onClick={() => onJump(t)} aria-label={`${formatTime(t)} ku po`}>{label}</button>;
+  const stamp = (t, label = formatTime(t)) => <button className="movie-stamp" disabled={!onJump} onClick={() => onJump(t)} aria-label={`Go to ${formatTime(t)}`}>{label}</button>;
 
   return (
     <>
       <Glass className="chat movie-chat"><div className="movie-notes" ref={listRef}>
-        {!rows.length ? <p className="muted small center">Padam paathukitte pesunga. "12:45" nu type panna andha scene ku pogalam.</p> : null}
+        {!rows.length ? <span className="row tight small muted">Comments <InfoTip title="Comments">Chat while you watch. Type a time like "12:45" in a comment to jump to that scene.</InfoTip></span> : null}
         {rows.map((n) => (n.kind === 'reaction'
           ? <p key={n.id} className={`tiny muted movie-react-line ${n.author === me ? 'mine' : ''}`}>{nameOf(couple, n.author)} {n.text} {n.t != null ? stamp(n.t) : null}</p>
           : (
@@ -386,7 +390,7 @@ function Comments({ notes, me, couple, canWrite, pos, onJump, onSend, onDelete }
       </div></Glass>
       {canWrite ? (
         <form className="composer" onSubmit={(e) => { e.preventDefault(); send(); }}>
-          <input value={text} maxLength={MAX_NOTE} aria-label="Comment" placeholder={pos != null ? `${formatTime(at ?? pos)} la comment…` : 'Comment…'}
+          <input value={text} maxLength={MAX_NOTE} aria-label="Comment" placeholder={pos != null ? `Comment at ${formatTime(at ?? pos)}…` : 'Comment…'}
             onChange={(e) => { if (!text) setAt(pos); setText(e.target.value); }} />
           <button className="send" aria-label="Send" disabled={!text.trim()}><Send size={18} /></button>
         </form>

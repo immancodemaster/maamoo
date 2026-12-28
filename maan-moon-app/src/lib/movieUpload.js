@@ -18,9 +18,9 @@ function sdk() {
 }
 
 export function checkVideo(file) {
-  if (!file) throw new Error('Video file choose pannunga.');
-  if (!file.type.startsWith('video/')) throw new Error('Idhu video file illa.');
-  if (file.size > MAX_VIDEO_BYTES) throw new Error('Video 2 GB kulla irukanum.');
+  if (!file) throw new Error('Choose a video file.');
+  if (!file.type.startsWith('video/')) throw new Error('This is not a video file.');
+  if (file.size > MAX_VIDEO_BYTES) throw new Error('Video must be under 2 GB.');
 }
 
 // Uploads live here, not in a screen, so moving around the app doesn't stop them.
@@ -69,7 +69,7 @@ export async function startUpload(coupleId, movieId, file, { onPct = () => {}, o
   } catch (e) {
     if (e?.code === 'storage/canceled') { running.delete(movieId); tell(); return; }
     console.warn('movie upload', e);
-    set({ task: null, error: e?.code === 'storage/unauthorized' ? 'Upload ku permission illa.' : 'Upload nindhuduchu. Thirumba try pannunga.' });
+    set({ task: null, error: e?.code === 'storage/unauthorized' ? 'No permission to upload.' : 'Upload stopped. Try again.' });
   } finally {
     letSleep();
   }

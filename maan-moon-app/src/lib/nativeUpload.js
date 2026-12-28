@@ -34,7 +34,7 @@ export async function startResumable({ token, bucket, path, size, type, base }) 
   });
   const url = res.headers.get('X-Goog-Upload-URL');
   if (!res.ok || !url) {
-    const err = new Error(res.status === 403 || res.status === 401 ? 'Upload ku permission illa.' : 'Upload start aagala. Thirumba try pannunga.');
+    const err = new Error(res.status === 403 || res.status === 401 ? 'No permission to upload.' : 'Upload could not start. Try again.');
     err.status = res.status;
     throw err;
   }
@@ -67,7 +67,7 @@ async function finish(job, ok, error) {
     if (!await saveVideo(job.coupleId, job.movieId, { size: job.size, at: Date.now() })) await removeVideo(job.coupleId, job.movieId);
     saveViewer(job.coupleId, job.movieId, job.me, { uploadPct: 100, away: true }).catch(() => {});
   } else {
-    setJob(job.movieId, { task: null, error: error || 'Upload nindhuduchu. Thirumba try pannunga.' });
+    setJob(job.movieId, { task: null, error: error || 'Upload stopped. Try again.' });
   }
 }
 
@@ -97,7 +97,7 @@ function listen() {
           savePending(all);
           const code = e.payload?.statusCode;
           const ok = e.name === 'completed' && code >= 200 && code < 300;
-          await finish(job, ok, code === 401 || code === 403 ? 'Upload ku permission illa. Thirumba try pannunga.' : '').catch((err) => console.warn('upload finish', err));
+          await finish(job, ok, code === 401 || code === 403 ? 'No permission to upload. Try again.' : '').catch((err) => console.warn('upload finish', err));
         }
         if (e.eventId) Uploader.acknowledgeEvent({ eventId: e.eventId }).catch(() => {});
       }
@@ -130,13 +130,13 @@ export async function startNativeUpload(coupleId, movieId, me, file) {
       uploadType: 'binary',
       mimeType: file.type,
       headers: finishHeaders(token, file.type),
-      notificationTitle: 'maamOo: video upload aaguthu',
+      notificationTitle: 'maamOo: uploading video',
       maxRetries: 3
     });
     savePending({ ...loadPending(), [id]: { coupleId, movieId, me, size: file.size } });
     setJob(movieId, { task: { stop: () => stopNative(Uploader, id, movieId) } });
   } catch (e) {
     console.warn('native upload', e);
-    setJob(movieId, { task: null, error: e?.status ? e.message : 'Upload start aagala. Thirumba try pannunga.' });
+    setJob(movieId, { task: null, error: e?.status ? e.message : 'Upload could not start. Try again.' });
   }
 }

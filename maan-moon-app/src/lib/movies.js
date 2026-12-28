@@ -29,10 +29,10 @@ export const REACTIONS = ['😂', '😍', '😭', '😱', '🔥', '👏'];
 export const START_DELAY_MS = 5000;
 export const MAX_NOTE = 300;
 export const MODES = {
-  youtube: { label: 'YouTube', emoji: '▶️', hint: 'Official padam illa unga sondha video link' },
-  file: { label: 'Phone file', emoji: '📱', hint: 'Rendu phone layum irukra video file' },
-  ott: { label: 'OTT', emoji: '📺', hint: 'Avanga avanga OTT app, timing inga' },
-  upload: { label: 'Namma video', emoji: '🎥', hint: 'Unga sondha video, rendu perum mattum paakalam' }
+  youtube: { label: 'YouTube', emoji: '▶️', hint: 'A YouTube link' },
+  file: { label: 'Phone file', emoji: '📱', hint: 'The same file on both phones' },
+  ott: { label: 'OTT', emoji: '📺', hint: 'Each on your own OTT app, timed here' },
+  upload: { label: 'Uploaded video', emoji: '🎥', hint: 'Your own video, only you two can see it' }
 };
 
 // ---------- pure helpers ----------
@@ -148,11 +148,11 @@ export const watchViewer = (coupleId, movieId, slot, onData) => onSnapshot(
 // ---------- invite ----------
 export async function askMovie(coupleId, me, { mode, title, link, startAt }) {
   const clean = String(title || '').trim().slice(0, 80);
-  if (!MODES[mode]) throw new Error('Epdi paakanum nu choose pannunga.');
-  if (!clean) throw new Error('Padam peru venum!');
+  if (!MODES[mode]) throw new Error('Choose how to watch.');
+  if (!clean) throw new Error('Add a title.');
   const videoId = mode === 'youtube' ? youtubeId(link) : null;
-  if (mode === 'youtube' && !videoId) throw new Error('Idhu YouTube link illa. YouTube link mattum podunga.');
-  if (startAt && startAt < Date.now() - 60000) throw new Error('Andha time mudinjiduchu. Vera time podunga.');
+  if (mode === 'youtube' && !videoId) throw new Error('This is not a YouTube link.');
+  if (startAt && startAt < Date.now() - 60000) throw new Error('That time has passed. Pick another.');
   const now = Date.now();
   const ref = await addDoc(movies(coupleId), {
     mode, title: clean, videoId, video: null, startAt: startAt || null, status: 'invited', askedBy: me, createdBy: me,
@@ -165,7 +165,7 @@ export async function askMovie(coupleId, me, { mode, title, link, startAt }) {
 // The planner adds a video: it waits in the list until one of you watches it.
 export async function addVideo(coupleId, me, title) {
   const clean = String(title || '').trim().slice(0, 80);
-  if (!clean) throw new Error('Video ku oru peru venum!');
+  if (!clean) throw new Error('Add a title.');
   const now = Date.now();
   const ref = await addDoc(movies(coupleId), {
     mode: 'upload', title: clean, videoId: null, video: null, startAt: null, status: 'library', askedBy: me, createdBy: me,
@@ -184,8 +184,8 @@ export const watchNow = (coupleId, movieId, me) => change(coupleId, movieId, (m)
 // Watch together at a fixed time. The play state is set now, so at that time the film just runs,
 // even if one of you is late: whoever comes in later joins at the running position.
 export async function watchAt(coupleId, movieId, me, startAt) {
-  if (!Number.isFinite(startAt)) throw new Error('Time podunga.');
-  if (startAt < Date.now() + 60000) throw new Error('Innum konja neram kazhichu irukra time podunga.');
+  if (!Number.isFinite(startAt)) throw new Error('Pick a time.');
+  if (startAt < Date.now() + 60000) throw new Error('Pick a time at least a minute from now.');
   return change(coupleId, movieId, (m) => (canWatch(m)
     ? { status: 'accepted', askedBy: me, startAt, ready: { ...NOBODY_READY }, play: playFrom(m, me, startAt + (serverNow() - Date.now())) } : null));
 }
@@ -200,7 +200,7 @@ function change(coupleId, movieId, producer) {
   const ref = movieRef(coupleId, movieId);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
-    if (!snap.exists()) throw new Error('Indha Movie Night delete aagiduchu.');
+    if (!snap.exists()) throw new Error('This movie night was deleted.');
     const patch = producer(snap.data());
     if (!patch) return false;
     tx.update(ref, { ...patch, updatedAt: Date.now() });
@@ -213,7 +213,7 @@ export const answerMovie = (coupleId, movieId, me, yes) => change(coupleId, movi
 
 // "Vera time": the other person now has to say yes.
 export function suggestTime(coupleId, movieId, me, startAt) {
-  if (startAt && startAt < Date.now() - 60000) throw new Error('Andha time mudinjiduchu. Vera time podunga.');
+  if (startAt && startAt < Date.now() - 60000) throw new Error('That time has passed. Pick another.');
   return change(coupleId, movieId, (m) => (isOpen(m) && !m.play
     ? { status: 'invited', askedBy: me, startAt: startAt || null, ready: { partnerA: false, partnerB: false } } : null));
 }
