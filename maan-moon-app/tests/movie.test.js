@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { firstPlay, formatTime, parseTime, splitTimestamps, START_DELAY_MS, targetAt, youtubeId } from '../src/lib/movies.js';
 import { remindersFor } from '../src/lib/movieReminders.js';
 import { SyncEngine } from '../src/lib/movieSync.js';
+import { STALL_MS, uploadLabel } from '../src/lib/movieUpload.js';
 
 describe('movie helpers', () => {
   it('takes YouTube links only', () => {
@@ -176,5 +177,14 @@ describe('two phones stay together', () => {
     expect(failed).toBe(1);
     expect(w.a.s.state).toBe('playing');
     expect(w.gap()).toBeLessThan(0.5);
+  });
+});
+
+describe('upload progress label', () => {
+  it('shows MB sent and flags an upload that stopped moving', () => {
+    const job = { pct: 0, sent: 12 * 1024 ** 2, total: 500 * 1024 ** 2, movedAt: 1000 };
+    expect(uploadLabel(job, 2000)).toEqual({ size: '12 MB / 500 MB', stuck: false });
+    expect(uploadLabel(job, 1000 + STALL_MS + 1).stuck).toBe(true);
+    expect(uploadLabel({ ...job, total: 1.6 * 1024 ** 3, sent: 0 }, 2000).size).toBe('0 MB / 1.60 GB');
   });
 });

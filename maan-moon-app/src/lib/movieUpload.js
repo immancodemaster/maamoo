@@ -29,6 +29,16 @@ const listeners = new Set();
 const tell = () => listeners.forEach((fn) => fn());
 export const watchUploads = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const uploadOf = (movieId) => running.get(movieId) || null;
+
+// No bytes moved for this long: say so, so a slow or broken net doesn't look like a frozen 0%.
+export const STALL_MS = 90000;
+const mb = (n) => (n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(2)} GB` : `${Math.round(n / 1024 ** 2)} MB`);
+export function uploadLabel(job, now = Date.now()) {
+  if (!job) return '';
+  const size = job.total ? `${mb(job.sent || 0)} / ${mb(job.total)}` : `${job.pct || 0}%`;
+  const stuck = job.movedAt && now - job.movedAt > STALL_MS;
+  return { size, stuck };
+}
 // For the Android app's background upload (nativeUpload.js), which reports into the same list.
 export const setJob = (movieId, patch) => { running.set(movieId, { ...running.get(movieId), ...patch }); tell(); };
 export const clearJob = (movieId) => { running.delete(movieId); tell(); };
@@ -37,7 +47,7 @@ export async function startUpload(coupleId, movieId, file, { onPct = () => {}, o
   checkVideo(file);
   if (running.get(movieId)?.task) return;
   const set = (patch) => { running.set(movieId, { ...running.get(movieId), ...patch }); tell(); };
-  set({ pct: 0, error: '', task: null });
+  set({ pct: 0, sent: 0, total: file.size, movedAt: Date.now(), error: '', task: null });
   const letSleep = holdAwake(); // screen stays on till the upload ends
   try {
     const { mod, at } = await sdk();
@@ -48,7 +58,9 @@ export async function startUpload(coupleId, movieId, file, { onPct = () => {}, o
     set({ task });
     task.on('state_changed', (s) => {
       const pct = Math.floor((s.bytesTransferred / s.totalBytes) * 100);
-      if (pct !== running.get(movieId)?.pct) { set({ pct }); onPct(pct); }
+      const prev = running.get(movieId);
+      if (s.bytesTransferred !== prev?.sent) set({ pct, sent: s.bytesTransferred, total: s.totalBytes, movedAt: Date.now() });
+      if (pct !== prev?.pct) onPct(pct);
     });
     await task;
     await onDone({ size: file.size, at: Date.now() });

@@ -87,7 +87,7 @@ function listen() {
       const job = all[e.id];
       if (job && e.name === 'uploading') {
         const pct = Math.min(99, Math.floor(e.payload?.percent || 0));
-        setJob(job.movieId, { pct, error: '', task: { stop: () => stopNative(Uploader, e.id, job.movieId) } });
+        setJob(job.movieId, { pct, sent: Math.round((job.size * pct) / 100), total: job.size, movedAt: Date.now(), error: '', task: { stop: () => stopNative(Uploader, e.id, job.movieId) } });
         if (pct % 5 === 0) saveViewer(job.coupleId, job.movieId, job.me, { uploadPct: pct, away: true }).catch(() => {});
         return;
       }
@@ -115,7 +115,7 @@ export function resumeNativeUploads() {
 
 export async function startNativeUpload(coupleId, movieId, me, file) {
   checkVideo(file);
-  setJob(movieId, { pct: 0, error: '', task: { stop() {} } });
+  setJob(movieId, { pct: 0, sent: 0, total: file.size, movedAt: Date.now(), error: '', task: { stop() {} } });
   try {
     const Uploader = await listen();
     // A fresh sign-in token; the server checks it when the upload starts.
