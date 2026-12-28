@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Clapperboard, Download, Plus, Radio, Trash2, Users } from 'lucide-react';
+import { CalendarClock, Clapperboard, Download, Plus, Radio, Square, Trash2, Users } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
-import { addVideo, answerMovie, backToLibrary, cancelMovie, deleteMovie, isLibrary, isOpen, MODES, needsMyAnswer, startsLater, suggestTime, watchAt, watchNow } from '../lib/movies.js';
+import { addVideo, answerMovie, backToLibrary, cancelMovie, deleteMovie, endMovie, isLibrary, isOpen, MODES, needsMyAnswer, startsLater, suggestTime, watchAt, watchNow } from '../lib/movies.js';
 import { checkVideo, stopUpload, videoUrl } from '../lib/movieUpload.js';
 import { UploadBox, VideoInput, uploadFor } from './MovieUpload.jsx';
 import { syncReminders } from '../lib/movieReminders.js';
@@ -112,8 +112,7 @@ function VideoCard({ movie, onPlan }) {
 
   return (
     <Glass className="card">
-      <div className="row between"><Pill tone="lilac">{MODES.upload.emoji} {MODES.upload.label}</Pill><IconButton label={`Delete ${movie.title}`} className="danger" onClick={remove}><Trash2 size={16} /></IconButton></div>
-      <h3>{movie.title}</h3>
+      <div className="row between"><h3>{movie.title}</h3><IconButton label={`Delete ${movie.title}`} className="danger" onClick={remove}><Trash2 size={16} /></IconButton></div>
       {!ready ? <UploadBox movie={movie} /> : (
         <div className="row wrap">
           {url ? <a className="btn btn-ghost grow" href={url} download target="_blank" rel="noreferrer"><Download size={16} /> Download</a> : <Button variant="ghost" className="grow" disabled><Download size={16} /> Download</Button>}
@@ -160,13 +159,20 @@ function UploadPlanCard({ movie }) {
     await actions.movieNotice('Movie Night cancel', `"${movie.title}" plan cancel pannitaanga`);
     return true;
   }, { ok: 'Cancel aagiduchu' });
+  const stop = () => {
+    if (!window.confirm(`"${movie.title}" live ah stop pannanuma? Rendu perukum nikkum, video list la irukum.`)) return;
+    run(async () => {
+      if (!await endMovie(couple.id, movie.id, me)) return false;
+      await actions.movieNotice('Live stop ⏹', `"${movie.title}" live ah stop pannitaanga`);
+      return true;
+    }, { ok: 'Live stop aagiduchu' });
+  };
   return (
     <Glass className="card" tone={later ? '' : 'butter'}>
-      <div className="row between"><Pill tone="lilac">{MODES.upload.emoji} {MODES.upload.label}</Pill>{later && movie.startAt ? <span className="small muted">{untilText(movie.startAt, now)}</span> : null}</div>
-      <h3>{movie.title}</h3>
+      <div className="row between"><h3>{movie.title}</h3>{later && movie.startAt ? <span className="small muted">{untilText(movie.startAt, now)}</span> : null}</div>
       <p className="row tight small"><CalendarClock size={16} /> {later && movie.startAt ? whenText(movie.startAt) : 'Odikitu iruku 🔴'}</p>
       <Button onClick={() => openMovie(movie.id)}>Ulla po 🎬</Button>
-      {later ? <Button variant="ghost" className="sm" onClick={cancel}>Plan cancel</Button> : null}
+      {later ? <Button variant="ghost" className="sm" onClick={cancel}>Plan cancel</Button> : <Button variant="danger-ghost" className="sm" onClick={stop}><Square size={14} /> Live stop</Button>}
     </Glass>
   );
 }
@@ -232,6 +238,7 @@ function TimeSheet({ movie, onClose }) {
 
 export default function Movies({ onBack }) {
   const { couple, movies, moviesError, movieOpen, setMovieOpen, openMovie } = useMaamoo();
+  useEffect(() => { markMoviesSeen(); }, []);
   const run = useRunner();
   const [asking, setAsking] = useState(false);
   const [timeFor, setTimeFor] = useState(null);
@@ -275,6 +282,11 @@ function nextMovie(movies, me) {
   return open.find((m) => needsMyAnswer(m, me)) || open.filter((m) => m.status === 'accepted').sort((a, b) => (a.startAt || 0) - (b.startAt || 0))[0] || open[0];
 }
 
+// A red "New" on the home card until Movie Night is opened once on this phone.
+const NEW_KEY = 'maamoo.movieNightSeen.v2';
+const seenMovies = () => { try { return localStorage.getItem(NEW_KEY) === '1'; } catch { return true; } };
+const markMoviesSeen = () => { try { localStorage.setItem(NEW_KEY, '1'); } catch { /* private mode */ } };
+
 export function MovieHomeCard({ delay = 0 }) {
   const { couple, me, partner, movies, go, openMovie } = useMaamoo();
   const now = useNow(20000);
@@ -289,6 +301,7 @@ export function MovieHomeCard({ delay = 0 }) {
     <button className={`glass ${m && needsMyAnswer(m, me) ? 'glass-butter' : ''} movie-home pop-in`} style={{ animationDelay: `${delay}s` }} onClick={() => (m?.status === 'accepted' ? openMovie(m.id) : go('movies'))}>
       <span className="action-ic"><Clapperboard size={18} /></span>
       <span className="grow"><strong>Movie Night</strong><span className="small muted">{line}</span></span>
+      {!seenMovies() ? <span className="new-badge">New</span> : null}
     </button>
   );
 }

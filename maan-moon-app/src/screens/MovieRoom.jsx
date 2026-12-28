@@ -281,15 +281,15 @@ export default function MovieRoom({ movie, onBack }) {
         onSend={(text, t) => addNote(couple.id, movie.id, me, uid, { kind: 'comment', text, t })}
         onDelete={(id) => run(() => deleteNote(couple.id, movie.id, id))} />
 
-      {live && movie.play ? <button className="link" onClick={() => setSheet('end')}>Padam mudichachu</button> : null}
+      {movie.play ? <Button variant="danger-ghost" onClick={() => setSheet('end')}>{movie.mode === 'upload' ? '⏹ Live stop' : 'Padam mudichachu'}</Button> : null}
 
       <Sheet open={sheet === 'rate'} onClose={() => setSheet(null)} title="Speed (rendu perukum)">
         <div className="choices">{RATES.map((r) => <button key={r} className={`chip ${r === target.rate ? 'active' : ''}`} onClick={() => { command({ rate: r }); setSheet(null); }}>{r}x</button>)}</div>
       </Sheet>
       {sheet === 'goto' ? <GoTo onClose={() => setSheet(null)} onGo={(pos) => command({ pos })} /> : null}
-      <Sheet open={sheet === 'end'} onClose={() => setSheet(null)} title="Padam mudicha?">
-        <p className="muted small">Rendu perukum Movie Night mudiyum. Comments irukum.</p>
-        <Button onClick={() => { setSheet(null); run(() => finish(over ? 0 : target.pos)); }}>Aama, mudichachu</Button>
+      <Sheet open={sheet === 'end'} onClose={() => setSheet(null)} title={movie.mode === 'upload' ? 'Live stop pannanuma?' : 'Padam mudicha?'}>
+        <p className="muted small">{movie.mode === 'upload' ? 'Rendu perukum nikkum. Video list la irukum, apram thirumba paakalam.' : 'Rendu perukum Movie Night mudiyum. Comments irukum.'}</p>
+        <Button variant={movie.mode === 'upload' ? 'danger' : 'primary'} onClick={() => { setSheet(null); run(() => finish(over ? 0 : target.pos)); }}>{movie.mode === 'upload' ? 'Aama, stop' : 'Aama, mudichachu'}</Button>
       </Sheet>
     </div>
   );

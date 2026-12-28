@@ -455,6 +455,7 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 /* ---------- Movie Night ---------- */
 .movie-home { display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%; text-align: left; color: inherit; }
 .movie-home .grow { display: flex; flex-direction: column; }
+.new-badge { background: var(--danger); color: #fff; font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px; letter-spacing: .02em; }
 .movie-past { border: 0; background: none; padding: 0; text-align: left; display: flex; flex-direction: column; }
 .movie-banner {
   position: fixed; z-index: 21; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 22px + var(--safe-b));
