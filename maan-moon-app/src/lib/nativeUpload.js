@@ -63,8 +63,14 @@ export async function pickNativeVideo() {
 
 async function finish(job, ok, error) {
   if (ok) {
+    // Clear the progress only after the video is saved, or the card shows "failed" for a moment.
+    try {
+      if (!await saveVideo(job.coupleId, job.movieId, { size: job.size, at: Date.now() })) await removeVideo(job.coupleId, job.movieId);
+    } catch (err) {
+      setJob(job.movieId, { task: null, error: 'Upload stopped. Try again.' });
+      throw err;
+    }
     clearJob(job.movieId);
-    if (!await saveVideo(job.coupleId, job.movieId, { size: job.size, at: Date.now() })) await removeVideo(job.coupleId, job.movieId);
     saveViewer(job.coupleId, job.movieId, job.me, { uploadPct: 100, away: true }).catch(() => {});
   } else {
     setJob(job.movieId, { task: null, error: error || 'Upload stopped. Try again.' });
