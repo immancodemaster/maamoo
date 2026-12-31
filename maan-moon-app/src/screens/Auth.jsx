@@ -182,7 +182,7 @@ export function PairScreen({ roomGone }) {
 
   async function create() {
     setBusy(true);
-    try { await createCouple(authUser, userDoc, relation); } catch (err) { toast(err.message, 'error'); setBusy(false); }
+    try { await createCouple(authUser, userDoc, relation); clearInvite(); } catch (err) { toast(err.message, 'error'); setBusy(false); }
   }
   async function join(e) {
     e.preventDefault();
