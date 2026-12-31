@@ -8,7 +8,7 @@ import { Button, Glass, Pill, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx'
 import DateDeck from './DateDeck.jsx';
 
 // The one Home card that changes every day: a question most days, a thank-you on
-// Wednesday and Sunday, plus this week's date deck. Your partner's answer stays
+// Wednesday and Sunday. Your partner's answer stays
 // hidden until you answer too, and days you both answer build the together streak.
 export default function DailyQuestion({ delay = 0 }) {
   const { couple, me, partner, actions } = useMaamoo();
@@ -70,8 +70,6 @@ export default function DailyQuestion({ delay = 0 }) {
       )}
       {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} day{Math.max(streak.best, streak.count) === 1 ? '' : 's'}</p>}
 
-      <DateDeck useLocalized={useLocalized} chatStyle={style} />
-
       <Sheet open={packOpen} onClose={() => setPackOpen(false)} title="Question pack">
         <div className="stack">
           <p className="muted small">Rendu perukkum ore pack. {answers[me] || answers[partner] ? 'Innaiku question maaraadhu, naalaila irundhu pudhu pack.' : 'Maathina innaike pudhu question varum.'}</p>
@@ -85,6 +83,12 @@ export default function DailyQuestion({ delay = 0 }) {
       </Sheet>
     </Glass>
   );
+}
+
+// This week's date deck, as its own card on Home.
+export function DateDeckCard() {
+  const { couple, me } = useMaamoo();
+  return <Glass className="card daily-q"><DateDeck useLocalized={useLocalized} chatStyle={effectiveChatStyle(couple.profiles[me])} /></Glass>;
 }
 
 // Show the line in the person's chat style; keep the original until (or if) that fails.

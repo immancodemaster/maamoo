@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Send, Wand2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { readyPickup } from '../lib/readyLines.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 
 export default function Pickup({ onBack }) {
-  const { couple, me, partner, actions, toast } = useMaamoo();
+  const { couple, me, partner, actions } = useMaamoo();
   const run = useRunner();
   const [type, setType] = useState('question');
   const [text, setText] = useState('');
@@ -17,9 +18,12 @@ export default function Pickup({ onBack }) {
 
   async function ai() {
     setAiBusy(true);
-    try { setText((await (await import('../lib/ai.js')).suggestPickup(mode, nameOf(couple, me), nameOf(couple, partner), effectiveChatStyle(couple.profiles[me]))).slice(0, 200)); setType('quote'); }
-    catch (err) { toast(err.message, 'error'); }
-    finally { setAiBusy(false); }
+    let line = '';
+    try { line = (await (await import('../lib/ai.js')).suggestPickup(mode, nameOf(couple, me), nameOf(couple, partner), effectiveChatStyle(couple.profiles[me]))).slice(0, 200); }
+    catch { /* ready-made below */ }
+    setText(line || readyPickup(mode, text));
+    setType('quote');
+    setAiBusy(false);
   }
 
   async function send(e) {
@@ -37,10 +41,10 @@ export default function Pickup({ onBack }) {
           <Field label={type === 'question' ? 'Question' : 'Line'}><textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder={type === 'question' ? 'Are you a Wi-Fi signal?' : 'Nee illama en phone battery kooda charge aagala.'} required /></Field>
           {type === 'question' ? <Field label="Punchline" hint="revealed when they tap"><input value={punchline} onChange={(e) => setPunchline(e.target.value)} maxLength={200} placeholder="Because I'm feeling a connection." /></Field> : null}
           <div className="ai-row">
-            <select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="AI style">
+            <select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Line style">
               <option value="filmy">Filmy</option><option value="cute">Cute</option><option value="flirty">Flirty</option><option value="savage">Savage</option><option value="tanglish">Tanglish</option><option value="tamil">Tamil</option>
             </select>
-            <Button type="button" variant="ghost" onClick={ai} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Writing…' : 'AI line'}</Button>
+            <Button type="button" variant="ghost" onClick={ai} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Writing…' : 'Line sollu'}</Button>
           </div>
           <Button type="submit" disabled={!text.trim()}><Send size={16} /> Send</Button>
         </form>

@@ -79,5 +79,7 @@ export function deckState(couple, week, pack) {
   const cards = saved.length === 3 ? saved : weekCards(week, settings);
   const picks = w.picks || {};
   const chosen = picks.partnerA && picks.partnerA === picks.partnerB ? cardById(picks.partnerA) : null;
-  return { cards, picks, chosen, settings, done: { partnerA: Boolean(w.partnerA), partnerB: Boolean(w.partnerB) } };
+  // Marks without picks are from the old weekly challenge, not from a date.
+  const marked = (slot) => Boolean(w.picks && w[slot]);
+  return { cards, picks, chosen, settings, done: { partnerA: marked('partnerA'), partnerB: marked('partnerB') } };
 }

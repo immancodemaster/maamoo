@@ -132,7 +132,7 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .icon-btn { position: relative; width: 44px; height: 44px; border-radius: 14px; border: 1px solid var(--glass-border); background: var(--glass); display: grid; place-items: center; color: var(--ink); flex: none; }
 .icon-btn.danger { color: var(--danger); background: none; border-color: transparent; }
 .icon-btn .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--rose); color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; }
-.link { border: 0; background: none; color: var(--muted); font-weight: 700; font-size: 14px; padding: 10px; display: inline-flex; align-items: center; gap: 6px; align-self: center; }
+.link { border: 0; background: none; min-height: 44px; color: var(--muted); font-weight: 700; font-size: 14px; padding: 10px; display: inline-flex; align-items: center; gap: 6px; align-self: center; }
 
 /* ---------- pills, chips, fields ---------- */
 .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(43, 35, 64, .08); white-space: nowrap; }
@@ -531,7 +531,7 @@ a.btn { text-decoration: none; }
 .info-body { line-height: 1.5; padding-bottom: 8px; }
 
 /* ---------- question packs, date deck, "Idhu venaam" ---------- */
-.pack-chip { align-self: flex-start; min-height: 36px; }
+.pack-chip { align-self: flex-start; min-height: 44px; }
 .template.picked { border: 2px solid var(--ink); }
 .center-row { justify-content: center; }
 .date-card { width: 100%; }
@@ -547,3 +547,17 @@ a.btn { text-decoration: none; }
 .menu-row .grow, .notif-btn .grow { display: flex; flex-direction: column; }
 .notif-btn { min-height: 44px; }
 .glass-chip { min-height: 44px; }
+
+/* ---------- simpler Home: one thing now, the rest one line each ---------- */
+.fold { border-bottom: 1px solid rgba(43, 35, 64, .08); }
+.fold:last-child { border-bottom: 0; }
+.fold .menu-row { border-bottom: 0; min-height: 56px; }
+.fold .menu-row .grow { min-width: 0; }
+.fold .menu-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-emoji { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.fold-body { padding: 4px 0 14px; }
+.fold-body .daily-q { background: none; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
+.fold-body .tile:last-child:nth-child(odd) { grid-column: span 2; }
+.flip { transform: rotate(180deg); }
+.now-card { display: flex; flex-direction: row; align-items: center; gap: 12px; }
+.now-emoji { font-size: 30px; }

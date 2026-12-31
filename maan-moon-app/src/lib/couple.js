@@ -577,7 +577,7 @@ export function makeActions(coupleId, me, store = null) {
       const { cards, picks, chosen } = deckState(c, week, packFor(c));
       if (chosen || picks[me] === cardId || !cards.some((x) => x.id === cardId)) return c;
       const card = cards.find((x) => x.id === cardId);
-      const next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, cards: cards.map((x) => x.id), picks: { ...picks, [me]: cardId } } } };
+      const next = { ...c, weekly: { ...c.weekly, [week]: { ...(cur.picks ? cur : {}), cards: cards.map((x) => x.id), picks: { ...picks, [me]: cardId } } } };
       if (picks[partner] === cardId) {
         return notice(next, { title: 'Date fix aachu! 🎉', message: `Indha vaaram: ${card.emoji} ${card.title}`, target: partner, type: 'date' });
       }

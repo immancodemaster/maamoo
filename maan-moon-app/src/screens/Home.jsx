@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Bell, Gamepad2, MessageCircleHeart, PenLine, Plus, ShoppingCart } from 'lucide-react';
-import { currentStreak, isActivePunishment, levelInfo, nameOf } from '../lib/couple.js';
+import { Bell, ChevronDown, Gamepad2, MessageCircleHeart, PenLine, Plus, ShoppingCart } from 'lucide-react';
+import { currentStreak, isActivePunishment, levelInfo, localDay, nameOf, weekOf } from '../lib/couple.js';
 import { Avatar, Button, Coin, DeerMoon, Flame, Glass, Heart, IconButton, isOnline, presenceText, Sheet, timeAgo, useMaamoo, useRunner, Wordmark, XPBar } from '../ui/kit.jsx';
 import { bondTitle, relationInfo } from '../lib/relations.js';
 import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
-import DailyQuestion from './DailyQuestion.jsx';
+import DailyQuestion, { DateDeckCard } from './DailyQuestion.jsx';
+import { deckState } from '../lib/dateDeck.js';
+import { packFor } from '../lib/questionPacks.js';
+import { isOpen, needsMyAnswer } from '../lib/movies.js';
 import PingStrip from './PingStrip.jsx';
 import { MovieHomeCard } from './Movies.jsx';
 import { DareCard, MoonCard } from './Snaps.jsx';
@@ -13,8 +16,23 @@ import { InfoTip } from '../ui/InfoTip.jsx';
 
 const WEEK = 7 * 86400000;
 
+// One quiet line on Home that opens its full card.
+function Fold({ emoji, title, status, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="fold">
+      <button type="button" className="menu-row" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="fold-emoji" aria-hidden="true">{emoji}</span>
+        <span className="grow"><strong>{title}</strong><span className="muted small">{status}</span></span>
+        <ChevronDown size={18} className={`muted ${open ? 'flip' : ''}`} />
+      </button>
+      {open ? <div className="fold-body">{children}</div> : null}
+    </div>
+  );
+}
+
 export default function Home() {
-  const { couple, me, partner, actions, go, unread } = useMaamoo();
+  const { couple, me, partner, actions, go, unread, movies } = useMaamoo();
   const run = useRunner();
   const [composeOpen, setComposeOpen] = useState(false);
   const [fightFor, setFightFor] = useState(null);
@@ -40,10 +58,20 @@ export default function Home() {
   const proposal = couple.proposals.find((p) => p.proposedFor === me && p.status === 'pending');
   const partnerNote = couple.loveNotes?.[partner];
   const freshNote = partnerNote?.text && !partnerNote.seen;
-  const segments = Math.min(5, stats.active);
   const myRel = relationInfo(couple.profiles[me]?.relation);
-  const theirRel = relationInfo(couple.profiles[partner]?.relation);
   const bond = bondTitle(couple.profiles[me]?.relation, couple.profiles[partner]?.relation);
+
+  // The one thing to do now. Everything else stays a single line under "Innum irukku".
+  const day = localDay();
+  const answers = couple.dailyQ?.[day] || {};
+  const movieAsk = movies.some((m) => needsMyAnswer(m, me));
+  const movieOn = movies.some(isOpen);
+  const [askAtOpen] = useState(!answers[me]); // keeps the card up after answering, so their reply can be read
+  const main = proposal ? 'case' : freshNote ? 'note' : movieAsk ? 'movie' : stats.toReview ? 'review' : !answers[me] || askAtOpen ? 'question' : stats.active ? 'thandanai' : 'done';
+  const deck = deckState(couple, weekOf(day), packFor(couple));
+  const dateStatus = deck.chosen ? (deck.done[me] ? 'Neenga mudichaachu ✅' : `${deck.chosen.emoji} ${deck.chosen.title}`) : deck.picks[me] ? `Waiting for ${nameOf(couple, partner)}` : deck.picks[partner] ? `${nameOf(couple, partner)} picked!` : 'Onnu pick pannunga';
+  const questionStatus = answers[me] ? (answers[partner] ? 'Both answered' : `Waiting for ${nameOf(couple, partner)}`) : answers[partner] ? `${nameOf(couple, partner)} answered!` : 'Innum badhil sollala';
+  const dareDone = couple.dareDone?.[me]?.day === day;
 
   const loveNote = (
     <Glass className="note-card" delay={freshNote ? 0.1 : 0.4}>
@@ -78,15 +106,10 @@ export default function Home() {
           <PingStrip />
           <button className="chip glass-chip" onClick={() => go('settings')} aria-label="Change what they are to you">{myRel ? <>{bond.emoji} {bond.title}</> : <>Set what {nameOf(couple, partner)} is to you</>}</button>
         </div>
-        {myRel || theirRel ? (
-          <p className="muted small">
-            {myRel ? <>{nameOf(couple, partner)} is your <b>{myRel.emoji} {myRel.label}</b></> : null}{myRel && theirRel ? ' · ' : ''}
-            {theirRel ? <>you are their <b>{theirRel.emoji} {theirRel.label}</b></> : null}
-          </p>
-        ) : null}
       </section>
 
-      {proposal ? (
+      <h2 className="section-title">Innaiku idhu pannunga</h2>
+      {main === 'case' ? (
         <div className={`glass glass-ink tile-wide proposal-hero pop-in ${shakeId === proposal.id ? 'anim-shake' : ''}`} style={{ animationDelay: '.08s' }}>
           <div className="row between small"><span className="row tight"><span className="new-badge anim-wiggle">NEW</span>Case · {nameOf(couple, proposal.proposedBy)}</span><span>{timeAgo(proposal.createdAt)}</span></div>
           <h3>{proposal.crimeName}</h3>
@@ -98,15 +121,12 @@ export default function Home() {
         </div>
       ) : null}
 
-      {freshNote ? loveNote : null}
-
-      <Glass className="xp-card" delay={0.12}>
-        <div className="row between">
-          <span className="row tight"><span className="lv">LV {lvl.level}</span><strong>{lvl.title}</strong></span>
-          <span className="muted small">{lvl.inLevel} / 200 XP</span>
-        </div>
-        <XPBar pct={lvl.pct} />
-      </Glass>
+      {main === 'note' ? loveNote : null}
+      {main === 'movie' ? <MovieHomeCard delay={0.08} /> : null}
+      {main === 'review' ? <NowCard emoji="🧐" title={`${stats.toReview} thandanai check pannunga`} text={`${nameOf(couple, partner)} mudichitten nu sollraanga.`} button="Check pannu" onClick={() => go('punishments', 'review')} /> : null}
+      {main === 'question' ? <DailyQuestion delay={0.08} /> : null}
+      {main === 'thandanai' ? <NowCard emoji="🎁" title={`${stats.active} thandanai pending`} text="Mudichitu 'I did it' click pannunga." button="Paaru" onClick={() => go('punishments', 'mine')} /> : null}
+      {main === 'done' ? <NowCard emoji="🎉" title="Innaiku ellaam mudichaachu" text={`${nameOf(couple, partner)} kooda oru game aadalaama?`} button="Play a game" onClick={() => go('games')} /> : null}
 
       <div className="bento">
         <button className="glass glass-lilac action pop-in" style={{ animationDelay: '.42s' }} onClick={() => setComposeOpen(true)}><span className="action-ic"><Plus size={18} /></span>Case போடு</button>
@@ -115,49 +135,33 @@ export default function Home() {
         <button className="glass action pop-in" style={{ animationDelay: '.54s' }} onClick={() => go('pickup')}><span className="action-ic"><MessageCircleHeart size={18} /></span>Pick-up lines</button>
       </div>
 
-      <DailyQuestion delay={0.16} />
-      <MoonCard delay={0.14} onOpen={() => go('snaps')} />
-      <DareCard delay={0.15} onSnap={(kind) => go('snaps', kind)} />
-      <MovieHomeCard delay={0.155} />
-
-      <div className="bento">
-        <button className="glass glass-rose tile tile-crime pop-in" style={{ animationDelay: '.18s' }} onClick={() => go('punishments', 'mine')}>
-          <Heart size={14} color="#fff" className="float-heart h1" />
-          <Heart size={11} color="#fff" className="float-heart h2" />
-          <Heart size={9} color="#fff" className="float-heart h3" />
-          <span className="tile-label">Active cases</span>
-          <span>
-            <span className={`big-num ${stats.active ? 'anim-beat' : ''}`}>{stats.active}</span>
-            <span className="tile-sub">{stats.active ? `${stats.thisWeek} logged this week` : 'All clear 😇'} · {nameOf(couple, partner)}: {stats.partnerActive}</span>
-            <span className="segments" aria-hidden="true">
-              {[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < segments ? 'on' : ''} style={{ animationDelay: `${0.5 + i * 0.12}s` }} />)}
-            </span>
-          </span>
-        </button>
-        <button className="glass tile pop-in" style={{ animationDelay: '.24s' }} onClick={() => go('punishments', 'review')}>
-          <span className="tile-label muted">To review</span>
-          <span className="mid-num anim-bob">{stats.toReview}</span>
-          <span className="tile-sub muted">{stats.whenWeMeet} when-we-meet</span>
-        </button>
-        <button className="glass glass-butter tile pop-in" style={{ animationDelay: '.3s' }} onClick={() => go('punishments')}>
-          <span className="tile-label">Escape pass</span>
-          <span className="row tight"><span className="mid-num">{couple.bonus[me] ? `+${couple.bonus[me]}` : 0}</span><Coin /></span>
-          <span className="tile-sub">1 pass = 1 thandanai skip</span>
-        </button>
-      </div>
-
-      {freshNote ? null : loveNote}
-
-      {couple.activities.length ? (
-        <Glass className="activity" delay={0.64}>
-          <h2 className="section-title">Recent activity</h2>
-          <ul>
-            {couple.activities.slice(0, 5).map((a) => (
-              <li key={a.id}><Avatar name={nameOf(couple, a.actor)} tone={a.actor === me ? 'ink' : 'rose'} size={26} /><span className="grow">{a.text}</span><span className="muted small">{timeAgo(a.createdAt)}</span></li>
-            ))}
-          </ul>
-        </Glass>
-      ) : null}
+      {movieOn && main !== 'movie' ? <MovieHomeCard delay={0.12} /> : null}
+      <h2 className="section-title">Innum irukku</h2>
+      <Glass className="menu-list" delay={0.2}>
+        {main === 'question' ? null : <Fold emoji="💭" title="Question of the day" status={questionStatus}><DailyQuestion /></Fold>}
+        <Fold emoji="🃏" title="Indha vaara date" status={dateStatus}><DateDeckCard /></Fold>
+        <Fold emoji="🎲" title="Daily dare" status={dareDone ? 'Mudichaachu ✅' : 'Dhinamum oru surprise'}><DareCard onSnap={(kind) => go('snaps', kind)} /></Fold>
+        <Fold emoji="🌙" title="Moon streak" status="Rendu perum daily snap podunga"><MoonCard onOpen={() => go('snaps')} /></Fold>
+        {movieOn ? null : <Fold emoji="🍿" title="Movie Night" status="Onnaa padam paarunga"><MovieHomeCard /></Fold>}
+        <Fold emoji="⚖️" title="Thandanai, passes" status={`${stats.active} pending · ${stats.toReview} to review · ${couple.bonus[me] || 0} pass`}>
+          <div className="bento">
+            <button className="glass glass-rose tile" onClick={() => go('punishments', 'mine')}><span className="tile-label">Active cases</span><span className="mid-num">{stats.active}</span><span className="tile-sub">{nameOf(couple, partner)}: {stats.partnerActive}</span></button>
+            <button className="glass tile" onClick={() => go('punishments', 'review')}><span className="tile-label muted">To review</span><span className="mid-num">{stats.toReview}</span><span className="tile-sub muted">{stats.whenWeMeet} when-we-meet</span></button>
+            <button className="glass glass-butter tile" onClick={() => go('punishments')}><span className="tile-label">Escape pass</span><span className="row tight"><span className="mid-num">{couple.bonus[me] || 0}</span><Coin /></span><span className="tile-sub">1 pass = 1 thandanai skip</span></button>
+          </div>
+        </Fold>
+        {main === 'note' ? null : <Fold emoji="💌" title="Love notes" status={freshNote ? `${nameOf(couple, partner)} left you a love note!` : 'Oru secret note ezhudhunga'}>{loveNote}</Fold>}
+        <Fold emoji="⭐" title={`Level ${lvl.level} · ${lvl.title}`} status={`${lvl.inLevel} / 200 XP`}><XPBar pct={lvl.pct} /></Fold>
+        {couple.activities.length ? (
+          <Fold emoji="🕘" title="Recent activity" status={couple.activities[0].text}>
+            <div className="activity"><ul>
+              {couple.activities.slice(0, 5).map((a) => (
+                <li key={a.id}><Avatar name={nameOf(couple, a.actor)} tone={a.actor === me ? 'ink' : 'rose'} size={26} /><span className="grow">{a.text}</span><span className="muted small">{timeAgo(a.createdAt)}</span></li>
+              ))}
+            </ul></div>
+          </Fold>
+        ) : null}
+      </Glass>
 
       <Sheet open={composeOpen} onClose={() => setComposeOpen(false)} title={`${nameOf(couple, partner)} mela Case போடு`}>
         <ComposeProposal onDone={() => setComposeOpen(false)} />
@@ -175,5 +179,15 @@ export default function Home() {
         {partnerNote?.text ? <p className="love-note">{partnerNote.text}</p> : <p className="muted">No note yet. Drop a hint 😉</p>}
       </Sheet>
     </div>
+  );
+}
+
+function NowCard({ emoji, title, text, button, onClick }) {
+  return (
+    <Glass className="card now-card" delay={0.08}>
+      <span className="now-emoji" aria-hidden="true">{emoji}</span>
+      <div className="grow"><strong>{title}</strong><p className="muted small">{text}</p></div>
+      <Button className="sm" onClick={onClick}>{button}</Button>
+    </Glass>
   );
 }

@@ -26,6 +26,8 @@ export function UploadBox({ movie }) {
 
   if (!mine) return <p className="small">{nameOf(couple, movie.createdBy)} will upload the video{theirs?.uploadPct ? ` · ${theirs.uploadPct}%` : '…'}</p>;
   if (job && !job.error) return <UploadProgress movieId={movie.id} job={job} />;
+  // Just added: the upload is about to start, so nothing has failed yet.
+  if (!job && Date.now() - movie.createdAt < 15000) return <p className="small muted" role="status">Getting ready…</p>;
   const pick = (file) => { if (file) uploadFor(couple.id, movie.id, me, file).catch((err) => toast(err.message, 'error')); };
   return (
     <div className="movie-upload">
