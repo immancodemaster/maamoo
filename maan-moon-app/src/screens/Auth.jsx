@@ -298,6 +298,11 @@ export function WaitingForPartner({ couple }) {
   const code = couple.inviteCode;
   const rel = relationInfo(couple.profiles.partnerA?.relation);
   const shareText = inviteText(code, rel?.emoji);
+  const [cancelOpen, setCancelOpen] = useState(false);
+
+  async function cancelRoom() {
+    try { await unpairAndDeleteRoom(authUser.uid, couple); } catch (err) { toast(friendlyAuthError(err), 'error'); }
+  }
 
   async function share() {
     try {
@@ -327,7 +332,12 @@ export function WaitingForPartner({ couple }) {
       </Glass>
       <p className="muted small center">This screen opens your room automatically when they join.</p>
       <TryDemoCard delay={0.16} />
-      <button className="link" onClick={async () => { await unpairAndDeleteRoom(authUser.uid, couple); }}>Cancel and delete this room</button>
+      <button className="link" onClick={() => setCancelOpen(true)}>Cancel and delete this room</button>
+      <Sheet open={cancelOpen} onClose={() => setCancelOpen(false)} title="Delete this room?">
+        <p>Invite code {code} stops working. If you already sent it, they can't join with it.</p>
+        <Button variant="danger" busyText="Deleting…" onClick={cancelRoom}>Yes, delete room</Button>
+        <Button variant="ghost" onClick={() => setCancelOpen(false)}>Keep room</Button>
+      </Sheet>
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
       <DeleteAccountLink couple={couple} />
     </div>

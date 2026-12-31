@@ -3,7 +3,7 @@
 :root {
   --ink: #2b2340;
   --ink-2: #3a3054;
-  --muted: #6e6782;
+  --muted: #524b68; /* 4.5:1 even on the pink blob */
   --bg: #efeaf7;
   --rose: #cf3566; /* every accent passes 4.5:1 with white text */
   --rose-glow: rgba(207, 53, 102, .28);
@@ -84,7 +84,7 @@ code { background: rgba(43, 35, 64, .08); padding: 1px 6px; border-radius: 6px; 
   position: relative; border-radius: var(--radius); background: var(--glass); border: 1px solid var(--glass-border);
   box-shadow: var(--shadow); /* no blur here: the blobs behind are already soft, and 20+ blurred cards make scrolling heavy */
 }
-.glass-rose { background: color-mix(in srgb, var(--accent) 84%, transparent); border-color: rgba(255, 255, 255, .45); color: #fff; box-shadow: 0 10px 30px var(--accent-glow); }
+.glass-rose { background: var(--accent); /* solid: see-through rose drops white text below 4.5:1 */ border-color: rgba(255, 255, 255, .45); color: #fff; box-shadow: 0 10px 30px var(--accent-glow); }
 .glass-ink { background: rgba(43, 35, 64, .82); border-color: rgba(255, 255, 255, .22); color: #fff; box-shadow: 0 12px 30px rgba(43, 35, 64, .25); }
 .glass-butter { background: rgba(251, 232, 176, .62); }
 .glass-lilac { background: rgba(220, 214, 247, .58); }
@@ -98,7 +98,8 @@ h2 { font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
 h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .section-title { font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
 .muted { color: var(--muted); }
-.glass-rose .muted, .glass-ink .muted { color: rgba(255, 255, 255, .75); }
+.glass-ink .muted { color: rgba(255, 255, 255, .75); }
+.glass-rose .muted { color: #fff; }
 .small { font-size: 13px; }
 .tiny { font-size: 12.5px; }
 .center { text-align: center; }
@@ -119,7 +120,8 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 /* ---------- buttons ---------- */
 .btn { border: 0; min-height: 46px; padding: 0 18px; border-radius: 15px; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s, filter .2s, opacity .2s; }
 .btn:active { transform: scale(.95); }
-.btn:disabled { background: rgba(43, 35, 64, .1); color: #675f7d; border-color: transparent; box-shadow: none; cursor: not-allowed; transform: none; }
+.btn:disabled:not([aria-busy]) { background: rgba(43, 35, 64, .1); color: #675f7d; border-color: transparent; box-shadow: none; cursor: not-allowed; transform: none; }
+.btn[aria-busy] { cursor: progress; transform: none; } /* keeps its colour, so "Anuppudhu…" stays readable on dark cards */
 .btn svg { flex: none; }
 .btn.sm { min-height: 44px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
 .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 8px 20px var(--accent-glow); }
@@ -150,7 +152,7 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--muted); }
 .check input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--accent); }
 .segmented { display: flex; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(43, 35, 64, .07); }
-.segmented button { flex: 1; border: 0; background: none; padding: 10px 6px; border-radius: 12px; font-weight: 800; font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; transition: background .2s, color .2s; }
+.segmented button { flex: 1; border: 0; background: none; padding: 10px 6px; border-radius: 12px; font-weight: 800; font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; transition: background .2s, color .2s; }
 .segmented button.active { background: #fff; color: var(--ink); box-shadow: 0 4px 12px rgba(43, 35, 64, .1); }
 .seg-badge { background: var(--rose); color: #fff; border-radius: 9px; font-size: 10px; min-width: 18px; height: 18px; display: grid; place-items: center; padding: 0 4px; }
 .ai-row { display: flex; gap: 8px; }
@@ -218,6 +220,7 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .tile { border: 0; text-align: left; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; color: inherit; min-height: 96px; }
 .tile-crime { grid-row: span 2; justify-content: space-between; overflow: hidden; min-height: 168px; color: #fff; }
+.tile.glass-rose { color: #fff; }
 .tile-label { font-size: 13px; font-weight: 800; }
 .tile-sub { display: block; font-size: 12px; font-weight: 700; margin-top: 2px; }
 .glass-butter .tile-label, .glass-butter .tile-sub { color: var(--butter-ink); }
@@ -322,7 +325,6 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .more-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .more-tile { border: 1px solid var(--glass-border); padding: 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; min-height: 128px; border-radius: 22px; }
 .more-tile.glass-rose { color: #fff; }
-.more-tile.glass-rose .muted { color: rgba(255, 255, 255, .8); }
 .tile-badge { position: absolute; top: 10px; right: 10px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 11px; display: grid; place-items: center; padding: 0 5px; }
 .leader { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; }
 .more-mini { border: 1px solid var(--glass-border); min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 14px; border-radius: 16px; text-decoration: none; color: var(--ink); }
@@ -330,6 +332,7 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 /* ---------- sheet, toast, confetti, overlays ---------- */
 .sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(43, 35, 64, .35); backdrop-filter: blur(4px); display: flex; align-items: flex-end; justify-content: center; animation: fade .2s ease-out; }
 .sheet { width: min(480px, 100%); max-height: 88dvh; overflow-y: auto; background: rgba(250, 248, 253, .96); border-radius: 26px 26px 0 0; padding: 8px 18px calc(22px + var(--safe-b)); box-shadow: 0 -10px 40px rgba(43, 35, 64, .2); animation: slideup .32s cubic-bezier(.2, 1.2, .4, 1); }
+.sheet:focus { outline: none; }
 .sheet-grip { width: 42px; height: 5px; border-radius: 3px; background: rgba(43, 35, 64, .18); margin: 4px auto 8px; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
 .sheet-body { display: flex; flex-direction: column; gap: 12px; }

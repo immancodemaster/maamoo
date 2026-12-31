@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronDown, Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
@@ -48,10 +48,15 @@ export default function Proposals() {
   );
 }
 
+// A half-typed case survives closing the sheet (kept in memory, one per room and person).
+const drafts = new Map();
+
 export function ComposeProposal({ onDone }) {
   const { couple, me, partner, actions, toast } = useMaamoo();
   const run = useRunner();
-  const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
+  const draftKey = `${couple.id}:${me}`;
+  const [form, setForm] = useState(() => drafts.get(draftKey) || { crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
+  useEffect(() => { drafts.set(draftKey, form); }, [draftKey, form]);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMode, setAiMode] = useState('funny');
   const [more, setMore] = useState(false);
@@ -80,7 +85,7 @@ export function ComposeProposal({ onDone }) {
       crimeName: form.crimeName.trim().slice(0, 60), rule: (form.rule.trim() || `Inime idhu koodaadhu: ${form.crimeName.trim()}`).slice(0, 200),
       punishment: form.punishment.trim().slice(0, 200), punishmentType: form.punishmentType, severity: form.severity
     }), { ok: 'Proposal sent', xp: 5 });
-    if (ok) onDone?.();
+    if (ok) { drafts.delete(draftKey); onDone?.(); }
   }
 
   return (
@@ -150,7 +155,7 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
 
       {isReceiver && p.status === 'pending' ? (
         <div className="row">
-          <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept</Button>
+          <Button className="grow" busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept</Button>
           <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Play to escape</Button>
         </div>
       ) : null}
@@ -166,8 +171,8 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
           <strong>🏆 You won! Choose the twist:</strong>
           <Field label="Thandanai maathu"><input value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={200} /></Field>
           <div className="row wrap">
-            <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept original</Button>
-            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Maathi accept panniteenga. Thandanai list-la irukku', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
+            <Button className="grow" busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept original</Button>
+            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Maathi accept panniteenga. Thandanai list-la irukku', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
             <Button variant="danger" className="grow" onClick={() => run(() => actions.denyProposal(p.id), { ok: 'Denied with dramatic dignity' })}>Deny</Button>
           </div>
         </div>

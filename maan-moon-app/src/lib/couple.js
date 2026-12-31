@@ -295,8 +295,14 @@ export function finalizeCouple(next) {
   return trim({ ...next, stats: bumpStreak(next.stats) });
 }
 
+const NO_NET = 'Net illa. Net vandhadhum thirumba try pannunga.';
+// Firestore's own words for "could not reach the server".
+const netProblem = (error) => error?.code === 'unavailable' || /connection failed|client is offline/i.test(error?.message || '');
+
 async function mutate(coupleId, producer) {
   if (!db) throw new Error('Firebase is not configured.');
+  // A write to the room needs the server. Say so now instead of after ~10 s of retries.
+  if (globalThis.navigator?.onLine === false) throw new Error(NO_NET);
   const ref = doc(db, 'couples', coupleId);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -308,7 +314,7 @@ async function mutate(coupleId, producer) {
     const finished = trim({ ...next, stats: bumpStreak(next.stats) });
     tx.set(ref, { ...finished, members: raw.members, slots: raw.slots, updatedAt: Date.now() });
     return true;
-  });
+  }).catch((error) => { throw netProblem(error) ? new Error(NO_NET) : error; });
 }
 
 // An accepted case is a rule for next time and a thandanai to do now.

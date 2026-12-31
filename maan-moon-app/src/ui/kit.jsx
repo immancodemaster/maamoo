@@ -101,14 +101,24 @@ export function Glass({ as: Tag = 'section', tone = '', className = '', delay = 
   );
 }
 
-export function Button({ variant = 'primary', className = '', children, onClick, ...rest }) {
+// busyText: while onClick's promise runs, the button locks and shows this instead.
+export function Button({ variant = 'primary', className = '', children, onClick, busyText, disabled, ...rest }) {
+  const [busy, setBusy] = useState(false);
+  async function press(e) {
+    buzz();
+    if (!busyText) { onClick?.(e); return; }
+    setBusy(true);
+    try { await onClick?.(e); } finally { setBusy(false); }
+  }
   return (
     <button
       className={`btn btn-${variant} ${className}`}
-      onClick={(e) => { buzz(); onClick?.(e); }}
+      onClick={press}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
       {...rest}
     >
-      {children}
+      {busy ? busyText : children}
     </button>
   );
 }
@@ -177,6 +187,14 @@ export function XPBar({ pct }) {
 
 // ---------- bottom sheet ----------
 export function Sheet({ open, onClose, title, children }) {
+  const sheetRef = useRef(null);
+  // Focus goes into the sheet, and back to the button that opened it.
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    if (!sheetRef.current?.contains(opener)) sheetRef.current?.focus();
+    return () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
+  }, [open]);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
@@ -186,7 +204,7 @@ export function Sheet({ open, onClose, title, children }) {
   if (!open) return null;
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="sheet" ref={sheetRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" />
         <div className="sheet-head">
           <h2>{title}</h2>
