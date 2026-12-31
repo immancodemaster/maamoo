@@ -531,7 +531,7 @@ a.btn { text-decoration: none; }
 .info-body { line-height: 1.5; padding-bottom: 8px; }
 
 /* ---------- question packs, date deck, "Idhu venaam" ---------- */
-.pack-chip { align-self: flex-start; min-height: 36px; }
+.pack-chip { align-self: flex-start; min-height: 44px; }
 .template.picked { border: 2px solid var(--ink); }
 .center-row { justify-content: center; }
 .date-card { width: 100%; }

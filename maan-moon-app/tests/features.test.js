@@ -69,10 +69,19 @@ describe('date deck', () => {
     expect(await B.markDateDone()).toBe(false);
     expect([ref.c.stats.partnerA.xp, ref.c.stats.partnerB.xp]).toEqual([15, 15]);
   });
-  it('a week finished in the old app version does not break the deck', () => {
+  it('a week finished in the old app version still gets a full date', async () => {
+    const { ref, A, B } = room();
     const week = weekOf(localDay());
-    const c = { ...room().ref.c, weekly: { [week]: { partnerA: 1, partnerB: 2 } } };
-    expect(deckState(c, week, 'lovers').cards).toHaveLength(3);
+    ref.c = { ...ref.c, weekly: { [week]: { partnerA: 1, partnerB: 2 } } };
+    const { cards, done } = deckState(ref.c, week, 'lovers');
+    expect(cards).toHaveLength(3);
+    expect(done).toEqual({ partnerA: false, partnerB: false });
+    await A.pickDateCard(cards[0].id);
+    await B.pickDateCard(cards[0].id);
+    expect(deckState(ref.c, week, 'lovers').done).toEqual({ partnerA: false, partnerB: false });
+    await A.markDateDone();
+    await B.markDateDone();
+    expect([ref.c.stats.partnerA.xp, ref.c.stats.partnerB.xp]).toEqual([15, 15]);
   });
 });
 
