@@ -45,6 +45,11 @@ export default function Home() {
 
   const myXp = couple.stats[me]?.xp || 0;
   const lvl = levelInfo(myXp);
+  // Something of theirs that waits for me under "Namma neram".
+  const talkNow = couple.talks.find((t) => t.week === weekOf(localDay()));
+  const togetherTask = couple.news.some((n) => n.by === partner && !n.cheer) ? { part: 'news', emoji: '🎉', title: `${nameOf(couple, partner)}-ku nalla news!`, text: 'Vaa, celebrate pannalaam.' }
+    : talkNow?.answers[partner] && !talkNow.answers[me] ? { part: 'talk', emoji: '🫶', title: 'Vaara pechu', text: `${nameOf(couple, partner)} ezhudhitaanga.` }
+      : couple.movieTalks.some((t) => t.answers[partner] && !t.answers[me]) ? { part: 'talk', emoji: '🍿', title: 'Padam mudinja pechu', text: `${nameOf(couple, partner)} sollitaanga. Neenga?` } : null;
   const seenOff = couple.hideSeen[me] || couple.hideSeen[partner];
   const streak = currentStreak(couple.stats.streak);
 
@@ -70,7 +75,7 @@ export default function Home() {
   const movieAsk = movies.some((m) => needsMyAnswer(m, me));
   const movieOn = movies.some(isOpen);
   const [askAtOpen] = useState(!answers[me]); // keeps the card up after answering, so their reply can be read
-  const main = proposal ? 'case' : freshNote ? 'note' : movieAsk ? 'movie' : stats.toReview ? 'review' : !answers[me] || askAtOpen ? 'question' : stats.active ? 'thandanai' : 'done';
+  const main = proposal ? 'case' : freshNote ? 'note' : movieAsk ? 'movie' : stats.toReview ? 'review' : togetherTask ? 'together' : !answers[me] || askAtOpen ? 'question' : stats.active ? 'thandanai' : 'done';
   const deck = deckState(couple, weekOf(day), packFor(couple));
   const quest = openQuest(couple);
   const dateStatus = quest?.step ? `${quest.card.emoji} Quest odudhu` : quest?.plan && !quest.plan.ok && quest.plan.by !== me ? `${nameOf(couple, partner)} neram kekkuraanga` : deck.chosen ? (deck.done[me] ? 'Neenga mudichaachu ✅' : `${deck.chosen.emoji} ${deck.chosen.title}`) : deck.picks[me] ? `Waiting for ${nameOf(couple, partner)}` : deck.picks[partner] ? `${nameOf(couple, partner)} picked!` : 'Onnu pick pannunga';
@@ -119,7 +124,7 @@ export default function Home() {
           <h3>{proposal.crimeName}</h3>
           <p>Thandanai: {proposal.punishment}</p>
           <div className="row">
-            <Button className="grow pulse-ring" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
+            <Button className="grow pulse-ring" busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
             <Button variant="glass-dark" className="grow" onClick={() => { setShakeId(proposal.id); setTimeout(() => setShakeId(null), 600); setFightFor(proposal); }}>Play to escape</Button>
           </div>
         </div>
@@ -128,6 +133,7 @@ export default function Home() {
       {main === 'note' ? loveNote : null}
       {main === 'movie' ? <MovieHomeCard delay={0.08} /> : null}
       {main === 'review' ? <NowCard emoji="🧐" title={`${stats.toReview} thandanai check pannunga`} text={`${nameOf(couple, partner)} mudichitten nu sollraanga.`} button="Check pannu" onClick={() => go('punishments', 'review')} /> : null}
+      {main === 'together' ? <NowCard emoji={togetherTask.emoji} title={togetherTask.title} text={togetherTask.text} button="Paaru" onClick={() => go('together', togetherTask.part)} /> : null}
       {main === 'question' ? <DailyQuestion delay={0.08} /> : null}
       {main === 'thandanai' ? <NowCard emoji="🎁" title={`${stats.active} thandanai pending`} text="Mudichitu 'I did it' click pannunga." button="Paaru" onClick={() => go('punishments', 'mine')} /> : null}
       {main === 'done' ? <NowCard emoji="🎉" title="Innaiku ellaam mudichaachu" text={`${nameOf(couple, partner)} kooda oru game aadalaama?`} button="Play a game" onClick={() => go('games')} /> : null}
@@ -144,6 +150,10 @@ export default function Home() {
       <Glass className="menu-list" delay={0.2}>
         {main === 'question' ? null : <Fold emoji="💭" title="Question of the day" status={questionStatus}><DailyQuestion /></Fold>}
         <Fold emoji="🃏" title="Indha vaara date" status={dateStatus}><DateDeckCard /></Fold>
+        <button type="button" className="menu-row" onClick={() => go('together')}>
+          <span className="fold-emoji" aria-hidden="true">🫶</span>
+          <span className="grow"><strong>Namma neram</strong><span className="muted small">Vaara pechu, nalla news, pazhakkam</span></span>
+        </button>
         <Fold emoji="🎲" title="Daily dare" status={dareDone ? 'Mudichaachu ✅' : 'Dhinamum oru surprise'}><DareCard onSnap={(kind) => go('snaps', kind)} /></Fold>
         <Fold emoji="🌙" title="Moon streak" status="Rendu perum daily snap podunga"><MoonCard onOpen={() => go('snaps')} /></Fold>
         {movieOn ? null : <Fold emoji="🍿" title="Movie Night" status="Onnaa padam paarunga"><MovieHomeCard /></Fold>}

@@ -17,6 +17,7 @@ const phones = {
 export const pushOnNotice = onDocumentUpdated({ document: 'couples/{coupleId}', region: 'asia-south1', memory: '256MiB', maxInstances: 5 }, (event) =>
   sendPushes(event.data?.before.data(), event.data?.after.data(), {
     tokensOf: async (uid) => ((await user(uid).get()).data()?.pushTokens || []).slice(-10),
+    isQuiet: async (uid) => (await user(uid).get()).data()?.quietPush === true,
     ...phones
   }));
 

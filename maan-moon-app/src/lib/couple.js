@@ -4,6 +4,7 @@
 import { doc, onSnapshot, runTransaction, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { applyGameMove, createGame, getGameMeta, PROPOSAL_GAMES } from './games.js';
+import { addMovieTalk, tick, togetherActions } from './together.js';
 import { cleanLimits, limitHit, limitsOf } from './limits.js';
 import { isPack, packFor } from './questionPacks.js';
 import { cardById, DECK_BUDGETS, DECK_PLACES, deckState } from './dateDeck.js';
@@ -69,6 +70,13 @@ export function emptyCouple(uid, profile) {
     deck: {},
     quest: null,
     passport: [],
+    talks: [],
+    movieTalks: [],
+    news: [],
+    rituals: [],
+    songs: {},
+    home: {},
+    tally: {},
     shareBond: {},
     hideSeen: {},
     closed: null,
@@ -101,6 +109,13 @@ export function normalizeCouple(data = {}) {
     limits: data.limits || {},
     deck: data.deck || {},
     passport: data.passport || [],
+    talks: data.talks || [],
+    movieTalks: data.movieTalks || [],
+    news: data.news || [],
+    rituals: data.rituals || [],
+    songs: data.songs || {},
+    home: data.home || {},
+    tally: data.tally || {},
     shareBond: data.shareBond || {},
     hideSeen: data.hideSeen || {}
   };
@@ -131,19 +146,32 @@ export function localDay(ts = Date.now()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-// Streak as it stands today: a streak whose last active day is older than yesterday is broken (0).
+// ---------- Streak leave ----------
+// Every streak forgives LEAVES_PER_MONTH missed days a month. Used ones are kept on the streak: leave = { month, used }.
+export const LEAVES_PER_MONTH = 2;
+const dayNo = (day) => { const [y, m, d] = day.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); };
+export function leaveState(streak, today = localDay()) {
+  const month = today.slice(0, 7);
+  const used = streak?.leave?.month === month ? streak.leave.used : 0;
+  const left = Math.max(0, LEAVES_PER_MONTH - used);
+  const missed = streak?.lastDay ? Math.max(0, dayNo(today) - dayNo(streak.lastDay) - 1) : 0;
+  return { missed, left, covered: missed <= left, next: { month, used: used + missed } };
+}
+
+// Streak as it stands today: 0 once more days were missed than this month's leave covers.
 export function currentStreak(streak, now = Date.now()) {
   if (!streak?.lastDay) return 0;
-  return [localDay(now), localDay(now - 86400000)].includes(streak.lastDay) ? streak.count || 0 : 0;
+  return leaveState(streak, localDay(now)).covered ? streak.count || 0 : 0;
 }
 
 function bumpStreak(stats) {
   const today = localDay();
-  const yesterday = localDay(Date.now() - 86400000);
   const streak = stats.streak || { count: 0, lastDay: '' };
   if (streak.lastDay === today) return stats;
-  const count = streak.lastDay === yesterday ? streak.count + 1 : 1;
-  return { ...stats, streak: { count, lastDay: today, best: Math.max(count, streak.best || 0) } };
+  const leave = leaveState(streak, today);
+  const kept = Boolean(streak.lastDay) && leave.covered;
+  const count = kept ? streak.count + 1 : 1;
+  return { ...stats, streak: { count, lastDay: today, best: Math.max(count, streak.best || 0), leave: kept && leave.missed ? leave.next : streak.leave || null } };
 }
 
 // ---------- together streak (both answer the daily question) ----------
@@ -163,15 +191,17 @@ export function weekOf(day) {
 
 // The together streak as it stands today.
 // alive: last both-answered day is today or yesterday.
-// savable: exactly one day was missed and this week's freeze is unused, so answering today keeps it.
+// savable: days were missed, and this week's freeze (one day) or this month's leave covers them, so answering today keeps it.
 export function togetherStreak(qs, today = localDay()) {
   const count = qs?.count || 0;
   const freezeLeft = qs?.freezeWeek !== weekOf(today);
-  const base = { count: 0, best: qs?.best || 0, freezeLeft, doneToday: false, savable: false };
+  const leave = leaveState(qs, today);
+  const base = { count: 0, best: qs?.best || 0, freezeLeft, leaveLeft: leave.left, doneToday: false, savable: false };
   if (!qs?.lastDay || !count) return base;
   if (qs.lastDay === today) return { ...base, count, doneToday: true };
   if (qs.lastDay === shiftDay(today, -1)) return { ...base, count };
-  if (qs.lastDay === shiftDay(today, -2) && freezeLeft) return { ...base, count, savable: true };
+  if (qs.lastDay === shiftDay(today, -2) && freezeLeft) return { ...base, count, savable: true, by: 'freeze' };
+  if (leave.covered) return { ...base, count, savable: true, by: 'leave' };
   return base;
 }
 
@@ -179,10 +209,10 @@ export const MOON_CYCLE = 30;
 
 // ---------- moon streak ----------
 // moon = { posted: { partnerA: day, partnerB: day }, count, lastDay, best, fullMoons }
-// A day counts when both of you post a snap. Miss a day and it's amavasai (0).
+// A day counts when both of you post a snap. Miss more days than the month's leave and it's amavasai (0).
 export function moonState(moon, today = localDay()) {
   const count = moon?.count || 0;
-  const alive = Boolean(moon?.lastDay) && (moon.lastDay === today || moon.lastDay === shiftDay(today, -1));
+  const alive = Boolean(moon?.lastDay) && leaveState(moon, today).covered;
   const live = alive ? count : 0;
   const phase = live === 0 ? 0 : ((live - 1) % MOON_CYCLE) + 1;
   return {
@@ -203,9 +233,11 @@ export function bumpMoon(moon, slot, today = localDay()) {
   const next = { ...prev, posted };
   const both = posted.partnerA === today && posted.partnerB === today;
   if (!both || prev.lastDay === today) return next;
-  const count = prev.lastDay === shiftDay(today, -1) ? (prev.count || 0) + 1 : 1;
+  const leave = leaveState(prev, today);
+  const kept = Boolean(prev.lastDay) && leave.covered;
+  const count = kept ? (prev.count || 0) + 1 : 1;
   const fullMoons = (prev.fullMoons || 0) + (count % MOON_CYCLE === 0 ? 1 : 0);
-  return { ...next, count, lastDay: today, best: Math.max(count, prev.best || 0), fullMoons };
+  return { ...next, count, lastDay: today, best: Math.max(count, prev.best || 0), fullMoons, leave: kept && leave.missed ? leave.next : prev.leave || null };
 }
 
 function bumpTogetherStreak(stats, today = localDay()) {
@@ -214,7 +246,8 @@ function bumpTogetherStreak(stats, today = localDay()) {
   if (now.doneToday) return stats;
   const count = now.count + 1;
   const next = { ...qs, count, lastDay: today, best: Math.max(count, qs.best || 0) };
-  if (now.savable) next.freezeWeek = weekOf(today);
+  if (now.by === 'freeze') next.freezeWeek = weekOf(today);
+  if (now.by === 'leave') next.leave = leaveState(qs, today).next;
   return { ...stats, qStreak: next };
 }
 
@@ -262,8 +295,14 @@ export function finalizeCouple(next) {
   return trim({ ...next, stats: bumpStreak(next.stats) });
 }
 
+const NO_NET = 'Net illa. Net vandhadhum thirumba try pannunga.';
+// Firestore's own words for "could not reach the server".
+const netProblem = (error) => error?.code === 'unavailable' || /connection failed|client is offline/i.test(error?.message || '');
+
 async function mutate(coupleId, producer) {
   if (!db) throw new Error('Firebase is not configured.');
+  // A write to the room needs the server. Say so now instead of after ~10 s of retries.
+  if (globalThis.navigator?.onLine === false) throw new Error(NO_NET);
   const ref = doc(db, 'couples', coupleId);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
@@ -275,7 +314,7 @@ async function mutate(coupleId, producer) {
     const finished = trim({ ...next, stats: bumpStreak(next.stats) });
     tx.set(ref, { ...finished, members: raw.members, slots: raw.slots, updatedAt: Date.now() });
     return true;
-  });
+  }).catch((error) => { throw netProblem(error) ? new Error(NO_NET) : error; });
 }
 
 // An accepted case is a rule for next time and a thandanai to do now.
@@ -300,7 +339,7 @@ export function makeActions(coupleId, me, store = null) {
     let next = addXp(c, game.winner, XP.gameWin);
     next = addXp(next, loser, XP.gameLose);
     next = { ...next, bonus: { ...next.bonus, [game.winner]: (next.bonus[game.winner] || 0) + 1 } };
-    return next;
+    return tick(next, 'game');
   };
 
   // Stops a case that touches something on the partner's "Idhu venaam" list.
@@ -323,7 +362,7 @@ export function makeActions(coupleId, me, store = null) {
     const cur = c.weekly[q.week] || {};
     const paid = Boolean(cur.picks && cur.partnerA && cur.partnerB);
     const at = Date.now();
-    let next = { ...c, quest: null, passport: addStamp(c.passport, stampFrom(q, card, at, localDay(at))) };
+    let next = { ...tick(c, 'date'), quest: null, passport: addStamp(c.passport, stampFrom(q, card, at, localDay(at))) };
     if (!paid) {
       next = { ...next, weekly: { ...next.weekly, [q.week]: { picks: { partnerA: card.id, partnerB: card.id }, ...cur, partnerA: cur.partnerA || at, partnerB: cur.partnerB || at } } };
       next = addXp(addXp(next, me, XP.weekly), partner, XP.weekly);
@@ -334,6 +373,7 @@ export function makeActions(coupleId, me, store = null) {
   return {
     me,
     partner,
+    ...togetherActions({ m, me, partner, notice, addXp, nameOf, createId, localDay, weekOf }),
 
     touchPresence: () => setField(`presence.${me}`, Date.now()),
 
@@ -532,7 +572,7 @@ export function makeActions(coupleId, me, store = null) {
       let next = { ...c, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: approve ? 'completed' : 'meet_pending', reviewedAt: Date.now() } : l)) };
       if (approve) {
         next = addXp(next, log.against, XP.punishmentDone);
-        next = addXp(next, me, XP.reviewer);
+        next = tick(addXp(next, me, XP.reviewer), 'case');
       }
       next = notice(next, { title: approve ? 'Punishment cleared ✅' : 'Not yet — when we meet', message: `"${log.punishment}" ${approve ? 'was approved' : 'moved to when-we-meet'}`, target: log.against, type: 'punishment' });
       return activity(next, `${nameOf(c, me)} ${approve ? 'approved' : 'pushed to when-we-meet'} "${log.punishment}"`, me);
@@ -601,12 +641,13 @@ export function makeActions(coupleId, me, store = null) {
       if (!today[partner]) {
         return notice(next, { title: "Today's card 💭", message: `${nameOf(c, me)} answered. Your turn to reveal both!`, target: partner, type: 'dailyq' });
       }
-      const saved = togetherStreak(c.stats.qStreak, day).savable;
+      const saved = togetherStreak(c.stats.qStreak, day).by;
+      next = tick(next, 'q');
       next = { ...next, stats: bumpTogetherStreak(next.stats, day) };
       const count = next.stats.qStreak.count;
       return notice(next, {
         title: 'Both answered! 👀',
-        message: `See what ${nameOf(c, me)} said · 🔥 ${count} day${count === 1 ? '' : 's'} together${saved ? ' (freeze used 🧊)' : ''}`,
+        message: `See what ${nameOf(c, me)} said · 🔥 ${count} day${count === 1 ? '' : 's'} together${saved === 'freeze' ? ' (freeze used 🧊)' : saved ? ' (leave used 🏖️)' : ''}`,
         target: partner, type: 'dailyq'
       });
     }),
@@ -777,7 +818,7 @@ export function makeActions(coupleId, me, store = null) {
       const message = reply
         ? `${nameOf(c, me)} replied to your snap`
         : nightDrop ? `${nameOf(c, me)} locked a snap for 10 PM` : `${nameOf(c, me)} posted a snap`;
-      let next = { ...c, moon: moon || null };
+      let next = { ...tick(c, 'snap'), moon: moon || null };
       if (dare && !reply) next = { ...next, dareDone: { ...(c.dareDone || {}), [me]: { day: today, late: Boolean(dare.late) } } };
       next = notice(next, { title, message, target: partner, type: 'snap' });
       next = addXp(next, me, dare && !dare.late ? XP.dare : XP.snap);
@@ -795,7 +836,7 @@ export function makeActions(coupleId, me, store = null) {
 
     // Movie Night (the night itself lives in the movies subcollection) ---------
     movieNotice: (title, message) => m((c) => notice(c, { title, message: `${nameOf(c, me)}: ${message}`, target: partner, type: 'movie' })),
-    rewardMovie: (name) => m((c) => activity(addXp(addXp(c, me, XP.movie), partner, XP.movie), `You watched "${name}" together 🍿`, me)),
+    rewardMovie: (name) => m((c) => activity(addMovieTalk(tick(addXp(addXp(c, me, XP.movie), partner, XP.movie), 'movie'), name, createId('v')), `You watched "${name}" together 🍿`, me)),
 
     rewardKeep: () => m((c) => activity(addXp(addXp(c, me, XP.keep), partner, XP.keep), 'A snap went into the keep jar 🫙', me))
   };

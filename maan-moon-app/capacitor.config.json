@@ -16,9 +16,6 @@
       "overlaysWebView": false,
       "backgroundColor": "#efeaf7"
     },
-    "PushNotifications": {
-      "presentationOptions": []
-    },
     "SocialLogin": {
       "providers": {
         "google": true,
@@ -26,6 +23,9 @@
         "apple": false,
         "twitter": false
       }
+    },
+    "PushNotifications": {
+      "presentationOptions": []
     }
   }
 }

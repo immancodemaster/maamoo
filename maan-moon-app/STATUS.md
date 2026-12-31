@@ -26,7 +26,10 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Question packs, Pudhu Date deck, "Idhu venaam" list | ✅ On `rebuild` since 2026-12-31, together with the UI fixes (`feat/ui-polish`) |
 | Play Console | ⏳ Not started |
 | Chat (partner + friends), profile photo + bio, 24h stories, instant photos | 🧪 On `feat/chat`, tested on emulators with three accounts, not live. Needs rules deploy + `pushOnChat` function |
-| Push notifications | ❌ Not started (v2.1) |
+| Push notifications | 🧪 Code merged (Android app only); needs the Cloud Function deployed from Imman's PC |
+| Safety: block, report, both-say-yes bond card, 7-day hold after Unpair, last seen off, app lock | ✅ On `feat/safety`, tested on emulators |
+| Namma neram, Namma veedu, Maasa recap, Pallanguzhi, Gang room, try before login | ✅ On `feat/safety`, tested on emulators |
+| Google login | ⏳ Code ready, hidden until `GOOGLE_CLIENT_ID` is set in `src/lib/googleLogin.js` and Google is turned on in Firebase |
 
 ## Feature check (2026-12-09)
 
@@ -113,6 +116,14 @@ Fixed today:
 - Notification: `functions/chatPush.js` (`pushOnChat`), not deployed. Words are hidden unless `users/{uid}.pushPreview` is true.
 - Left out: calls, group chat, GIFs, documents, story highlights. Not end-to-end encrypted.
 - Not tested on a real phone: camera, mic, notification tap, screenshot block on 1-time photos.
+
+### 2026-12-31 — All remaining research features (branch `feat/safety`)
+- **Safety**: `blocks`, `reports`, `publicBonds` collections; friends see the bond only while both said yes; a closed room is read-only for 7 days (`couples/{id}.closed`, `users/{uid}.heldRooms`). There is no server job: the room is deleted when either person next opens the app after 7 days. Reports are read in the Firebase console (`reports`).
+- **Room doc fields added**: talks, movieTalks, news, rituals, songs, home, tally, shareBond, hideSeen, closed. No answers go into notifications.
+- **Streak leave**: 2 missed days a month never break a streak (`leaveState` in `couple.js`); the weekly freeze is used first.
+- **Gang room**: `gangs/{id}` (3 to 8 friends) and `gangs/{id}/steps/{week_uid}`. Rules: friends only, everyone joins by themselves, step videos open only after your own.
+- **App lock**: PIN stays on the phone (PBKDF2). `users/{uid}.quietPush` makes the push function send only "Pudhu message".
+- **Before Play Store**: 18+ or teenagers is still open.
 
 ### 2026-12-31 — Free AI on Cloudflare (branch `feat/cloudflare-ai`, merged into `rebuild`)
 - Gemini stopped on prepaid credit. `src/lib/ai.js` now calls our Worker (`ai-worker/`), which checks the Firebase login, allows 8 requests a minute per person and asks Gemma 4 26B on Workers AI. Prompts are unchanged.

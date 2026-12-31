@@ -192,10 +192,11 @@ describe('maamOo flow', () => {
     await denied(() => updateDoc(doc(db, 'friendships', fid), { [`pokes.${a.uid}`]: { emoji: '👋', at: 1 } }));
     await pokeFriend(fid, c.uid, '😂');
 
-    // B is not their friend: can't read the friendship or anyone's card.
+    // B is A's partner: may see A's card (photo, bio), but not the friendship or C's card.
     await as(B);
     await denied(() => getDoc(doc(db, 'friendships', fid)));
-    await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
+    expect((await getDoc(doc(db, 'publicProfiles', a.uid))).data().nickname).toBe(A.nickname);
+    await denied(() => getDoc(doc(db, 'publicProfiles', c.uid)));
   });
 
   it('passport media: members only, you add only your own, either can delete', async () => {

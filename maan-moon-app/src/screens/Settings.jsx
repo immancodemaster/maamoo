@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Bell, Download, Heart, LogOut, Trash2, UserX } from 'lucide-react';
 import { closeRoom, deleteMyAccount, importLegacyRoom, logOut, saveUserProfile } from '../lib/account.js';
 import { usesPassword } from '../lib/googleLogin.js';
+import { AppLockCard } from '../ui/AppLock.jsx';
 import { DownloadRoom } from './ClosedRoom.jsx';
 import { nameOf, otherSlot } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
@@ -13,7 +14,7 @@ import { LimitsCard } from './Limits.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 // Where a notification leads when tapped.
-export const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest', chat: 'chat', friends: 'friends' };
+export const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest', chat: 'chat', friends: 'friends', together: 'together' };
 
 export function Notifications({ onBack }) {
   const { couple, me, actions, go } = useMaamoo();
@@ -115,6 +116,7 @@ export function Settings({ onBack }) {
       <Glass className="card" delay={0.075}>
         <h2 className="section-title">Privacy</h2>
         <label className="check"><input type="checkbox" checked={Boolean(couple.hideSeen[me])} onChange={(e) => { const on = e.target.checked; run(() => actions.setHideSeen(on), { ok: on ? 'Last seen off' : 'Last seen on' }); }} /><span>Last seen, online maraikkavum. Neengalum avangaladha paaka mudiyaadhu.</span></label>
+        <AppLockCard />
       </Glass>
 
       <Glass className="card" delay={0.08}>

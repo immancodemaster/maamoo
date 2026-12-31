@@ -32,4 +32,10 @@ describe('phone notifications', () => {
     expect(await sendPushes(room(), room(n('1', 'both')), io)).toBe(1);
     expect(forgot).toEqual([['uidB', ['gone']]]);
   });
+  it('says only "Pudhu message" to someone with the app lock on', async () => {
+    const out = [];
+    const io = { tokensOf: async () => ['t'], isQuiet: async (uid) => uid === 'uidA', send: async (m) => { out.push(m.notification); return { responses: [{ success: true }] }; } };
+    await sendPushes(room(), room(n('9', 'both')), io);
+    expect(out).toEqual([{ title: 'maamOo', body: 'Pudhu message' }, { title: 'New case ⚖️', body: 'Kutty filed a case' }]);
+  });
 });

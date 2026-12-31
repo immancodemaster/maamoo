@@ -99,6 +99,7 @@ export function AuthScreen() {
         {mode === 'login' ? <button className="link" onClick={() => setMode('reset')}>Forgot password?</button> : null}
         {mode === 'reset' ? <button className="link" onClick={() => setMode('login')}>Back to login</button> : null}
       </Glass>
+      <TryDemoCard guest />
     </div>
   );
 }
@@ -185,13 +186,13 @@ export function RelationPicker({ value, onChange, name = 'them' }) {
 }
 
 // Solo try mode entry: lets someone explore with maamOo Bot before their person joins.
-function TryDemoCard({ delay = 0.2 }) {
+function TryDemoCard({ delay = 0.2, guest = false }) {
   const { startDemo } = useMaamoo();
   if (!startDemo) return null;
   return (
     <Glass className="pair-card demo-card" delay={delay}>
       <div className="pair-icon mint"><Gamepad2 size={22} /></div>
-      <h2>Try it solo 🎮</h2>
+      <h2>{guest ? 'Login illaama try pannu 🎮' : 'Try it solo 🎮'}</h2>
       <p className="row tight muted">Play with maamOo Bot till your person joins. <InfoTip title="Demo room">In the demo, maamOo Bot is your partner. File cases, play games and send pick-up lines. When your person joins, your real room opens.</InfoTip></p>
       <Button variant="ghost" onClick={startDemo}>Try demo</Button>
     </Glass>
@@ -297,6 +298,11 @@ export function WaitingForPartner({ couple }) {
   const code = couple.inviteCode;
   const rel = relationInfo(couple.profiles.partnerA?.relation);
   const shareText = inviteText(code, rel?.emoji);
+  const [cancelOpen, setCancelOpen] = useState(false);
+
+  async function cancelRoom() {
+    try { await unpairAndDeleteRoom(authUser.uid, couple); } catch (err) { toast(friendlyAuthError(err), 'error'); }
+  }
 
   async function share() {
     try {
@@ -326,7 +332,12 @@ export function WaitingForPartner({ couple }) {
       </Glass>
       <p className="muted small center">This screen opens your room automatically when they join.</p>
       <TryDemoCard delay={0.16} />
-      <button className="link" onClick={async () => { await unpairAndDeleteRoom(authUser.uid, couple); }}>Cancel and delete this room</button>
+      <button className="link" onClick={() => setCancelOpen(true)}>Cancel and delete this room</button>
+      <Sheet open={cancelOpen} onClose={() => setCancelOpen(false)} title="Delete this room?">
+        <p>Invite code {code} stops working. If you already sent it, they can't join with it.</p>
+        <Button variant="danger" busyText="Deleting…" onClick={cancelRoom}>Yes, delete room</Button>
+        <Button variant="ghost" onClick={() => setCancelOpen(false)}>Keep room</Button>
+      </Sheet>
       <button className="link" onClick={logOut}><LogOut size={14} /> Logout</button>
       <DeleteAccountLink couple={couple} />
     </div>

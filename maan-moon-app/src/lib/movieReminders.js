@@ -2,6 +2,7 @@
 // They are set on the phone itself, so a phone gets them once it has opened maamOo after the "yes".
 import { Capacitor } from '@capacitor/core';
 import { hashString } from './snaps.js';
+import { quietIf } from './quiet.js';
 
 export function remindersFor(movies, now = Date.now(), type = 'movie') {
   // A Watch together plan already has its play time set, so "not started yet" is what counts here.
@@ -30,7 +31,7 @@ export function syncReminders(movies, { ask = false, type = 'movie' } = {}) {
     if (mine.length) await LocalNotifications.cancel({ notifications: mine.map((n) => ({ id: n.id })) });
     if (!wanted.length) return;
     await LocalNotifications.schedule({
-      notifications: wanted.map((r) => ({
+      notifications: wanted.map(quietIf).map((r) => ({
         id: r.id, title: r.title, body: r.body, extra: { type }, isExactNotification: false,
         schedule: { at: new Date(r.at), allowWhileIdle: true }
       }))

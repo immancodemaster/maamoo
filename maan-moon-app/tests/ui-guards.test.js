@@ -37,3 +37,29 @@ describe('video errors', () => {
     expect(videoProblem({ code: 'storage/retry-limit-exceeded' })).toMatch(/Check your internet/);
   });
 });
+
+describe('readable colours', () => {
+  const css = readFileSync(new URL('../src/styles.css', import.meta.url), 'utf8');
+  const lum = (hex) => hex.match(/\w\w/g).map((h) => parseInt(h, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+  it('grey text passes 4.5:1 on the pink behind page titles', () => {
+    expect(contrast(css.match(/--muted: #(\w{6})/)[1], 'fbb4cc')).toBeGreaterThanOrEqual(4.5);
+  });
+  it('rose cards stay solid with white text', () => {
+    expect(css).toMatch(/\.glass-rose \{ background: var\(--accent\)/);
+    expect(css).toMatch(/\.tile\.glass-rose \{ color: #fff/);
+  });
+});
+
+describe('no internet', () => {
+  it('a room write fails at once with a clear message', async () => {
+    vi.resetModules();
+    vi.doMock('../src/lib/firebase.js', () => ({ db: {} }));
+    vi.stubGlobal('navigator', { onLine: false });
+    const { makeActions } = await import('../src/lib/couple.js');
+    await expect(makeActions('c1', 'partnerA').acceptProposal('p1')).rejects.toThrow(/Net illa/);
+    vi.unstubAllGlobals();
+    vi.doUnmock('../src/lib/firebase.js');
+  });
+});

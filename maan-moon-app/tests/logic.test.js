@@ -12,8 +12,8 @@ describe('streak', () => {
     expect(currentStreak({ count: 4, lastDay: day(now) }, now)).toBe(4);
     expect(currentStreak({ count: 4, lastDay: day(now - 86400000) }, now)).toBe(4);
   });
-  it('shows 0 once a day was missed', () => {
-    expect(currentStreak({ count: 9, lastDay: day(now - 3 * 86400000) }, now)).toBe(0);
+  it('shows 0 once more days were missed than the 2 leaves a month', () => {
+    expect(currentStreak({ count: 9, lastDay: day(now - 4 * 86400000) }, now)).toBe(0);
     expect(currentStreak(undefined, now)).toBe(0);
   });
 });
@@ -58,7 +58,7 @@ describe('snaps: daily dare, moon streak, night drop', () => {
     expect(dareFor('roomX', '2026-12-17').at).not.toBe(dareFor('roomY', '2026-12-17').at);
   });
 
-  it('moon grows only when both post, and a missed day is amavasai', () => {
+  it('moon grows only when both post, and too many missed days is amavasai', () => {
     const d1 = '2026-12-17';
     let m = bumpMoon(null, 'partnerA', d1);
     expect(moonState(m, d1).count).toBe(0);
@@ -69,8 +69,8 @@ describe('snaps: daily dare, moon streak, night drop', () => {
     const d2 = shiftDay(d1, 1);
     m = bumpMoon(bumpMoon(m, 'partnerA', d2), 'partnerB', d2);
     expect(moonState(m, d2).count).toBe(2);
-    expect(moonState(m, shiftDay(d2, 2)).count).toBe(0);
-    const d5 = shiftDay(d2, 3);
+    expect(moonState(m, shiftDay(d2, 4)).count).toBe(0);
+    const d5 = shiftDay(d2, 4);
     m = bumpMoon(bumpMoon(m, 'partnerA', d5), 'partnerB', d5);
     expect(moonState(m, d5).count).toBe(1);
   });

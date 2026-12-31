@@ -3,6 +3,8 @@ const SLOTS = ['partnerA', 'partnerB'];
 const MAX_PER_CHANGE = 3;
 const DEAD = 'messaging/registration-token-not-registered';
 
+// For someone with the app lock on: no names, no words.
+export const QUIET = { title: 'maamOo', body: 'Pudhu message' };
 export const cut = (text, max) => { const s = String(text || ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 
 export function pushesFor(before, after) {
@@ -34,13 +36,13 @@ export async function sendTo(push, tokens, io) {
   return responses.filter((r) => r.success).length;
 }
 
-// io: { tokensOf(uid), send(message), forget(uid, tokens) }
+// io: { tokensOf(uid), isQuiet(uid), send(message), forget(uid, tokens) }
 export async function sendPushes(before, after, io) {
   let sent = 0;
   for (const push of pushesFor(before, after)) {
     const tokens = await io.tokensOf(push.uid);
     if (!tokens.length) continue;
-    sent += await sendTo(push, tokens, io);
+    sent += await sendTo(await io.isQuiet?.(push.uid) ? { ...push, ...QUIET } : push, tokens, io);
   }
   return sent;
 }
