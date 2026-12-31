@@ -106,6 +106,26 @@ describe('Idhu venaam', () => {
     expect(await B.propose(bad)).toBe(true); // Kutty has no list
     expect(ref.c.loggedCrimes).toHaveLength(0);
   });
+  it('puts the thandanai on the to-do list once, after a yes or a lost escape game', async () => {
+    const { ref, A, B } = room();
+    await A.propose({ crimeName: 'Late', rule: 'Be on time', punishment: 'One voice note' });
+    const first = ref.c.proposals[0].id;
+    await B.acceptProposal(first, 'Two voice notes');
+    expect(await B.acceptProposal(first)).toBe(false);
+    expect(ref.c.loggedCrimes).toHaveLength(1);
+    expect(ref.c.loggedCrimes[0]).toMatchObject({ against: 'partnerB', loggedBy: 'partnerA', punishment: 'Two voice notes', status: 'pending', proposalId: first });
+    await A.propose({ crimeName: 'Seen', rule: 'Reply', punishment: 'Three compliments' });
+    const second = ref.c.proposals.find((p) => p.crimeName === 'Seen').id;
+    await B.challengeProposal(second, 'rps');
+    expect(ref.c.loggedCrimes).toHaveLength(1);
+    await B.playProposalMove(second, 'scissors');
+    await A.playProposalMove(second, 'rock');
+    const log = ref.c.loggedCrimes.find((l) => l.proposalId === second);
+    expect(log.punishment).toBe('Three compliments');
+    await B.claimDone(log.id);
+    await A.reviewDone(log.id, true);
+    expect(ref.c.loggedCrimes.find((l) => l.id === log.id).status).toBe('completed');
+  });
   it('lets the receiver say no before and after accepting, free of charge', async () => {
     const { ref, A, B } = room();
     const good = { crimeName: 'Late', rule: 'Be on time', punishment: 'One voice note' };

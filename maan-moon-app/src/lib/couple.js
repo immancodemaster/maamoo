@@ -273,6 +273,12 @@ async function mutate(coupleId, producer) {
   });
 }
 
+// An accepted case is a rule for next time and a thandanai to do now.
+const thandanaiFor = (p) => ({
+  id: createId('l'), crimeName: p.crimeName, rule: p.rule || '', punishment: p.punishment, punishmentType: p.punishmentType || 'online',
+  loggedBy: p.proposedBy, against: p.proposedFor, status: 'pending', proposalId: p.id, createdAt: Date.now()
+});
+
 // ---------- public actions (bound to a couple + the acting slot) ----------
 // `store` is optional: the demo room passes a local store { mutate(producer), setField(path, value) }
 // so the same actions run on an in-memory room instead of Firestore.
@@ -369,7 +375,8 @@ export function makeActions(coupleId, me, store = null) {
       let next = {
         ...c,
         proposals: c.proposals.map((x) => (x.id === proposalId ? { ...accepted, history: [{ actor: me, text: edited ? 'Edited & accepted' : 'Accepted', at: Date.now() }, ...(x.history || [])] } : x)),
-        crimeLists: { ...c.crimeLists, [me]: [rule, ...(c.crimeLists[me] || [])] }
+        crimeLists: { ...c.crimeLists, [me]: [rule, ...(c.crimeLists[me] || [])] },
+        loggedCrimes: [thandanaiFor(accepted), ...c.loggedCrimes]
       };
       next = addXp(next, me, XP.accept);
       next = notice(next, { title: edited ? 'Edited and accepted' : 'Accepted with tiny drama', message: `${nameOf(c, me)} accepted "${p.crimeName}"`, target: partner, type: 'proposal' });
@@ -410,15 +417,16 @@ export function makeActions(coupleId, me, store = null) {
       const game = applyGameMove(p.game, me, move, players);
       if (game === p.game) return c;
       let status = 'game';
-      let crimeLists = c.crimeLists;
+      let { crimeLists, loggedCrimes } = c;
       if (game.finished && game.winner === p.proposedBy) {
         status = 'accepted';
         const rule = { id: createId('r'), crimeName: p.crimeName, rule: p.rule, punishment: p.punishment, punishmentType: p.punishmentType, createdBy: p.proposedBy, acceptedAt: Date.now(), method: 'game' };
         crimeLists = { ...c.crimeLists, [p.proposedFor]: [rule, ...(c.crimeLists[p.proposedFor] || [])] };
+        loggedCrimes = [thandanaiFor(p), ...loggedCrimes];
       } else if (game.finished && game.winner === p.proposedFor) {
         status = 'receiver_won';
       }
-      let next = { ...c, crimeLists, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game, status, ...(status === 'accepted' ? { acceptedAt: Date.now() } : {}) } : x)) };
+      let next = { ...c, crimeLists, loggedCrimes, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game, status, ...(status === 'accepted' ? { acceptedAt: Date.now() } : {}) } : x)) };
       next = finishGameRewards(next, game, players);
       if (game.finished) {
         const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} for "${p.crimeName}"` : `${game.title} was a draw — play again`;

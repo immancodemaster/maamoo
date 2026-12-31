@@ -117,7 +117,7 @@ export default function Home() {
           <h3>{proposal.crimeName}</h3>
           <p>Thandanai: {proposal.punishment}</p>
           <div className="row">
-            <Button className="grow pulse-ring" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
+            <Button className="grow pulse-ring" onClick={() => run(() => actions.acceptProposal(proposal.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept · +20 XP</Button>
             <Button variant="glass-dark" className="grow" onClick={() => { setShakeId(proposal.id); setTimeout(() => setShakeId(null), 600); setFightFor(proposal); }}>Play to escape</Button>
           </div>
         </div>

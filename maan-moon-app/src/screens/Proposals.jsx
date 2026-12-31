@@ -150,7 +150,7 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
 
       {isReceiver && p.status === 'pending' ? (
         <div className="row">
-          <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted with tiny drama', xp: 20, celebrate: true })}>Accept</Button>
+          <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept</Button>
           <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Play to escape</Button>
         </div>
       ) : null}
@@ -166,8 +166,8 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
           <strong>🏆 You won! Choose the twist:</strong>
           <Field label="Thandanai maathu"><input value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={200} /></Field>
           <div className="row wrap">
-            <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted original', xp: 20, celebrate: true })}>Accept original</Button>
-            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Edited and accepted', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
+            <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept original</Button>
+            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Maathi accept panniteenga. Thandanai list-la irukku', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
             <Button variant="danger" className="grow" onClick={() => run(() => actions.denyProposal(p.id), { ok: 'Denied with dramatic dignity' })}>Deny</Button>
           </div>
         </div>
