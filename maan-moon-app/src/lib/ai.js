@@ -87,12 +87,14 @@ const PUNISH_MODES = {
   funny: 'hilariously embarrassing but harmless', romantic: 'a sweet romantic task', savage: 'playfully dramatic', soft: 'a tiny easy cute task'
 };
 
-export function suggestPunishment(crimeName, rule, mode, style) {
+// avoid = the receiver's "Idhu venaam" list, as plain words.
+export function suggestPunishment(crimeName, rule, mode, style, avoid = []) {
+  const skip = avoid.length ? ` Never involve these topics, the person said no to them: ${avoid.join('; ')}.` : '';
   const lang = chatStylePrompt(style) ? ` ${chatStylePrompt(style)}` : ` ${languageHint(`${crimeName} ${rule}`)}`;
-  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}.${lang} No money demands, nothing risky or humiliating in public. One sentence, no quotes.`);
+  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}.${lang} No money demands, nothing risky or humiliating in public.${skip} One sentence, no quotes.`);
 }
 
-// Fixed app text (daily card, weekly challenge) in the person's chat style.
+// Fixed app text (daily card, date deck) in the person's chat style.
 // Tanglish is how it's written, so Tanglish and Auto keep the original. Cached per phone.
 export async function localizeText(text, style) {
   const target = chatStylePrompt(style);

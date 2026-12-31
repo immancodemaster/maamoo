@@ -2,7 +2,7 @@
 
 _Living tracker. Update the date, the board and the changelog every work session. Details and setup live in [HANDOFF.md](./HANDOFF.md)._
 
-**Last updated:** 2026-12-27 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
+**Last updated:** 2026-12-31 · **Branch:** `rebuild` · **Version:** 2.0.0 (versionCode 1) · **Owner:** Imman
 
 ## Where we are
 
@@ -22,6 +22,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
 | Movie Night: upload-only (planner uploads a video, both watch in sync, download anytime; video stays until you delete the night) | ✅ Live on rebuild 2026-12-27; upload-only with Download / Live stream / Watch together on `feat/movie-upload-only` (2026-12-27; Watch together starts at its time even if one is late) — ⏳ needs Blaze + Cloud Storage on before merging; the deploy now also ships storage rules |
+| Question packs, Pudhu Date deck, "Idhu venaam" list | ✅ Done 2026-12-31 on `feat/date-deck`, tested — ⏳ merge into `rebuild` |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
 
@@ -102,6 +103,13 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-31 — Question packs, Pudhu Date deck, "Idhu venaam" (branch `feat/date-deck`, not merged)
+Imman picked these three from the research list. No Firestore rule changes: everything is on the room doc (`qPack`, `deck`, `limits`, `weekly.<week>.cards/picks`).
+- **Question packs** (`src/lib/questionPacks.js`): Yaarukum, Friends, Lovers, Long distance, Newly married. Guessed from the two relation labels (Lovers / Friends only if both sides match), changeable on the daily card for both. The first answer of the day fixes that day's pack.
+- **Pudhu Date deck** (`src/lib/dateDeck.js`): replaces the 8 fixed weekly challenges. Three cards a week, filter by near / far and ₹0 / ₹200, both must pick the same card, both mark it done for 15 XP each. No repeat for at least 5 weeks.
+- **Idhu venaam** (`src/lib/limits.js`, Settings): 9 topics + 5 own words. A case, cart item or repeat case that mentions one is refused in the app (word match only, not in the rules). "Idhu venaam" on a new case, a given thandanai or an accepted rule closes it with no penalty.
+- An old app version shows the old question and weekly challenge next to a new one, so both phones should update together.
 
 ### 2026-12-27 — Own video upload for Movie Night (branch `feat/movie-upload`, on top of `feat/movie-night`, not merged)
 - New mode "Namma video": the person who plans the night uploads a personal video (up to 2 GB), both stream it with the same sync, with a download link. They must tick that it's their own video or that they may share it, and that it isn't a cinema film.

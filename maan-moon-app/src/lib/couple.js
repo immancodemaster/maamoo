@@ -4,6 +4,9 @@
 import { doc, onSnapshot, runTransaction, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { applyGameMove, createGame, getGameMeta, PROPOSAL_GAMES } from './games.js';
+import { cleanLimits, limitHit, limitsOf } from './limits.js';
+import { isPack, packFor } from './questionPacks.js';
+import { DECK_BUDGETS, DECK_PLACES, deckState } from './dateDeck.js';
 
 export const SLOTS = ['partnerA', 'partnerB'];
 export const otherSlot = (slot) => (slot === 'partnerA' ? 'partnerB' : 'partnerA');
@@ -60,6 +63,9 @@ export function emptyCouple(uid, profile) {
     dailyQ: {},
     weekly: {},
     pings: {},
+    limits: {},
+    qPack: null,
+    deck: {},
     aselLock: null
   };
 }
@@ -85,7 +91,9 @@ export function normalizeCouple(data = {}) {
     presence: data.presence || {},
     dailyQ: data.dailyQ || {},
     weekly: data.weekly || {},
-    pings: data.pings || {}
+    pings: data.pings || {},
+    limits: data.limits || {},
+    deck: data.deck || {}
   };
 }
 
@@ -215,8 +223,9 @@ function activity(c, text, actor) {
   return { ...c, activities: [{ id: createId('a'), text, actor, createdAt: Date.now() }, ...c.activities].slice(0, 30) };
 }
 
-const FINAL_PROPOSAL = ['accepted', 'denied'];
-const isActive = (item) => !['completed', 'removed_by_bonus'].includes(item.status);
+// 'declined' = "Idhu venaam": the receiver said no. No penalty for either side.
+const FINAL_PROPOSAL = ['accepted', 'denied', 'declined'];
+const isActive = (item) => !['completed', 'removed_by_bonus', 'declined'].includes(item.status);
 export const isActivePunishment = isActive;
 
 function trim(c) {
@@ -279,6 +288,12 @@ export function makeActions(coupleId, me, store = null) {
     return next;
   };
 
+  // Stops a case that touches something on the partner's "Idhu venaam" list.
+  const checkLimits = (c, item) => {
+    const hit = limitHit(limitsOf(c, partner), item.crimeName, item.rule, item.punishment);
+    if (hit) throw new Error(`${nameOf(c, partner)}-ku idhu venaam: ${hit}. Vera onnu podunga.`);
+  };
+
   return {
     me,
     partner,
@@ -302,6 +317,7 @@ export function makeActions(coupleId, me, store = null) {
 
     // Proposals ------------------------------------------------------------
     propose: (payload) => m((c) => {
+      checkLimits(c, payload);
       const proposal = {
         id: createId('p'), status: 'pending', createdAt: Date.now(), proposedBy: me, proposedFor: partner,
         crimeName: payload.crimeName, rule: payload.rule, punishment: payload.punishment,
@@ -332,6 +348,14 @@ export function makeActions(coupleId, me, store = null) {
       next = addXp(next, me, XP.accept);
       next = notice(next, { title: edited ? 'Edited and accepted' : 'Accepted with tiny drama', message: `${nameOf(c, me)} accepted "${p.crimeName}"`, target: partner, type: 'proposal' });
       return activity(next, `${nameOf(c, me)} accepted "${p.crimeName}"`, me);
+    }),
+
+    // "Idhu venaam": say no to a new case without a game, a reason or a penalty.
+    declineProposal: (proposalId) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p || p.proposedFor !== me || !['pending', 'receiver_won'].includes(p.status)) return c;
+      const next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'declined', declinedAt: Date.now() } : x)) };
+      return notice(next, { title: 'Idhu venaam 🙏', message: `"${p.crimeName}" ${nameOf(c, me)}-ku comfortable illa. Vera onnu try pannunga.`, target: partner, type: 'proposal' });
     }),
 
     denyProposal: (proposalId) => m((c) => {
@@ -386,7 +410,8 @@ export function makeActions(coupleId, me, store = null) {
 
     deleteRule: (owner, ruleId) => m((c) => {
       const rule = c.crimeLists[owner]?.find((r) => r.id === ruleId);
-      if (!rule || rule.createdBy !== me) return c;
+      // The one who made it, or the one who has to follow it ("Idhu venaam" after accepting).
+      if (!rule || (rule.createdBy !== me && owner !== me)) return c;
       return activity({ ...c, crimeLists: { ...c.crimeLists, [owner]: c.crimeLists[owner].filter((r) => r.id !== ruleId) } }, `${nameOf(c, me)} deleted the rule "${rule.crimeName}"`, me);
     }),
 
@@ -416,6 +441,7 @@ export function makeActions(coupleId, me, store = null) {
 
     // Crime cart + punishments --------------------------------------------
     addToCart: (template) => m((c) => {
+      checkLimits(c, template);
       const item = { id: createId('c'), crimeName: template.crimeName, rule: template.rule || '', punishment: template.punishment, punishmentType: template.punishmentType || 'online', createdAt: Date.now() };
       return { ...c, carts: { ...c.carts, [me]: [item, ...(c.carts[me] || [])] } };
     }),
@@ -425,12 +451,23 @@ export function makeActions(coupleId, me, store = null) {
     submitCart: () => m((c) => {
       const items = c.carts[me] || [];
       if (!items.length) return c;
+      items.forEach((i) => checkLimits(c, i)); // the list may have changed since it went into the cart
       const logs = items.map((i) => ({ ...i, id: createId('l'), loggedBy: me, against: partner, status: 'pending', createdAt: Date.now() }));
       let next = { ...c, carts: { ...c.carts, [me]: [] }, loggedCrimes: [...logs, ...c.loggedCrimes] };
       next = addXp(next, me, XP.cart);
       next = notice(next, { title: 'Cases filed ⚖️', message: `${nameOf(c, me)} filed ${logs.length} case(s) on you`, target: partner, type: 'crime' });
       return activity(next, `${nameOf(c, me)} ${logs.length} case pottaanga`, me);
     }),
+
+    // "Idhu venaam" on a thandanai already given: it just closes, no escape pass needed.
+    declinePunishment: (logId) => m((c) => {
+      const log = c.loggedCrimes.find((l) => l.id === logId);
+      if (!log || log.against !== me || !['pending', 'meet_pending'].includes(log.status)) return c;
+      const next = { ...c, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: 'declined', declinedAt: Date.now() } : l)) };
+      return notice(next, { title: 'Idhu venaam 🙏', message: `"${log.punishment}" ${nameOf(c, me)}-ku comfortable illa. Vera onnu try pannunga.`, target: log.loggedBy, type: 'punishment' });
+    }),
+
+    setLimits: (limits) => m((c) => ({ ...c, limits: { ...c.limits, [me]: cleanLimits(limits) } })),
 
     claimDone: (logId) => m((c) => {
       const log = c.loggedCrimes.find((l) => l.id === logId);
@@ -508,7 +545,7 @@ export function makeActions(coupleId, me, store = null) {
       const day = localDay();
       const today = c.dailyQ[day] || {};
       if (today[me]) return c;
-      let next = { ...c, dailyQ: { ...c.dailyQ, [day]: { ...today, [me]: { text: answer, at: Date.now() } } } };
+      let next = { ...c, dailyQ: { ...c.dailyQ, [day]: { ...today, pack: today.pack || packFor(c), [me]: { text: answer, at: Date.now() } } } };
       next = addXp(next, me, XP.dailyQ);
       next = activity(next, `${nameOf(c, me)} answered today's question`, me);
       if (!today[partner]) {
@@ -524,15 +561,38 @@ export function makeActions(coupleId, me, store = null) {
       });
     }),
 
-    // Weekly challenge: each marks it done; when both have, both get XP. No notification.
-    markChallengeDone: () => m((c) => {
+    setQuestionPack: (pack) => m((c) => (isPack(pack) && pack !== packFor(c) ? { ...c, qPack: pack } : c)),
+
+    // Pudhu Date deck: both pick one of three cards, do it, and each marks it done.
+    setDeck: (patch) => m((c) => {
+      const deck = { ...c.deck };
+      if (DECK_PLACES.some((x) => x.value === patch.place)) deck.place = patch.place;
+      if (DECK_BUDGETS.some((x) => x.value === patch.budget)) deck.budget = patch.budget;
+      return { ...c, deck };
+    }),
+
+    pickDateCard: (cardId) => m((c) => {
       const week = weekOf(localDay());
       const cur = c.weekly[week] || {};
-      if (cur[me]) return c;
+      const { cards, picks, chosen } = deckState(c, week, packFor(c));
+      if (chosen || picks[me] === cardId || !cards.some((x) => x.id === cardId)) return c;
+      const card = cards.find((x) => x.id === cardId);
+      const next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, cards: cards.map((x) => x.id), picks: { ...picks, [me]: cardId } } } };
+      if (picks[partner] === cardId) {
+        return notice(next, { title: 'Date fix aachu! 🎉', message: `Indha vaaram: ${card.emoji} ${card.title}`, target: partner, type: 'date' });
+      }
+      return notice(next, { title: 'Pudhu Date 🃏', message: `${nameOf(c, me)} "${card.title}" pick pannaanga. Neenga?`, target: partner, type: 'date' });
+    }),
+
+    markDateDone: () => m((c) => {
+      const week = weekOf(localDay());
+      const cur = c.weekly[week] || {};
+      const { chosen } = deckState(c, week, packFor(c));
+      if (!chosen || cur[me]) return c;
       let next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, [me]: Date.now() } } };
-      if (!cur[partner]) return activity(next, `${nameOf(c, me)} did this week's challenge`, me);
+      if (!cur[partner]) return activity(next, `${nameOf(c, me)}: "${chosen.title}" mudichaachu`, me);
       next = addXp(addXp(next, me, XP.weekly), partner, XP.weekly);
-      return activity(next, `Both did this week's challenge 🎉`, me);
+      return activity(next, `"${chosen.title}" onnaa mudichaachu 🎉`, me);
     }),
 
     // "Thinking of you" tap: at most once every 30 minutes; the partner can answer with one emoji.

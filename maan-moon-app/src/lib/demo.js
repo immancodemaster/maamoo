@@ -1,7 +1,9 @@
 // Solo try mode: a demo room that lives only on this phone, with "maamOo Bot" as the partner.
 // Someone who installs the app can try cases, games and pick-up lines before their person joins.
 // Nothing here touches Firestore: the same actions from couple.js run on a local copy through a small store.
-import { createId, emptyCouple, finalizeCouple, localDay, normalizeCouple, starterTemplates } from './couple.js';
+import { createId, emptyCouple, finalizeCouple, localDay, normalizeCouple, starterTemplates, weekOf } from './couple.js';
+import { deckState } from './dateDeck.js';
+import { packFor } from './questionPacks.js';
 import { canPlayGame, getGameMeta } from './games.js';
 
 export const DEMO_ID = 'demo-room';
@@ -115,6 +117,11 @@ export function nextBotStep(c) {
 
   const today = c.dailyQ?.[localDay()];
   if (today?.partnerA && !today[BOT]) return { delay: think(), run: (a) => a.answerDailyQuestion('Unga kooda oru long drive, filter coffee, nalla paattu 🚗☕ (demo answer)') };
+
+  // Date deck: the bot likes whatever the user picks.
+  const deck = deckState(c, weekOf(localDay()), packFor(c));
+  if (deck.picks.partnerA && !deck.chosen) return { delay: think() + 600, run: (a) => a.pickDateCard(deck.picks.partnerA) };
+  if (deck.chosen && deck.done.partnerA && !deck.done[BOT]) return { delay: think(), run: (a) => a.markDateDone() };
 
   return null;
 }

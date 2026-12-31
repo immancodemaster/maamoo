@@ -527,3 +527,11 @@ body.movie-immersive .bottom-nav, body.movie-immersive .movie-banner { display: 
 a.btn { text-decoration: none; }
 .info-tip { border: 0; background: none; color: inherit; opacity: .7; padding: 2px; display: inline-flex; align-items: center; vertical-align: middle; cursor: pointer; }
 .info-body { line-height: 1.5; padding-bottom: 8px; }
+
+/* ---------- question packs, date deck, "Idhu venaam" ---------- */
+.pack-chip { align-self: flex-start; min-height: 36px; }
+.template.picked { border: 2px solid var(--ink); }
+.center-row { justify-content: center; }
+.date-card { width: 100%; }
+.date-card .row { width: 100%; }
+.chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; }

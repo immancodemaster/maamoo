@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { limitHit, limitLabels, limitsOf } from '../lib/limits.js';
 import { GameChooser, GamePlayer } from './Games.jsx';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
@@ -11,7 +12,8 @@ const STATUS = {
   game: { label: 'Game on', tone: 'lilac' },
   receiver_won: { label: 'Receiver won', tone: 'mint' },
   accepted: { label: 'Accepted', tone: 'rose' },
-  denied: { label: 'Denied', tone: '' }
+  denied: { label: 'Denied', tone: '' },
+  declined: { label: 'Idhu venaam', tone: '' }
 };
 
 export default function Proposals() {
@@ -45,18 +47,20 @@ export default function Proposals() {
 }
 
 export function ComposeProposal({ onDone }) {
-  const { couple, me, actions, toast } = useMaamoo();
+  const { couple, me, partner, actions, toast } = useMaamoo();
   const run = useRunner();
   const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMode, setAiMode] = useState('funny');
+  const avoid = limitsOf(couple, partner);
+  const hit = limitHit(avoid, form.crimeName, form.rule, form.punishment);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function aiSuggest() {
     if (!form.crimeName.trim()) return;
     setAiBusy(true);
     try {
-      const text = await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode, effectiveChatStyle(couple.profiles[me]));
+      const text = await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode, effectiveChatStyle(couple.profiles[me]), limitLabels(avoid));
       setForm((f) => ({ ...f, punishment: text.slice(0, 160) }));
     } catch (err) {
       toast(err.message, 'error');
@@ -98,7 +102,9 @@ export function ComposeProposal({ onDone }) {
           <select value={form.severity} onChange={set('severity')}><option value="minor">Minor</option><option value="medium">Medium</option><option value="major">Major</option></select>
         </Field>
       </div>
-      <Button type="submit"><Sparkles size={16} /> Case போடு · +5 XP</Button>
+      {limitLabels(avoid).length ? <p className="muted small">{nameOf(couple, partner)}-ku venaam: {limitLabels(avoid).join(' · ')}</p> : null}
+      {hit ? <p className="error" role="alert">Idhu avanga venaam list-la irukku: {hit}. Vera onnu podunga.</p> : null}
+      <Button type="submit" disabled={Boolean(hit)}><Sparkles size={16} /> Case போடு · +5 XP</Button>
     </form>
   );
 }
@@ -130,6 +136,12 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
         <div className="row">
           <Button className="grow" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted with tiny drama', xp: 20, celebrate: true })}>Accept</Button>
           <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Play to escape</Button>
+        </div>
+      ) : null}
+      {isReceiver && p.status === 'pending' ? (
+        <div className="row tight center-row">
+          <button className="link" onClick={() => run(() => actions.declineProposal(p.id), { ok: 'Sari, idhu venaam 👍' })}>Idhu venaam</button>
+          <InfoTip title="Idhu venaam">Comfortable illa na, kaaranam solla thevai illa. XP, escape pass edhuvum kuraiyaadhu.</InfoTip>
         </div>
       ) : null}
 
@@ -170,6 +182,7 @@ function RuleBook() {
               {couple.crimeLists[slot].map((r) => (
                 <li key={r.id}>
                   <div className="grow"><strong>{r.crimeName}</strong><p className="muted small">{r.rule}</p><p className="small">⚖️ {r.punishment}</p></div>
+                  {slot === me && r.createdBy !== me ? <button className="link" aria-label={`Idhu venaam: ${r.crimeName}`} onClick={() => run(() => actions.deleteRule(slot, r.id), { ok: 'Rule eduthaachu 👍' })}>Venaam</button> : null}
                   {r.createdBy === me ? <button className="icon-btn danger" aria-label={`Delete rule ${r.crimeName}`} onClick={() => run(() => actions.deleteRule(slot, r.id), { ok: 'Rule deleted' })}><Trash2 size={16} /></button> : null}
                 </li>
               ))}

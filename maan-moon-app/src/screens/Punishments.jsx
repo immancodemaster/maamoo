@@ -4,7 +4,7 @@ import { isActivePunishment, nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, Coin, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
-const LABEL = { pending: ['Pending', 'rose'], claimed: ['Under review', 'butter'], meet_pending: ['When we meet', 'lilac'], completed: ['Done', 'mint'], removed_by_bonus: ['Escape pass used', 'mint'] };
+const LABEL = { pending: ['Pending', 'rose'], claimed: ['Under review', 'butter'], meet_pending: ['When we meet', 'lilac'], completed: ['Done', 'mint'], removed_by_bonus: ['Escape pass used', 'mint'], declined: ['Idhu venaam', ''] };
 
 export default function Punishments({ onBack }) {
   const { couple, me, partner } = useMaamoo();
@@ -53,6 +53,12 @@ function List({ items, empty }) {
               <div className="row">
                 <Button className="grow" onClick={() => run(() => actions.claimDone(l.id), { ok: 'Sent for review' })}><Check size={16} /> I did it</Button>
                 <Button variant="ghost" className="grow" disabled={(couple.bonus[me] || 0) < 1} onClick={() => run(() => actions.useBonus(l.id), { ok: 'Escape pass used', celebrate: true })}><Gift size={16} /> Escape pass</Button>
+              </div>
+            ) : null}
+            {isMine && ['pending', 'meet_pending'].includes(l.status) ? (
+              <div className="row tight center-row">
+                <button className="link" onClick={() => run(() => actions.declinePunishment(l.id), { ok: 'Sari, idhu venaam 👍' })}>Idhu venaam</button>
+                <InfoTip title="Idhu venaam">Comfortable illa na, kaaranam solla thevai illa. Escape pass kuraiyaadhu.</InfoTip>
               </div>
             ) : null}
             {!isMine && l.status === 'claimed' ? (

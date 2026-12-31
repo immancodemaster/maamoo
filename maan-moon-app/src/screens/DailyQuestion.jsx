@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Check, Send } from 'lucide-react';
-import { localDay, nameOf, togetherStreak, weekOf } from '../lib/couple.js';
-import { challengeFor, promptFor } from '../lib/dailyQuestions.js';
+import { Send } from 'lucide-react';
+import { localDay, nameOf, togetherStreak } from '../lib/couple.js';
+import { promptFor } from '../lib/dailyQuestions.js';
+import { packFor, packInfo, QUESTION_PACKS } from '../lib/questionPacks.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
-import { Button, Glass, Pill, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { Button, Glass, Pill, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
+import DateDeck from './DateDeck.jsx';
 
 // The one Home card that changes every day: a question most days, a thank-you on
-// Wednesday and Sunday, plus this week's challenge. Your partner's answer stays
+// Wednesday and Sunday, plus this week's date deck. Your partner's answer stays
 // hidden until you answer too, and days you both answer build the together streak.
 export default function DailyQuestion({ delay = 0 }) {
   const { couple, me, partner, actions } = useMaamoo();
   const run = useRunner();
   const [text, setText] = useState('');
   const day = localDay();
-  const prompt = promptFor(day);
+  const [packOpen, setPackOpen] = useState(false);
   const answers = couple.dailyQ?.[day] || {};
+  const pack = packFor(couple);
+  // The first answer fixes today's pack, so changing it later never swaps a question someone answered.
+  const prompt = promptFor(day, answers.pack || pack);
   const mine = answers[me];
   const theirs = answers[partner];
   const streak = togetherStreak(couple.stats.qStreak, day);
@@ -28,12 +33,8 @@ export default function DailyQuestion({ delay = 0 }) {
         ? `Both answer to make it 🔥 ${streak.count + 1}`
         : 'Both answer to start a streak 🔥';
 
-  const week = weekOf(day);
-  const challenge = challengeFor(week);
-  const weekDone = couple.weekly?.[week] || {};
   const style = effectiveChatStyle(couple.profiles[me]);
   const promptText = useLocalized(prompt.text, style);
-  const challengeText = useLocalized(challenge, style);
 
   async function submit(e) {
     e.preventDefault();
@@ -54,6 +55,7 @@ export default function DailyQuestion({ delay = 0 }) {
         </span>
       </div>
       <p className="daily-q-text">{promptText}</p>
+      <button type="button" className="chip pack-chip" onClick={() => setPackOpen(true)} aria-label="Change question pack">{packInfo(pack).emoji} {packInfo(pack).label} ▾</button>
       {hint && <p className="muted tiny">{hint}</p>}
       {!mine ? (
         <form className="stack" onSubmit={submit}>
@@ -68,18 +70,19 @@ export default function DailyQuestion({ delay = 0 }) {
       )}
       {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} days</p>}
 
-      <div className="daily-q-week">
-        <div className="row between small">
-          <strong>🎯 This week</strong>
-          <span className="muted tiny">{weekDone[me] && weekDone[partner] ? 'Both done 🎉' : weekDone[partner] ? `${partnerName} done` : weekDone[me] ? `Waiting for ${partnerName}` : '+15 XP each'}</span>
+      <DateDeck useLocalized={useLocalized} chatStyle={style} />
+
+      <Sheet open={packOpen} onClose={() => setPackOpen(false)} title="Question pack">
+        <div className="stack">
+          <p className="muted small">Rendu perukkum ore pack. {answers[me] || answers[partner] ? 'Innaiku question maaraadhu, naalaila irundhu pudhu pack.' : 'Maathina innaike pudhu question varum.'}</p>
+          {QUESTION_PACKS.map((p) => (
+            <button type="button" key={p.id} className={`template ${p.id === pack ? 'picked' : ''}`} aria-pressed={p.id === pack}
+              onClick={async () => { await run(() => actions.setQuestionPack(p.id), { ok: `${p.emoji} ${p.label} pack` }); setPackOpen(false); }}>
+              <strong>{p.emoji} {p.label}</strong><span className="muted small">{p.hint}</span>
+            </button>
+          ))}
         </div>
-        <p className="small">{challengeText}</p>
-        {!weekDone[me] && (
-          <Button variant="ghost" onClick={() => run(() => actions.markChallengeDone(), { ok: weekDone[partner] ? 'Both done! 🎉' : 'Marked done ✅', xp: weekDone[partner] ? 15 : undefined, celebrate: Boolean(weekDone[partner]) })}>
-            <Check size={16} /> We did it
-          </Button>
-        )}
-      </div>
+      </Sheet>
     </Glass>
   );
 }

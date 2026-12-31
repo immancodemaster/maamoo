@@ -6,6 +6,7 @@ import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo
 import { cleanRelation } from '../lib/relations.js';
 import { RelationPicker, ThemePicker } from './Auth.jsx';
 import { CHAT_STYLES, guessChatStyle, labelOf } from '../lib/chatStyles.js';
+import { LimitsCard } from './Limits.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 export function Notifications({ onBack }) {
@@ -90,6 +91,8 @@ export function Settings({ onBack }) {
         <RelationPicker value={relation} onChange={setRelation} name={nameOf(couple, partner)} />
         <Button disabled={!cleanRelation(relation) || !relationChanged} onClick={() => run(() => actions.updateMyProfile({ relation: cleanRelation(relation) }), { ok: 'Relationship saved' })}>Save</Button>
       </Glass>
+
+      <LimitsCard delay={0.065} />
 
       <Glass className="card" delay={0.07}>
         <h2 className="section-title">💬 Chat style</h2>
