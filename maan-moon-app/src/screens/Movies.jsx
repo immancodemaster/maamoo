@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CalendarClock, Clapperboard, Download, Plus, Radio, Square, Trash2, Users } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { addVideo, answerMovie, backToLibrary, cancelMovie, deleteMovie, endMovie, isLibrary, isOpen, MODES, needsMyAnswer, startsLater, suggestTime, watchAt, watchNow } from '../lib/movies.js';
-import { checkVideo, stopUpload, videoUrl } from '../lib/movieUpload.js';
+import { checkVideo, stopUpload, videoProblem, videoUrl } from '../lib/movieUpload.js';
 import { UploadBox, VideoInput, uploadFor } from './MovieUpload.jsx';
 import { syncReminders } from '../lib/movieReminders.js';
 import { Button, EmptyState, Field, Glass, IconButton, PageHeader, Pill, Segmented, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
@@ -99,7 +99,7 @@ function VideoCard({ movie, onPlan }) {
   useEffect(() => {
     if (!ready) return undefined;
     let off = false;
-    videoUrl(couple.id, movie.id).then((u) => { if (!off) setUrl(u); }).catch(() => { if (!off) setFailed(true); });
+    videoUrl(couple.id, movie.id).then((u) => { if (!off) setUrl(u); }).catch((e) => { if (!off) setFailed(videoProblem(e)); });
     return () => { off = true; };
   }, [ready, couple.id, movie.id]);
 
@@ -116,7 +116,7 @@ function VideoCard({ movie, onPlan }) {
       <div className="row between"><h3>{movie.title}</h3><IconButton label={`Delete ${movie.title}`} className="danger" onClick={remove}><Trash2 size={16} /></IconButton></div>
       {!ready ? <UploadBox movie={movie} /> : (
         <div className="stack">
-          {failed ? <p className="error small">This video can't be opened right now. Check your internet, or try again later.</p> : null}
+          {failed ? <p className="error small">{failed}</p> : null}
           <Button disabled={failed} onClick={live}><Radio size={16} /> Live stream</Button>
           <div className="row">
           <Button variant="dark" className="grow" disabled={failed} onClick={() => onPlan(movie)}><Users size={16} /> Watch together</Button>

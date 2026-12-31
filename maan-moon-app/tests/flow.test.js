@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { auth, db } from '../src/lib/firebase.js';
-import { createCouple, deleteMyAccount, joinWithCode, logIn, saveUserProfile, signUp, unpairAndDeleteRoom } from '../src/lib/account.js';
+import { createCouple, deleteMyAccount, importLegacyRoom, joinWithCode, logIn, saveUserProfile, signUp, unpairAndDeleteRoom } from '../src/lib/account.js';
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
 import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
@@ -423,6 +423,22 @@ describe('maamOo flow', () => {
     expect(await sendAll(await auth.currentUser.getIdToken(true), id)).toBe(false);
     await as(A);
     await deleteMovie(coupleId, id, 'upload');
+  });
+
+  it('an old v1 room opens only for the two people in it, and nobody can list them', async () => {
+    const a = await as(A);
+    const put = await fetch(`http://127.0.0.1:8080/v1/projects/${app.options.projectId}/databases/(default)/documents/rooms/old_1`, {
+      method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields: { partnerSlots: { mapValue: { fields: { partnerA: { stringValue: a.uid }, partnerB: { nullValue: null } } } } } })
+    });
+    expect(put.ok).toBe(true);
+    expect((await getDoc(doc(db, 'rooms', 'old_1'))).exists()).toBe(true);
+    await denied(() => getDocs(collection(db, 'rooms')));
+    await denied(() => updateDoc(doc(db, 'rooms', 'old_1'), { stories: [] }));
+    await expect(importLegacyRoom('no_such_room', await load(), a.uid)).rejects.toThrow('Old room not found');
+    expect((await importLegacyRoom('old_1', await load(), a.uid)).stories).toBe(0);
+    await as(C);
+    await denied(() => getDoc(doc(db, 'rooms', 'old_1')));
   });
 
   it('someone who never paired can still delete their account', async () => {

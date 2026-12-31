@@ -29,3 +29,11 @@ describe('phone-only regressions', () => {
     vi.doUnmock('@capgo/capacitor-uploader'); vi.doUnmock('../src/lib/firebase.js'); vi.doUnmock('../src/lib/movies.js');
   });
 });
+
+describe('video errors', () => {
+  it('blames storage, not the internet, when Google refuses for payment', async () => {
+    const { videoProblem } = await import('../src/lib/movieUpload.js');
+    expect(videoProblem({ code: 'storage/quota-exceeded' })).toMatch(/internet is fine/);
+    expect(videoProblem({ code: 'storage/retry-limit-exceeded' })).toMatch(/Check your internet/);
+  });
+});

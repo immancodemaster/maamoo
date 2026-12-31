@@ -155,8 +155,9 @@ export async function deleteMyAccount(password, couple) {
 
 // ---------- one-time import from the old single-document "rooms" app ----------
 export async function importLegacyRoom(roomId, couple, myUid) {
-  const snap = await getDoc(doc(db, 'rooms', roomId.trim()));
-  if (!snap.exists()) throw new Error('Old room not found. Check the room ID.');
+  // The rules refuse a room that is missing or that you aren't in; both look the same from here.
+  const snap = await getDoc(doc(db, 'rooms', roomId.trim())).catch((e) => { if (e.code !== 'permission-denied') throw e; });
+  if (!snap?.exists()) throw new Error('Old room not found, or your account is not in it. Check the room ID.');
   const old = snap.data();
   const oldSlots = old.partnerSlots || {};
   // Map old slot → new slot using the uid (same Firebase project = same accounts).

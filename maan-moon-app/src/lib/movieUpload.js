@@ -79,6 +79,11 @@ export const stopUpload = (movieId) => { const t = running.get(movieId)?.task; i
 
 export const videoUrl = async (coupleId, movieId) => { const { mod, at } = await sdk(); return mod.getDownloadURL(at(coupleId, movieId)); };
 
+// 402 from Storage (billing off) arrives as quota-exceeded: not the person's internet.
+export const videoProblem = (e) => (e?.code === 'storage/quota-exceeded'
+  ? 'Video storage is off right now. Your internet is fine. Try again later.'
+  : 'Could not open the video. Check your internet and try again.');
+
 export async function removeVideo(coupleId, movieId) {
   const { mod, at } = await sdk();
   await mod.deleteObject(at(coupleId, movieId)).catch((e) => { if (e.code !== 'storage/object-not-found') throw e; });

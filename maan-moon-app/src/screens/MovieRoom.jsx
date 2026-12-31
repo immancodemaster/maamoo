@@ -5,7 +5,7 @@ import {
   addNote, deleteNote, endMovie, formatTime, isWatching, MAX_NOTE, MODES, parseTime, RATES, REACTIONS, saveViewer, sendPlay, serverNow, setReady,
   splitTimestamps, syncClock, targetAt, watchNotes, watchViewer
 } from '../lib/movies.js';
-import { videoUrl } from '../lib/movieUpload.js';
+import { videoProblem, videoUrl } from '../lib/movieUpload.js';
 import { UploadBox } from './MovieUpload.jsx';
 import { SyncEngine } from '../lib/movieSync.js';
 import { filePlayer, ottPlayer, youtubePlayer } from '../lib/moviePlayers.js';
@@ -149,7 +149,7 @@ export default function MovieRoom({ movie, onBack }) {
   useEffect(() => {
     if (!uploaded) return undefined;
     let off = false;
-    videoUrl(couple.id, movie.id).then((url) => { if (!off) setFileUrl(url); }).catch(() => { if (!off) setProblem('Could not open the video. Check your internet and try again.'); });
+    videoUrl(couple.id, movie.id).then((url) => { if (!off) setFileUrl(url); }).catch((e) => { if (!off) setProblem(videoProblem(e)); });
     return () => { off = true; };
   }, [uploaded, couple.id, movie.id]);
 
