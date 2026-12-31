@@ -1,4 +1,4 @@
-// Full app lock: a PIN for this phone only. The salted hash stays on the phone; the PIN itself is never kept or sent.
+// Full app lock. Either the phone's own screen lock (phoneLock.js; nothing to store here), or a PIN for this phone only. The salted hash stays on the phone; the PIN itself is never kept or sent.
 // It keeps someone who picks up the phone out. It is not encryption.
 const KEY = 'maamoo.appLock';
 export const RELOCK_MS = 60000; // coming back within a minute doesn't ask again
@@ -13,7 +13,9 @@ async function hash(pin, salt) {
   return Array.from(new Uint8Array(bits)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export const hasLock = () => Boolean(read()?.hash);
+export const lockKind = () => { const lock = read(); return lock?.phone ? 'phone' : lock?.hash ? 'pin' : null; };
+export const hasLock = () => Boolean(lockKind());
+export const setPhoneLock = () => write({ phone: true });
 export const validPin = (pin) => /^\d{4,6}$/.test(pin);
 export async function setLock(pin) {
   if (!validPin(pin)) throw new Error('The PIN must be 4 to 6 numbers.');
@@ -25,6 +27,7 @@ export const waitLeft = (now = Date.now()) => Math.max(0, (read()?.until || 0) -
 export async function tryPin(pin, now = Date.now()) {
   const lock = read();
   if (!lock) return true;
+  if (lock.phone) return false; // no PIN here, only the phone can open it
   if (now < lock.until) return false;
   if (await hash(pin, lock.salt) === lock.hash) { write({ ...lock, wrong: 0, until: 0 }); return true; }
   const wrong = lock.wrong + 1;
