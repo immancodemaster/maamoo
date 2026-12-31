@@ -14,7 +14,7 @@ This document is for whoever picks the project up next (future you, a teammate, 
 | Security | Firestore `read: if true` — anyone could read every room | Locked rules: only the 2 members can read/write their room; tested |
 | Data writes | Whole room overwritten from a local copy (lost edits when both used it) | Every change is a Firestore **transaction** on the latest server copy |
 | Stories | Inside the room doc (1 MB limit) | Own subcollection `couples/{id}/stories` |
-| AI | Gemini API key bundled inside the app (`VITE_GEMINI_API_KEY`) | **Firebase AI Logic** — no key in the app |
+| AI | Gemini API key bundled inside the app (`VITE_GEMINI_API_KEY`) | **Cloudflare Workers AI** through `ai-worker/` — no key in the app |
 | Logo | Photo of Imman & partner | Deer (maan) + Moon mascot, no real faces |
 | UI | 1,828-line `main.jsx`, sidebar desktop layout | Mobile-first Bento + glassy + gamified, split into screens |
 | Gamification | Fake seeded XP/streak | Real XP, 9 level titles, daily streak, level-up popup, confetti, haptics |
@@ -41,7 +41,7 @@ src/
     couple.js         room document model + ALL game actions (transactions), XP/levels/streak
     games.js          pure logic for the 11 games
     stories.js        diary subcollection
-    ai.js             Gemini via Firebase AI Logic (judge fights, pick-up lines, punishments)
+    ai.js             AI via the Cloudflare Worker in ai-worker/ (judge fights, pick-up lines, punishments)
   ui/kit.jsx          Glass, Button, Sheet, Toasts, Confetti, mascot, haptics, useRunner()
   screens/            Auth, Home, Proposals, Games, Punishments, Pickup, Stories, Naatamai, Dreams, More, Settings, Tour
 public/               privacy.html, delete-account.html, icons/, manifest, sw.js
@@ -105,10 +105,11 @@ npm run test:emulators      # 8 end-to-end tests: pairing, strangers blocked, ga
 2. **Firestore → Rules:** deploy `firestore.rules` → `firebase deploy --only firestore:rules`.
    - ⚠️ Do this **before** releasing — the old rules expose everything.
    - After you and your partner have imported your v1 room, delete the `match /rooms/{roomId}` block and redeploy.
-3. **AI Logic (for Naatamai + AI suggestions):** Console → AI Services → AI Logic → Get started → choose **Gemini Developer API** (free tier, no billing). Since July 2026 the console turns on **App Check** for AI Logic automatically:
-   - Web: create a reCAPTCHA Enterprise key, put it in `VITE_RECAPTCHA_ENTERPRISE_KEY`.
-   - Android app (WebView): reCAPTCHA doesn't work reliably inside the WebView. For testing, set `VITE_APPCHECK_DEBUG_TOKEN=true`, run the app once, copy the debug token from the console log and register it in Firebase → App Check → Manage debug tokens. For production Android, add the native plugin `@capacitor-firebase/app-check` with the **Play Integrity** provider (see TODO in STATUS.md). Until then AI buttons show a friendly "AI is locked" message — everything else works.
-   - Remove the old `VITE_GEMINI_API_KEY` from `.env`, and **rotate/delete that key** in Google AI Studio — it was shipped inside the v1 bundle, so treat it as leaked.
+3. **AI (Naatamai + AI suggestions):** runs on Cloudflare Workers AI, free plan, no card.
+   - Create a free account at https://dash.cloudflare.com/sign-up. Do not add a card: without the paid plan, going over the free 10,000 neurons a day only stops the AI until 5:30 AM IST.
+   - On the PC: `cd ai-worker`, then `npx wrangler login`, then `npx wrangler deploy`. The first deploy asks for a workers.dev name.
+   - Put the printed `https://maamoo-ai.<name>.workers.dev` address in `.env` as `VITE_AI_URL`, and in the `MAAMOO_ENV` GitHub secret. Then deploy the web app and build a new APK.
+   - To try another model, change `MODEL` in `ai-worker/wrangler.jsonc` and deploy the Worker again.
 4. **Hosting:** `npm run deploy:web` publishes the web app + `privacy.html` + `delete-account.html` to `https://maamoo-ad539.web.app`.
 
 ---

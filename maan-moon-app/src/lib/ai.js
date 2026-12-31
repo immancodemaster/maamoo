@@ -1,48 +1,37 @@
-// Gemini via Firebase AI Logic: no API key is shipped inside the app.
-// Enable it in Firebase console → AI Logic → Get started (Gemini Developer API, free tier).
-import { getAI, getGenerativeModel, GoogleAIBackend } from 'firebase/ai';
-import { app } from './firebase.js';
+// AI runs on an open model at Cloudflare Workers AI (free plan), through our own small Worker
+// in ai-worker/. The Worker checks the Firebase login; no key is shipped inside the app.
+import { auth } from './firebase.js';
+import { chatStylePrompt } from './chatStyles.js';
 
-// Google retires Gemini models often (gemini-2.5-* now returns 404 "no longer available").
-// Try the configured model first, then known-good fallbacks, and remember which one worked.
-const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview'];
-const MODELS = [...new Set([import.meta.env.VITE_GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean))];
-const models = new Map();
-let ai = null;
-let workingIndex = 0;
-let blockedUntil = 0; // after a billing/permission refusal, wait before asking again
+const AI_URL = import.meta.env.VITE_AI_URL || '';
 const AI_OFF = 'Naatamai is resting. AI is not available right now, try again later.';
-
-function getModel(name) {
-  if (!app) throw new Error('Firebase is not configured.');
-  if (!ai) ai = getAI(app, { backend: new GoogleAIBackend() });
-  if (!models.has(name)) models.set(name, getGenerativeModel(ai, { model: name }));
-  return models.get(name);
-}
-
-const isModelGone = (msg) => /\b404\b|not.?found|no longer available|not supported for generateContent/i.test(msg);
+const AI_BUSY = 'Naatamai ku puriyala, konjam kazhichu try pannunga.';
+let blockedUntil = 0; // once the free day is used up, wait before asking again
 
 async function ask(prompt) {
-  if (Date.now() < blockedUntil) throw new Error(AI_OFF);
-  let lastError;
-  for (let i = workingIndex; i < MODELS.length; i++) {
-    try {
-      const result = await getModel(MODELS[i]).generateContent(prompt);
-      workingIndex = i;
-      return result.response.text().trim();
-    } catch (error) {
-      lastError = error;
-      if (!isModelGone(String(error?.message || error))) break;
-    }
+  if (!AI_URL || !auth?.currentUser || Date.now() < blockedUntil) throw new Error(AI_OFF);
+  let status = 0;
+  let body = null;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch(AI_URL, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+      signal: AbortSignal.timeout(45000)
+    });
+    status = res.status;
+    body = await res.json();
+  } catch (error) {
+    console.error('[maamOo AI]', error);
+    throw new Error(AI_BUSY, { cause: error });
   }
-  const msg = String(lastError?.message || lastError);
-  console.error('[maamOo AI]', lastError);
-  // Billing, App Check or AI Logic setup: the console line above has the real reason.
-  if (/app.?check|not.*enabled|PERMISSION|billing|\b40[23]\b/i.test(msg)) { blockedUntil = Date.now() + 10 * 60000; throw new Error(AI_OFF); }
-  throw new Error('Naatamai ku puriyala, konjam kazhichu try pannunga.');
+  if (status === 200 && body?.text) return body.text.trim();
+  console.error('[maamOo AI]', status, body?.error);
+  if (body?.error === 'slow_down') throw new Error('Konjam porunga, oru nimisham kazhichu try pannunga.');
+  if (body?.error === 'daily_limit') { blockedUntil = Date.now() + 10 * 60000; throw new Error(AI_OFF); }
+  throw new Error(AI_BUSY);
 }
-
-import { chatStylePrompt } from './chatStyles.js';
 
 // The person's chosen chat style wins; with none (or Auto), guess from what they typed.
 function languageHint(text, style) {

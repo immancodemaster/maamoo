@@ -17,7 +17,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Friends gang (friend code, requests, leaderboard, pokes) | ✅ Done 2026-12-09, tested — ⏳ redeploy rules |
 | Bento + glassy + gamified UI | ✅ Done (XP, levels, streak, confetti, haptics) |
 | Logo (deer + moon) | ✅ App icon, adaptive icon, splash, PWA icons |
-| AI (Naatamai etc.) | ✅ Moved to Firebase AI Logic — ⏳ needs console enable + App Check |
+| AI (Naatamai etc.) | ✅ Moved to Cloudflare Workers AI (Gemma 4, free) on `feat/cloudflare-ai` — ⏳ Worker deploy + real reply test |
 | Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
@@ -43,7 +43,7 @@ Lint clean, build OK, **16/16 emulator tests pass**, every screen opened in a he
 | Dreams / ASEL PIN, love notes, panchayat | ✅ Screens load; not covered by automated tests |
 | XP / levels / streak | ✅ Works; streak display fixed below |
 | Unpair, delete account | ✅ Works, tested |
-| AI (Naatamai, AI lines, AI punishments) | ⚠️ Untested: needs AI Logic enabled in the real Firebase project (step 5) |
+| AI (Naatamai, AI lines, AI punishments) | ⚠️ Worker and login check tested with a fake model; real Tanglish replies untested until the Worker is deployed |
 | v1 import | ⚠️ Untested: needs the real `maamoo_001` data |
 | Android build | ⚠️ Untested here: needs Android Studio on Imman's PC |
 
@@ -60,7 +60,7 @@ Fixed today:
 2. [ ] Fill `[SUPPORT EMAIL]` in `public/privacy.html` and `public/delete-account.html`.
 3. [ ] `.env` from `.env.example` → `npm run deploy:web` (deploys rules + hosting).
 4. [ ] Both partners: sign up in v2, pair, Settings → Import from old maamOo (`maamoo_001`). Then remove the `rooms` block from `firestore.rules` and redeploy.
-5. [ ] Firebase console → AI Logic → enable Gemini Developer API; set up App Check (debug token for testing).
+5. [ ] Deploy `ai-worker/` to a free Cloudflare account and set `VITE_AI_URL` (HANDOFF.md section 4, step 3).
 6. [ ] Android Studio: first signed `.aab` (back up the keystore!). Decide final package name before upload.
 7. [ ] Play Console: create app, store listing, data safety, content rating, closed test track.
 8. [ ] Recruit **12+ testers** and keep them opted in for **14 days** (college gang).
@@ -91,18 +91,23 @@ Fixed today:
 | 2026-12-08 | Firebase AI Logic instead of client API key | Key was leaking in the bundle |
 | 2026-12-08 | Remove Admin role + gender-based rules | Not appropriate for a public couples app |
 | 2026-12-08 | Love notes replace one-way "Why maamOo" quote | Both partners can write one |
+| 2026-12-31 | Cloudflare Workers AI instead of Gemini | Imman's choice: free, never bills past the limit, chats not used for training |
 | 2026-12-09 | Room can be any relationship, each person picks their own label before create/join; the two labels can differ | Imman: "yen adhu lover ah than irukanuma" |
 | 2026-12-09 | Friends are a separate layer: friend code → request → accept. Friends see only a public card (nickname, bond, level, streak), never the room | Keeps rooms private, adds the college-gang angle |
 
 ## Risks / watch list
 
 - 🔴 Old rules still live in production until step 3 — anyone can read `rooms/*`.
-- 🟠 AI won't work in the Android build until App Check (Play Integrity) is set up.
 - 🟠 14-day closed test can't start until 12 testers are ready — start recruiting now.
-- 🟡 Google retires Gemini models without much notice. `src/lib/ai.js` falls back through a model list on 404; update `FALLBACK_MODELS` when Google announces new retirements.
+- 🟡 Cloudflare can retire models or change the free 10,000 neurons a day. Change `MODEL` in `ai-worker/wrangler.jsonc`; no app update needed.
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-31 — Free AI on Cloudflare (branch `feat/cloudflare-ai`, not merged)
+- Gemini stopped on prepaid credit. `src/lib/ai.js` now calls our Worker (`ai-worker/`), which checks the Firebase login, allows 8 requests a minute per person and asks Gemma 4 26B on Workers AI. Prompts are unchanged.
+- App Check is no longer needed for AI, so the same path works in the Android app.
+- Without `VITE_AI_URL` every AI button says Naatamai is resting. Privacy page updated.
 
 ### 2026-12-31 — Question packs, Pudhu Date deck, "Idhu venaam" (branch `feat/date-deck`, merged into `rebuild` with `feat/ui-polish`)
 Imman picked these three from the research list. No Firestore rule changes: everything is on the room doc (`qPack`, `deck`, `limits`, `weekly.<week>.cards/picks`).

@@ -32,7 +32,7 @@ if (app && import.meta.env.VITE_USE_EMULATORS === 'true') {
   connectFirestoreEmulator(db, host, 8080);
 }
 
-// App Check protects the Gemini (AI Logic) endpoint from abuse.
+// Firebase App Check. The AI does not use it: ai-worker/ checks the login itself.
 // Optional: only switched on when a reCAPTCHA Enterprise site key is configured.
 export async function setupAppCheck() {
   if (!app) return;
