@@ -3,6 +3,7 @@ import { Ban, Copy, Flag, MoreVertical, Share2, Trophy, UserMinus, UserPlus } fr
 import { levelInfo, nameOf } from '../lib/couple.js';
 import { acceptFriend, blockFriend, cleanCode, POKES, pokeFriend, removeFriend, sendFriendRequest, unblockFriend, watchBlocks, watchPublicBond, watchPublicProfile } from '../lib/friends.js';
 import { bondTitle } from '../lib/relations.js';
+import PersonAvatar from '../ui/PersonAvatar.jsx';
 import ReportSheet from '../ui/ReportSheet.jsx';
 import { Avatar, Button, EmptyState, Flame, Glass, PageHeader, Pill, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 
@@ -141,7 +142,7 @@ export default function Friends({ onBack }) {
           return (
             <div key={row.uid} className="friend-row">
               <span className="muted small">#{i + 1}</span>
-              <Avatar name={name} tone={row.me ? 'ink' : 'rose'} size={34} />
+              <PersonAvatar photo={row.card?.photo} name={name} tone={row.me ? 'ink' : 'rose'} size={34} />
               <div className="grow stack" style={{ gap: 4 }}>
                 <div className="row between">
                   <strong>{name}</strong>

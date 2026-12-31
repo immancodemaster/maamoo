@@ -25,6 +25,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Date Quest + Passport | 🧪 On `feat/date-quest`, tested on emulators with two accounts, not live |
 | Question packs, Pudhu Date deck, "Idhu venaam" list | ✅ On `rebuild` since 2026-12-31, together with the UI fixes (`feat/ui-polish`) |
 | Play Console | ⏳ Not started |
+| Chat (partner + friends), profile photo + bio, 24h stories, instant photos | 🧪 On `feat/chat`, tested on emulators with three accounts, not live. Needs rules deploy + `pushOnChat` function |
 | Push notifications | ❌ Not started (v2.1) |
 
 ## Feature check (2026-12-09)
@@ -104,6 +105,14 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-31 — Chat, profile, 24h stories, instant photos (branch `feat/chat`, on top of `feat/safety` and `feat/push-v10`)
+- New **Chat** tab (the shared diary, once the Stories tab, is now More → Diary). Code: `src/lib/chat.js`, `moments.js`, `profile.js`, `useSocial.js`; screens `Chat`, `ChatRoom`, `Moments`, `Profile`; styles in `src/chat.css`.
+- Chat: ticks, typing, reply, reactions, edit (15 min), delete, star, pin, forward, search, mute, clear, colours, disappearing messages, stickers, voice (1 min), photos, 1-time photos. Own ideas: time-lock message, "Konjam neram kudu" 15-min pause, "Case podu" from a message.
+- Data: `chats/c_<coupleId>` and `chats/f_<friendshipId>` with `messages` and `media`; stories under `publicProfiles/{uid}/stories`. Photos and voice are data URLs under 900 KB, no Cloud Storage.
+- Notification: `functions/chatPush.js` (`pushOnChat`), not deployed. Words are hidden unless `users/{uid}.pushPreview` is true.
+- Left out: calls, group chat, GIFs, documents, story highlights. Not end-to-end encrypted.
+- Not tested on a real phone: camera, mic, notification tap, screenshot block on 1-time photos.
 
 ### 2026-12-31 — Free AI on Cloudflare (branch `feat/cloudflare-ai`, merged into `rebuild`)
 - Gemini stopped on prepaid credit. `src/lib/ai.js` now calls our Worker (`ai-worker/`), which checks the Firebase login, allows 8 requests a minute per person and asks Gemma 4 26B on Workers AI. Prompts are unchanged.

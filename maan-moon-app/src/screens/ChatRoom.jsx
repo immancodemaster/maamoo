@@ -24,6 +24,7 @@ const dayName = (ts) => {
   const day = (t) => new Date(t).toDateString();
   if (day(ts) === day(Date.now())) return 'Innaiku';
   if (day(ts) === day(Date.now() - 86400000)) return 'Nethu';
+  if (day(ts) === day(Date.now() + 86400000)) return 'Naalaiku';
   return new Date(ts).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
 };
 const when = (ts) => `${dayName(ts)} ${clock(ts)}`;
