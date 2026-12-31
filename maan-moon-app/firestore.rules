@@ -15,6 +15,9 @@ rules_version = '2';
 // - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
 // - friendships/{a_b}      : members only; requester creates pending, the other person accepts; pokes per person
 // - publicProfiles/{uid}   : owner writes; readable by the owner and accepted friends only
+// - publicProfiles/{uid}/stories : 24h stories; friends see only the ones shared with friends, content refused after 24h
+// - chats/{chatId}         : one-to-one chat (partner or friend); only the two people in it. You write only as yourself,
+//                            and to a friend only while you are friends. media = photos, voice, locked text
 // - rooms/{roomId}         : OLD app data. Only the two people in it can get it, to import it once.
 //                            Delete this block after both partners have imported.
 service cloud.firestore {
@@ -308,13 +311,176 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid in resource.data.members;
     }
 
+    // The person I share a room with (my own user doc says which room; the room must list us both).
+    function isMyPartner(uid) {
+      let cid = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('coupleId', null);
+      return cid != null && uid != request.auth.uid
+        && coupleData(cid).members.hasAll([uid, request.auth.uid]);
+    }
+
     match /publicProfiles/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || areFriends(request.auth.uid, uid));
+      allow read: if signedIn() && (request.auth.uid == uid || areFriends(request.auth.uid, uid) || isMyPartner(uid));
       allow delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() > 0
-        && request.resource.data.nickname.size() <= 24;
+        && request.resource.data.nickname.size() <= 24
+        && (request.resource.data.get('bio', '') is string && request.resource.data.get('bio', '').size() <= 140)
+        && (request.resource.data.get('photo', null) == null
+          || (request.resource.data.photo is string && request.resource.data.photo.size() <= 80000
+            && request.resource.data.photo.matches('data:image/jpeg;base64,.*')));
+
+      // ---------- 24 hour stories ----------
+      function mayWatch(audience) {
+        return signedIn() && (request.auth.uid == uid
+          || (audience == 'friends' && areFriends(request.auth.uid, uid))
+          || isMyPartner(uid));
+      }
+      function validStory(d) {
+        return d.audience in ['friends', 'partner'] && d.expiresAt is int
+          && d.expiresAt <= request.time.toMillis() + 86400000 + 300000;
+      }
+      match /stories/{storyId} {
+        allow read: if mayWatch(resource.data.audience);
+        allow create: if signedIn() && request.auth.uid == uid && validStory(request.resource.data)
+          && request.resource.data.keys().hasOnly(['kind', 'audience', 'at', 'expiresAt'])
+          && request.resource.data.kind in ['photo', 'text'];
+        allow delete: if signedIn() && request.auth.uid == uid;
+
+        match /views/{viewer} {
+          allow read, delete: if signedIn() && request.auth.uid == uid;
+          allow create, update: if signedIn() && request.auth.uid == viewer && viewer != uid
+            && request.resource.data.keys().hasOnly(['at', 'emoji'])
+            && (request.resource.data.emoji == null || (request.resource.data.emoji is string && request.resource.data.emoji.size() <= 8))
+            && mayWatch(get(/databases/$(database)/documents/publicProfiles/$(uid)/stories/$(storyId)).data.audience);
+        }
+      }
+      match /storyMedia/{storyId} {
+        allow get: if signedIn() && resource == null;
+        allow get: if mayWatch(resource.data.audience) && request.time.toMillis() < resource.data.expiresAt;
+        allow create: if signedIn() && request.auth.uid == uid && validStory(request.resource.data)
+          && request.resource.data.keys().hasOnly(['text', 'data', 'bg', 'audience', 'expiresAt'])
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300
+          && (request.resource.data.data == null || (request.resource.data.data is string && request.resource.data.data.size() <= 900000));
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // ---------- chat ----------
+    match /chats/{chatId} {
+      function chat() {
+        return get(/databases/$(database)/documents/chats/$(chatId)).data;
+      }
+      function inChat(c) {
+        return signedIn() && request.auth.uid in c.members;
+      }
+      // Reading old messages stays possible after unfriending; writing does not.
+      function maySend(c) {
+        return inChat(c) && (c.kind == 'couple' ? isMember(c.ref) : areFriends(c.members[0], c.members[1]));
+      }
+      function closing(c) {
+        return c.kind == 'couple' && isMember(c.ref) && coupleData(c.ref).get('closing', false) == true;
+      }
+      function ownKeyOnly(field) {
+        return request.resource.data.get(field, {}).diff(resource.data.get(field, {})).affectedKeys().hasOnly([request.auth.uid]);
+      }
+      function nowIs() {
+        return request.time.toMillis();
+      }
+
+      allow get: if signedIn() && (resource == null || inChat(resource.data));
+      allow list: if inChat(resource.data);
+      allow create: if maySend(request.resource.data)
+        && request.resource.data.keys().hasOnly(['kind', 'ref', 'members', 'last', 'unread', 'read', 'typing', 'muted', 'cleared', 'theme', 'disappear', 'pin', 'cool', 'createdAt'])
+        && request.resource.data.members.size() == 2
+        && request.resource.data.last == null
+        && ((request.resource.data.kind == 'couple' && chatId == 'c_' + request.resource.data.ref
+            && coupleData(request.resource.data.ref).members.hasAll(request.resource.data.members))
+          || (request.resource.data.kind == 'friend' && chatId == 'f_' + request.resource.data.ref
+            && request.resource.data.ref == request.resource.data.members[0] + '_' + request.resource.data.members[1]));
+      allow update: if inChat(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'unread', 'read', 'typing', 'muted', 'cleared', 'theme', 'disappear', 'pin', 'cool'])
+        && ownKeyOnly('read') && ownKeyOnly('typing') && ownKeyOnly('muted') && ownKeyOnly('cleared')
+        // unfriended: only my own marks and removing the preview line
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['last', 'unread', 'typing', 'theme', 'disappear', 'pin', 'cool'])
+          || (request.resource.data.last == null && request.resource.data.pin == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'pin']))
+          || maySend(resource.data))
+        && (request.resource.data.last == null || request.resource.data.last == resource.data.last
+          || (request.resource.data.last.from == request.auth.uid && request.resource.data.last.text.size() <= 200))
+        && (request.resource.data.pin == null || request.resource.data.pin.text.size() <= 200)
+        // only the one who asked for a pause can end it early
+        && (request.resource.data.cool == resource.data.cool || resource.data.cool == null
+          || resource.data.cool.by == request.auth.uid || resource.data.cool.until < nowIs())
+        && (request.resource.data.cool == null || request.resource.data.cool == resource.data.cool || request.resource.data.cool.by == request.auth.uid);
+      allow delete: if inChat(resource.data) && closing(resource.data);
+
+      match /messages/{mid} {
+        allow read: if inChat(chat());
+        allow create: if maySend(chat())
+          && request.resource.data.keys().hasOnly(['from', 'kind', 'text', 'at', 'replyTo', 'once', 'unlockAt', 'expiresAt', 'secs', 'story', 'forwarded', 'reactions', 'stars', 'hidden', 'editedAt', 'deleted', 'openedAt'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.kind in ['text', 'photo', 'voice', 'sticker']
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          && request.resource.data.at is int
+          && request.resource.data.at > nowIs() - 300000 && request.resource.data.at < nowIs() + 300000
+          && request.resource.data.reactions.size() == 0 && request.resource.data.stars.size() == 0 && request.resource.data.hidden.size() == 0
+          && request.resource.data.deleted == false && request.resource.data.openedAt == null && request.resource.data.editedAt == null
+          // a locked message must not carry its words here
+          && (request.resource.data.unlockAt == null || request.resource.data.text == '');
+        // my own star or "delete for me"
+        allow update: if inChat(chat())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stars', 'hidden'])
+          && ownKeyOnly('stars') && ownKeyOnly('hidden');
+        allow update: if maySend(chat())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && ownKeyOnly('reactions')
+          && (!(request.auth.uid in request.resource.data.reactions) || request.resource.data.reactions[request.auth.uid].size() <= 8);
+        // edit: my own words, within 15 minutes
+        allow update: if maySend(chat())
+          && resource.data.from == request.auth.uid && resource.data.kind == 'text'
+          && resource.data.deleted == false && resource.data.unlockAt == null
+          && nowIs() < resource.data.at + 15 * 60000 + 60000
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'editedAt'])
+          && request.resource.data.editedAt is int
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000;
+        // delete for everyone
+        allow update: if inChat(chat())
+          && resource.data.from == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'deleted', 'replyTo', 'story'])
+          && request.resource.data.deleted == true && request.resource.data.text == ''
+          && request.resource.data.replyTo == null && request.resource.data.story == null;
+        // the other person opened a 1-time photo
+        allow update: if inChat(chat())
+          && resource.data.from != request.auth.uid && resource.data.once == true && resource.data.openedAt == null
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openedAt'])
+          && request.resource.data.openedAt is int;
+        allow delete: if signedIn() && (resource.data.from == request.auth.uid
+          || (resource.data.expiresAt != null && nowIs() >= resource.data.expiresAt && inChat(chat()))
+          || closing(chat()));
+      }
+
+      match /media/{mid} {
+        allow get: if resource == null && inChat(chat());
+        // mine: any time, except a 1-time photo. Theirs: only once it is unlocked.
+        allow get: if inChat(chat())
+          && (resource.data.expiresAt == null || nowIs() < resource.data.expiresAt)
+          && ((resource.data.from == request.auth.uid && resource.data.once == false)
+            || (resource.data.from != request.auth.uid && (resource.data.unlockAt == null || nowIs() >= resource.data.unlockAt)));
+        allow create: if maySend(chat())
+          && request.resource.data.keys().hasOnly(['from', 'data', 'once', 'unlockAt', 'expiresAt'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.data is string && request.resource.data.data.size() <= 900000
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(mid)).data.from == request.auth.uid
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(mid)).data.once == request.resource.data.once
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(mid)).data.unlockAt == request.resource.data.unlockAt
+          && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(mid)).data.expiresAt == request.resource.data.expiresAt;
+        // Deleting a file that isn't there (text messages) must be allowed, or the whole batch fails.
+        allow delete: if inChat(chat()) && (resource == null
+          || resource.data.from == request.auth.uid || resource.data.once == true
+          || (resource.data.expiresAt != null && nowIs() >= resource.data.expiresAt)
+          || closing(chat()));
+      }
     }
 
     // Legacy single-document rooms from the first version of the app (import only).

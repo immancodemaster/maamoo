@@ -3,7 +3,7 @@ const SLOTS = ['partnerA', 'partnerB'];
 const MAX_PER_CHANGE = 3;
 const DEAD = 'messaging/registration-token-not-registered';
 
-const cut = (text, max) => { const s = String(text || ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
+export const cut = (text, max) => { const s = String(text || ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 
 export function pushesFor(before, after) {
   const seen = new Set((before?.notifications || []).map((n) => n.id));
@@ -17,7 +17,7 @@ export function messageFor(push, tokens) {
   return {
     tokens,
     notification: { title: push.title, body: push.body },
-    data: { type: push.type },
+    data: { type: push.type, ...(push.data || {}) },
     android: {
       priority: 'high',
       // Same tag = replaced, not stacked: a repeated delivery never shows twice, and a long panchayat stays one line.
@@ -26,16 +26,21 @@ export function messageFor(push, tokens) {
   };
 }
 
+// One notification to one person's phones; phones that no longer have the app are forgotten.
+export async function sendTo(push, tokens, io) {
+  const { responses } = await io.send(messageFor(push, tokens));
+  const dead = tokens.filter((_, i) => responses[i].error?.code === DEAD);
+  if (dead.length) await io.forget(push.uid, dead);
+  return responses.filter((r) => r.success).length;
+}
+
 // io: { tokensOf(uid), send(message), forget(uid, tokens) }
 export async function sendPushes(before, after, io) {
   let sent = 0;
   for (const push of pushesFor(before, after)) {
     const tokens = await io.tokensOf(push.uid);
     if (!tokens.length) continue;
-    const { responses } = await io.send(messageFor(push, tokens));
-    sent += responses.filter((r) => r.success).length;
-    const dead = tokens.filter((_, i) => responses[i].error?.code === DEAD);
-    if (dead.length) await io.forget(push.uid, dead);
+    sent += await sendTo(push, tokens, io);
   }
   return sent;
 }

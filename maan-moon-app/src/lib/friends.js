@@ -7,6 +7,8 @@ import {
   collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { deleteMyMessages } from './chat.js';
+import { deleteAllMoments } from './moments.js';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from({ length: 6 }, () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)]).join('');
@@ -89,6 +91,8 @@ export const publishPublicProfile = (uid, card) => setDoc(doc(db, 'publicProfile
 
 // Account deletion: remove every trace in the friends system.
 export async function deleteFriendData(uid, friendCode) {
+  await deleteMyMessages(uid).catch(() => {});
+  await deleteAllMoments(uid).catch(() => {});
   const mine = await getDocs(query(collection(db, 'friendships'), where('members', 'array-contains', uid))).catch(() => null);
   if (mine?.docs.length) {
     const batch = writeBatch(db);
