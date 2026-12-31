@@ -6,6 +6,7 @@ import {
 import {
   arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
 } from 'firebase/firestore';
+import { stopPush } from './push.js';
 import { auth, db } from './firebase.js';
 import { createId, emptyCouple, normalizeCouple } from './couple.js';
 import { deleteFriendData, publishPublicProfile } from './friends.js';
@@ -34,7 +35,11 @@ export async function logIn(email, password) {
   return signInWithEmailAndPassword(auth, email.trim(), password);
 }
 
-export const logOut = () => (auth ? signOut(auth) : Promise.resolve());
+export async function logOut() {
+  if (!auth) return;
+  await stopPush();
+  await signOut(auth);
+}
 
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
 
@@ -149,6 +154,7 @@ export async function deleteMyAccount(password, couple) {
   if (!user) throw new Error('Not signed in.');
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
   if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode).catch(() => {});
+  await stopPush();
   const profile = await getDoc(doc(db, 'users', user.uid)).catch(() => null);
   await deleteFriendData(user.uid, profile?.data()?.friendCode);
   await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
