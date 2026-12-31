@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { ChevronDown, Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { limitHit, limitLabels, limitsOf } from '../lib/limits.js';
+import { readyPunishment } from '../lib/readyLines.js';
 import { GameChooser, GamePlayer } from './Games.jsx';
 import { getGameMeta } from '../lib/games.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
@@ -53,25 +54,30 @@ export function ComposeProposal({ onDone }) {
   const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMode, setAiMode] = useState('funny');
+  const [more, setMore] = useState(false);
   const avoid = limitsOf(couple, partner);
   const hit = limitHit(avoid, form.crimeName, form.rule, form.punishment);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function aiSuggest() {
-    if (!form.crimeName.trim()) return;
+  const picked = starterTemplates.find((t) => t.crimeName === form.crimeName);
+
+  // AI first; when it is off or offline, a ready-made one. Never an error.
+  async function suggest() {
     setAiBusy(true);
-    try {
-      const text = await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode, effectiveChatStyle(couple.profiles[me]), limitLabels(avoid));
-      setForm((f) => ({ ...f, punishment: text.slice(0, 160) }));
-    } catch (err) {
-      toast(err.message, 'error');
-    } finally { setAiBusy(false); }
+    let text = '';
+    if (form.crimeName.trim()) {
+      try { text = (await (await import('../lib/ai.js')).suggestPunishment(form.crimeName, form.rule, aiMode, effectiveChatStyle(couple.profiles[me]), limitLabels(avoid))).slice(0, 160); } catch { /* ready-made below */ }
+    }
+    if (!text || limitHit(avoid, text)) text = readyPunishment(aiMode, avoid, form.punishment) || '';
+    if (text) setForm((f) => ({ ...f, punishment: text }));
+    else toast('Indha list-ku ready-made illa. Neenga type pannunga.', 'error');
+    setAiBusy(false);
   }
 
   async function submit(e) {
     e.preventDefault();
     const ok = await run(() => actions.propose({
-      crimeName: form.crimeName.trim().slice(0, 60), rule: form.rule.trim().slice(0, 200),
+      crimeName: form.crimeName.trim().slice(0, 60), rule: (form.rule.trim() || `Inime idhu koodaadhu: ${form.crimeName.trim()}`).slice(0, 200),
       punishment: form.punishment.trim().slice(0, 200), punishmentType: form.punishmentType, severity: form.severity
     }), { ok: 'Proposal sent', xp: 5 });
     if (ok) onDone?.();
@@ -79,30 +85,35 @@ export function ComposeProposal({ onDone }) {
 
   return (
     <form className="stack" onSubmit={submit}>
-      <div className="chips-scroll">
+      <div className="chip-wrap">
         {starterTemplates.map((t) => (
-          <button type="button" key={t.crimeName} className="chip" onClick={() => setForm((f) => ({ ...f, ...t }))}>{t.crimeName}</button>
+          <button type="button" key={t.crimeName} className={`chip ${picked === t ? 'active' : ''}`} aria-pressed={picked === t} onClick={() => setForm((f) => ({ ...f, ...t }))}>{t.crimeName}</button>
         ))}
       </div>
-      <Field label="What did they do?"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Called me bro" required /></Field>
-      <Field label="The rule"><input value={form.rule} onChange={set('rule')} maxLength={200} placeholder="Use my nickname, not bro" required /></Field>
+      <Field label="Enna pannaanga?"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Mela onnu tap pannunga, illa type pannunga" required /></Field>
       <Field label="Thandanai">
         <textarea value={form.punishment} onChange={set('punishment')} maxLength={200} rows={2} placeholder="Send one sweet voice note" required />
       </Field>
-      <div className="ai-row">
-        <select value={aiMode} onChange={(e) => setAiMode(e.target.value)} aria-label="Suggestion style">
-          <option value="funny">Funny</option><option value="romantic">Romantic</option><option value="savage">Savage</option><option value="soft">Soft</option>
-        </select>
-        <Button type="button" variant="ghost" onClick={aiSuggest} disabled={aiBusy || !form.crimeName.trim()}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Thinking…' : 'AI suggest'}</Button>
-      </div>
-      <div className="row">
-        <Field label="Where">
-          <select value={form.punishmentType} onChange={set('punishmentType')}><option value="online">Online</option><option value="offline">When we meet</option></select>
-        </Field>
-        <Field label="Severity">
-          <select value={form.severity} onChange={set('severity')}><option value="minor">Minor</option><option value="medium">Medium</option><option value="major">Major</option></select>
-        </Field>
-      </div>
+      <Button type="button" variant="ghost" onClick={suggest} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Thinking…' : 'Vera thandanai'}</Button>
+      <button type="button" className="link" aria-expanded={more} onClick={() => setMore((v) => !v)}>More options <ChevronDown size={16} className={more ? 'flip' : ''} /></button>
+      {more ? (
+        <div className="stack">
+          <Field label="The rule" hint="optional"><input value={form.rule} onChange={set('rule')} maxLength={200} placeholder="Use my nickname, not bro" /></Field>
+          <Field label="Thandanai style">
+            <select value={aiMode} onChange={(e) => setAiMode(e.target.value)}>
+              <option value="funny">Funny</option><option value="romantic">Romantic</option><option value="savage">Savage</option><option value="soft">Soft</option>
+            </select>
+          </Field>
+          <div className="row">
+            <Field label="Where">
+              <select value={form.punishmentType} onChange={set('punishmentType')}><option value="online">Online</option><option value="offline">When we meet</option></select>
+            </Field>
+            <Field label="Severity">
+              <select value={form.severity} onChange={set('severity')}><option value="minor">Minor</option><option value="medium">Medium</option><option value="major">Major</option></select>
+            </Field>
+          </div>
+        </div>
+      ) : null}
       {limitLabels(avoid).length ? <p className="muted small">{nameOf(couple, partner)}-ku venaam: {limitLabels(avoid).join(' · ')}</p> : null}
       {hit ? <p className="error" role="alert">Idhu avanga venaam list-la irukku: {hit}. Vera onnu podunga.</p> : null}
       <Button type="submit" disabled={Boolean(hit)}><Sparkles size={16} /> Case போடு · +5 XP</Button>

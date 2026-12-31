@@ -4,6 +4,9 @@ import '@fontsource-variable/manrope';
 import './styles.css';
 import App from './App.jsx';
 import { setupAppCheck } from './lib/firebase.js';
+import { catchInvite } from './lib/invite.js';
+
+catchInvite();
 
 setupAppCheck().catch(() => {});
 

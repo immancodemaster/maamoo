@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Gavel, Send, Trash2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Glass, PageHeader, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { NAATAMAI_AWAY } from '../lib/readyLines.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 
 export default function Naatamai({ onBack }) {
@@ -31,8 +32,8 @@ export default function Naatamai({ onBack }) {
       const v = await (await import('../lib/ai.js')).judgeFight(convo, nameOf(couple, me), nameOf(couple, partner), effectiveChatStyle(couple.profiles[me]));
       const verdict = [`${v.emoji || '⚖️'} ${v.summary || ''}`, v.sideA ? `${nameOf(couple, me)}: ${v.sideA}` : '', v.sideB ? `${nameOf(couple, partner)}: ${v.sideB}` : '', v.verdict ? `🤝 ${v.verdict}` : ''].filter(Boolean).join('\n');
       await actions.sendPanchayat(verdict.slice(0, 1500), 'verdict', 'naatamai');
-    } catch (err) {
-      toast(err.message, 'error');
+    } catch {
+      await run(() => actions.sendPanchayat(NAATAMAI_AWAY, 'verdict', 'naatamai'));
     } finally { setThinking(false); }
   }
 
