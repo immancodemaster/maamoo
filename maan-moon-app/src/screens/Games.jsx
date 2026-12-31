@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
-import { canPlayGame, displayGameValue, gameCatalog, getGameMeta, LUDO_FINISH, PROPOSAL_GAMES } from '../lib/games.js';
+import { canPlayGame, displayGameValue, gameCatalog, getGameMeta, LUDO_FINISH, PROPOSAL_GAMES, TURN_GAMES } from '../lib/games.js';
+import { InfoTip } from '../ui/InfoTip.jsx';
 import { Button, EmptyState, Glass, PageHeader, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 
 export default function Games() {
@@ -113,6 +114,8 @@ export function GamePlayer({ game, players, onMove, onReplay }) {
         </div>
       ) : game.type === 'ludo' ? (
         <Ludo game={game} me={me} opponent={opponent} myTurn={myTurn} onMove={onMove} />
+      ) : game.type === 'pallanguzhi' ? (
+        <Sozhi game={game} side={players.indexOf(me)} opponent={opponent} myTurn={myTurn} onMove={onMove} />
       ) : (
         <div className="duel">
           <div><span className="muted small">You</span><strong>{iPlayed ? displayGameValue(game, game.revealed?.[me]) : '…'}</strong></div>
@@ -125,7 +128,7 @@ export function GamePlayer({ game, players, onMove, onReplay }) {
       {game.finished && game.targetWord ? <p className="muted small">Hidden word: {game.targetWord}</p> : null}
       {game.finished && game.targetPair ? <p className="muted small">Secret pair: {CHOICE_LABEL[game.targetPair]}</p> : null}
 
-      {myTurn && !['tictactoe', 'ludo'].includes(game.type) ? (
+      {myTurn && !TURN_GAMES.includes(game.type) ? (
         <div className={`choices ${game.type === 'quicktap' ? 'quick' : ''}`}>
           {meta.choices.map((c) => <button key={c} className="choice pop-in" onClick={() => onMove(c)}>{CHOICE_LABEL[c] || c}</button>)}
         </div>
@@ -133,6 +136,21 @@ export function GamePlayer({ game, players, onMove, onReplay }) {
 
       {result ? <div className={`result result-${result.tone} pop-in`}>{result.text}</div> : null}
       {game.finished && game.draw && onReplay ? <Button variant="ghost" onClick={onReplay}><RefreshCw size={15} /> Play again</Button> : null}
+    </div>
+  );
+}
+
+// My pits are always the row near me, sown left to right; theirs run the other way.
+function Sozhi({ game, side, opponent, myTurn, onMove }) {
+  const { couple } = useMaamoo();
+  const mine = Array.from({ length: 7 }, (_, i) => side * 7 + i);
+  const theirs = Array.from({ length: 7 }, (_, i) => (1 - side) * 7 + 6 - i);
+  const pit = (i, own) => <button key={i} type="button" disabled={!own || !myTurn || !game.pits[i]} className={game.lastPit === i ? 'last' : ''} aria-label={`${own ? 'My' : 'Their'} pit, ${game.pits[i]} sozhi`} onClick={() => onMove(String(i))}>{game.pits[i] || ''}</button>;
+  return (
+    <div className="stack">
+      <div className="row between small"><span>{nameOf(couple, opponent)}: <b>{game.won[1 - side]}</b></span><InfoTip title="Pallanguzhi">Un pakkam oru kuzhi-a tap pannu. Sozhi onnonna adutha kuzhila vizhum. Kadaisi sozhi-ku aduthadhu kaali-na, adhukku aduthadhula irukkadhu unakku. Kuzhila sariya 4 vandha, andha kuzhi yaarudhu-o avangalukku.</InfoTip></div>
+      <div className="sozhi"><div>{theirs.map((i) => pit(i, false))}</div><div className="own">{mine.map((i) => pit(i, true))}</div></div>
+      <p className="small">Nee: <b>{game.won[side]}</b></p>
     </div>
   );
 }

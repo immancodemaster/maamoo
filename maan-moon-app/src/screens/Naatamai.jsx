@@ -3,12 +3,14 @@ import { Gavel, Send, Trash2 } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { Button, EmptyState, Glass, PageHeader, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { NAATAMAI_AWAY } from '../lib/readyLines.js';
+import ThirdView from './ThirdView.jsx';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 
 export default function Naatamai({ onBack }) {
   const { couple, me, partner, actions, toast } = useMaamoo();
   const run = useRunner();
   const [text, setText] = useState('');
+  const [viewOpen, setViewOpen] = useState(false);
   const [thinking, setThinking] = useState(false);
   const endRef = useRef(null);
   const msgs = couple.panchayat || [];
@@ -52,6 +54,8 @@ export default function Naatamai({ onBack }) {
         <div ref={endRef} />
       </Glass>
       <Button variant="dark" onClick={judge} disabled={thinking}><Gavel size={16} className={thinking ? 'anim-wiggle' : ''} /> {thinking ? 'Naatamai yosikkuraar…' : 'Ask Naatamai to judge'}</Button>
+      <Button variant="ghost" onClick={() => setViewOpen(true)}>👀 3rd person view (7 nimisham)</Button>
+      <ThirdView open={viewOpen} onClose={() => setViewOpen(false)} />
       <form className="composer" onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Your side…" aria-label="Message" />
         <button className="send" aria-label="Send" disabled={!text.trim()}><Send size={18} /></button>

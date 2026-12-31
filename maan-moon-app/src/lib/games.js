@@ -1,7 +1,11 @@
 // Pure two-player game logic. Players are partner slots: 'partnerA' | 'partnerB'.
 // A game object lives inside a proposal or a casual game session in the couple document.
 
+import { legalPits, newBoard, ownerOf, settle, sow } from './pallanguzhi.js';
+
 export const LUDO_FINISH = 20;
+// Games played in turns; the others are one move each.
+export const TURN_GAMES = ['tictactoe', 'ludo', 'pallanguzhi'];
 
 export const gameCatalog = [
   { type: 'rps', title: 'Stone Paper Scissors', emoji: '✊', choices: ['rock', 'paper', 'scissors'], mode: 'choice', blurb: 'Classic. Rock beats scissors.' },
@@ -14,11 +18,13 @@ export const gameCatalog = [
   { type: 'loveguess', title: 'Love Meter Guess', emoji: '💘', choices: ['25', '50', '75', '100'], mode: 'choice', blurb: 'Guess the love meter.' },
   { type: 'scramble', title: 'Word Scramble Race', emoji: '🔤', choices: ['cringe', 'cuddle', 'forever', 'silly'], mode: 'choice', blurb: 'Pick the hidden word.' },
   { type: 'memory', title: 'Memory Pair Duel', emoji: '🧠', choices: ['heart', 'ring', 'coffee', 'star'], mode: 'choice', blurb: 'Find the secret pair.' },
-  { type: 'ludo', title: 'Ludo Race', emoji: '🏁', choices: ['roll'], mode: 'ludo', blurb: 'Race to square 20. Take turns.' }
+  { type: 'ludo', title: 'Ludo Race', emoji: '🏁', choices: ['roll'], mode: 'ludo', blurb: 'Race to square 20. Take turns.' },
+  { type: 'pallanguzhi', title: 'Pallanguzhi', emoji: '🐚', choices: [], mode: 'pallanguzhi', blurb: 'Paati-oda game. Sozhi podu, sethukko.' }
 ];
 
 // Games allowed when fighting a proposal. Quick Tap is excluded: whoever starts it can tap first and always win.
-export const PROPOSAL_GAMES = gameCatalog.filter((g) => g.type !== 'quicktap').map((g) => g.type);
+// Pallanguzhi is excluded because one round takes long.
+export const PROPOSAL_GAMES = gameCatalog.filter((g) => !['quicktap', 'pallanguzhi'].includes(g.type)).map((g) => g.type);
 
 export function getGameMeta(type) {
   return gameCatalog.find((item) => item.type === type) || gameCatalog[0];
@@ -43,13 +49,14 @@ export function createGame(gameType, startedBy) {
     targetWord: meta.type === 'scramble' ? pick(meta.choices) : null,
     targetPair: meta.type === 'memory' ? pick(meta.choices) : null,
     positions: meta.type === 'ludo' ? { partnerA: 0, partnerB: 0 } : null,
-    lastRoll: meta.type === 'ludo' ? {} : null
+    lastRoll: meta.type === 'ludo' ? {} : null,
+    ...(meta.type === 'pallanguzhi' ? { ...newBoard(), lastPit: null } : {})
   };
 }
 
 export function canPlayGame(game, me) {
   if (!game || game.finished) return false;
-  if (game.type === 'tictactoe' || game.type === 'ludo') return game.turn === me;
+  if (TURN_GAMES.includes(game.type)) return game.turn === me;
   return !game.moves?.[me];
 }
 
@@ -59,6 +66,7 @@ export function applyGameMove(game, actor, move, players) {
   if (!game || game.finished || !players.includes(actor)) return game;
   if (game.type === 'tictactoe') return applyBoardMove(game, actor, move, first, second);
   if (game.type === 'ludo') return applyLudoMove(game, actor, first, second);
+  if (game.type === 'pallanguzhi') return applySozhi(game, actor, move, first, second);
   if (game.moves?.[actor]) return game;
 
   const value = resolveMoveValue(game, move);
@@ -72,6 +80,15 @@ export function applyGameMove(game, actor, move, players) {
 
   const winner = getWinner(game, revealed[first], revealed[second], first, second);
   return { ...game, moves, revealed, winner, finished: true, draw: !winner, finishedAt: Date.now() };
+}
+
+function applySozhi(game, actor, move, first, second) {
+  const side = actor === first ? 0 : 1;
+  const pit = Number(move);
+  if (game.turn !== actor || ownerOf(pit) !== side || !legalPits(game, side).includes(pit)) return game;
+  const { pits, won, over } = settle(sow(game, pit), 1 - side);
+  const winner = over && won[0] !== won[1] ? (won[0] > won[1] ? first : second) : null;
+  return { ...game, pits, won, lastPit: pit, turn: side ? first : second, winner, finished: over, draw: over && !winner, finishedAt: over ? Date.now() : null };
 }
 
 function applyLudoMove(game, actor, first, second) {

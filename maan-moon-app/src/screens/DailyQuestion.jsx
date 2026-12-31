@@ -28,7 +28,7 @@ export default function DailyQuestion({ delay = 0 }) {
   const hint = streak.doneToday
     ? null
     : streak.savable
-      ? 'Missed yesterday. Both answer today to save the streak with this week\'s freeze 🧊'
+      ? (streak.by === 'freeze' ? 'Nethu miss aachu. Innaiku rendu perum badhil sonna freeze-la streak nikkum 🧊' : 'Konja naal miss aachu. Paravala, leave-la streak nikkum 🏖️')
       : streak.count
         ? `Both answer to make it 🔥 ${streak.count + 1}`
         : 'Both answer to start a streak 🔥';
@@ -43,6 +43,7 @@ export default function DailyQuestion({ delay = 0 }) {
   }
 
   const freezeText = streak.freezeLeft ? '🧊 1 freeze left this week' : '🧊 Freeze used this week';
+  const leaveText = `🏖️ leave ${streak.leaveLeft}/2`;
   const title = prompt.kind === 'thanks' ? '💛 Nandri day' : '💭 Question of the day';
 
   return (
@@ -68,7 +69,7 @@ export default function DailyQuestion({ delay = 0 }) {
           {theirs ? <p><b>{partnerName}:</b> {theirs.text}</p> : <p className="muted">Shows when {partnerName} answers 🔒</p>}
         </div>
       )}
-      {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} day{Math.max(streak.best, streak.count) === 1 ? '' : 's'}</p>}
+      {streak.count > 0 && <p className="muted tiny">{freezeText} · {leaveText} · Best: {Math.max(streak.best, streak.count)} day{Math.max(streak.best, streak.count) === 1 ? '' : 's'}</p>}
 
       <Sheet open={packOpen} onClose={() => setPackOpen(false)} title="Question pack">
         <div className="stack">

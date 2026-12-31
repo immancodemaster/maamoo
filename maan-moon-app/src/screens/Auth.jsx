@@ -99,6 +99,7 @@ export function AuthScreen() {
         {mode === 'login' ? <button className="link" onClick={() => setMode('reset')}>Forgot password?</button> : null}
         {mode === 'reset' ? <button className="link" onClick={() => setMode('login')}>Back to login</button> : null}
       </Glass>
+      <TryDemoCard guest />
     </div>
   );
 }
@@ -185,13 +186,13 @@ export function RelationPicker({ value, onChange, name = 'them' }) {
 }
 
 // Solo try mode entry: lets someone explore with maamOo Bot before their person joins.
-function TryDemoCard({ delay = 0.2 }) {
+function TryDemoCard({ delay = 0.2, guest = false }) {
   const { startDemo } = useMaamoo();
   if (!startDemo) return null;
   return (
     <Glass className="pair-card demo-card" delay={delay}>
       <div className="pair-icon mint"><Gamepad2 size={22} /></div>
-      <h2>Try it solo 🎮</h2>
+      <h2>{guest ? 'Login illaama try pannu 🎮' : 'Try it solo 🎮'}</h2>
       <p className="row tight muted">Play with maamOo Bot till your person joins. <InfoTip title="Demo room">In the demo, maamOo Bot is your partner. File cases, play games and send pick-up lines. When your person joins, your real room opens.</InfoTip></p>
       <Button variant="ghost" onClick={startDemo}>Try demo</Button>
     </Glass>

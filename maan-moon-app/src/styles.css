@@ -580,3 +580,23 @@ a.btn { text-decoration: none; }
 /* "or" between Google and email login */
 .or-line { display: flex; align-items: center; gap: 10px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: rgba(43, 35, 64, .14); }
+
+/* Namma neram, Veedu, recap, Pallanguzhi */
+.qa { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid rgba(43, 35, 64, .08); }
+.block { display: block; }
+.struck { text-decoration: line-through; opacity: .6; }
+.cheer-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.cheer-row button { min-height: 52px; border: 1px solid rgba(43, 35, 64, .1); border-radius: 16px; background: rgba(255, 255, 255, .8); font-size: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 2px; }
+.cheer-row button.on { background: var(--ink); color: #fff; }
+.tick-btn { width: 44px; height: 44px; flex: none; border-radius: 14px; border: 2px solid rgba(43, 35, 64, .2); background: rgba(255, 255, 255, .8); display: grid; place-items: center; }
+.tick-btn.on { background: #177d5c; border-color: #177d5c; color: #fff; }
+.recap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.recap-grid > div { background: rgba(255, 255, 255, .7); border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+.sozhi { background: #8a5a35; border-radius: 24px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.sozhi > div { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.sozhi button { aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: #5f3b20; color: #fff; font-weight: 800; font-size: 16px; }
+.sozhi .own button:not(:disabled) { background: #f2c14e; color: #2b2340; }
+.sozhi button.last { outline: 2px solid #fff; }
+.step-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.step-grid figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.step-grid video { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 16px; background: #000; }

@@ -164,11 +164,12 @@ export async function openCamera(facing = 'user', { audio = true, photo = false 
   }
 }
 
-// Record exactly 2 seconds from an open camera stream; returns a data URL.
+// Record a short clip (2 seconds by default) from an open camera stream; returns a data URL.
 export async function recordTwoSeconds(stream, ms = VIDEO_MS) {
   if (typeof MediaRecorder === 'undefined') throw new Error('This phone can\'t record video here.');
   const mimeType = pickVideoType();
-  for (const bits of [600000, 300000]) {
+  // Longer clips get a lower rate, so the first try fits and nobody has to record twice.
+  for (const bits of ms > 5000 ? [380000, 200000] : [600000, 300000]) {
     const rec = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: bits, audioBitsPerSecond: 32000 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };

@@ -6,13 +6,15 @@ import { isReady, openQuest } from './quest.js';
 import { deckState } from './dateDeck.js';
 import { packFor } from './questionPacks.js';
 import { canPlayGame, getGameMeta } from './games.js';
+import { legalPits } from './pallanguzhi.js';
+import { ritualDone } from './together.js';
 
 export const DEMO_ID = 'demo-room';
 export const DEMO_BOT_UID = 'maamoo-demo-bot';
 export const BOT = 'partnerB';
 
 // Parts of the app that need a real room on the server (or the AI) stay locked in the demo.
-export const DEMO_LOCKED = new Set(['movies', 'stories', 'snaps', 'jar', 'naatamai', 'friends', 'settings']);
+export const DEMO_LOCKED = new Set(['movies', 'stories', 'snaps', 'jar', 'naatamai', 'friends', 'gang', 'settings']);
 
 const key = (uid) => `maamoo_demo_${uid}`;
 
@@ -82,6 +84,7 @@ function botMove(game) {
     const free = (game.board || []).map((v, i) => (v ? null : i)).filter((i) => i !== null);
     return String(free[Math.floor(Math.random() * free.length)]);
   }
+  if (game.type === 'pallanguzhi') { const pits = legalPits(game, 1); return String(pits[Math.floor(Math.random() * pits.length)]); }
   const choices = getGameMeta(game.type).choices;
   return choices[Math.floor(Math.random() * choices.length)] || 'roll';
 }
@@ -103,6 +106,14 @@ export function nextBotStep(c) {
     const delay = session.game.type === 'quicktap' ? 2500 + Math.floor(Math.random() * 2500) : think();
     return { delay, run: (a) => a.playCasualMove(session.id, botMove(session.game)) };
   }
+
+  // Vaara pechu, Nalla news and Namma pazhakkam: the bot joins in after the user.
+  const talk = c.talks.find((t) => t.answers.partnerA && !t.answers[BOT]);
+  if (talk) return { delay: think() + 1200, run: (a) => a.answerTalk(talk.id, { thanks: 'Ennoda pesinadhukku thanks 🦌', topic: 'Naan oru bot, aana case-la thothaa konjam feel aagudhu 😅', ask: 'Unga aal-a invite pannunga!' }) };
+  const news = c.news.find((n) => n.by !== BOT && !n.cheer);
+  if (news) return { delay: think() + 600, run: (a) => a.cheerNews(news.id, '🎉', 'Semma! Epdi nadandhuchu?') };
+  const ritual = c.rituals.find((r) => r.done.partnerA && !ritualDone(r, BOT, r.done.partnerA));
+  if (ritual) return { delay: think(), run: (a) => a.tickRitual(ritual.id) };
 
   const punishment = c.loggedCrimes.find((l) => l.against === BOT && ['pending', 'meet_pending'].includes(l.status));
   if (punishment) return { delay: think() + 1200, run: (a) => a.claimDone(punishment.id) };

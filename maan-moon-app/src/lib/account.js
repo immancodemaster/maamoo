@@ -9,6 +9,7 @@ import {
 import { auth, db } from './firebase.js';
 import { createId, emptyCouple, normalizeCouple, otherSlot, slotForUid } from './couple.js';
 import { deleteFriendData, publishBond } from './friends.js';
+import { leaveAllGangs } from './gangs.js';
 import { googleConfirm, usesPassword } from './googleLogin.js';
 import { deleteAllMovies } from './movies.js';
 import { deleteAllStamps } from './stamps.js';
@@ -194,6 +195,7 @@ export async function deleteMyAccount(password, couple) {
   if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode).catch(() => {});
   const profile = await getDoc(doc(db, 'users', user.uid)).catch(() => null);
   await clearHeldRooms(user.uid, profile?.data()?.heldRooms, Date.now(), true).catch(() => {});
+  await leaveAllGangs(user.uid).catch(() => {});
   await deleteFriendData(user.uid, profile?.data()?.friendCode);
   await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
   await deleteUser(user);

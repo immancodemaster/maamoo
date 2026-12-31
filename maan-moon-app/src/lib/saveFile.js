@@ -22,3 +22,12 @@ export async function saveFile(name, blob) {
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+
+// Same, but a phone browser that can share files gets its share sheet instead of a download.
+export async function shareFile(name, blob) {
+  const file = new File([blob], name, { type: blob.type });
+  if (!Capacitor.isNativePlatform() && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (error) { if (error?.name === 'AbortError') return; }
+  }
+  await saveFile(name, blob);
+}

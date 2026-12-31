@@ -96,7 +96,7 @@ export function MoonCard({ delay = 0, onOpen }) {
       ? `Waiting for ${nameOf(couple, partner)}'s snap`
       : moon.postedToday[partner]
         ? `${nameOf(couple, partner)} snapped. Your turn.`
-        : moon.count ? 'Both snap today to keep the moon.' : 'Both snap daily to grow the moon. 30 days = full moon.';
+        : moon.count ? 'Both snap today. Maasathukku 2 naal miss aanaalum moon pogaadhu.' : 'Both snap daily to grow the moon. 30 days = full moon.';
   const Tag = onOpen ? 'button' : 'section';
   return (
     <Tag className="glass glass-ink moon-card pop-in" style={{ animationDelay: `${delay}s` }} onClick={onOpen} aria-label={onOpen ? 'Open snaps' : undefined}>
@@ -145,7 +145,7 @@ export function DareCard({ delay = 0, onSnap }) {
 }
 
 // ---------- media ----------
-function SnapMedia({ snap, now, sound = false, thumb = false }) {
+export function SnapMedia({ snap, now, sound = false, thumb = false }) {
   const { couple } = useMaamoo();
   const [data, setData] = useState(null);
   const [err, setErr] = useState(false);
@@ -393,7 +393,7 @@ function FilterReveal({ result, onClose, onBeg }) {
 }
 
 // ---------- 2-second camera ----------
-function VideoCamera({ open, onClose, onSend, title = '2 sec video' }) {
+export function VideoCamera({ open, onClose, onSend, title = '2 sec video', ms = VIDEO_MS }) {
   const ref = useRef(null);
   const [stream, setStream] = useState(null);
   const [facing, setFacing] = useState('user');
@@ -418,7 +418,7 @@ function VideoCamera({ open, onClose, onSend, title = '2 sec video' }) {
     if (!stream) return;
     setPhase('rec');
     try {
-      const data = await recordTwoSeconds(stream);
+      const data = await recordTwoSeconds(stream, ms);
       setClip(data);
       setPhase('review');
     } catch (e) {
@@ -448,7 +448,7 @@ function VideoCamera({ open, onClose, onSend, title = '2 sec video' }) {
       ) : (
         <div className="row">
           <Button variant="ghost" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} aria-label="Flip camera"><RefreshCw size={16} /></Button>
-          <Button className="grow" disabled={!stream || phase === 'rec'} onClick={record}>{phase === 'rec' ? 'Recording…' : `Record ${VIDEO_MS / 1000} sec`}</Button>
+          <Button className="grow" disabled={!stream || phase === 'rec'} onClick={record}>{phase === 'rec' ? 'Recording…' : `Record ${ms / 1000} sec`}</Button>
         </div>
       )}
     </Sheet>

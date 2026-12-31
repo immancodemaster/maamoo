@@ -6,7 +6,7 @@ import { currentStreak, levelInfo, makeActions, nameOf, otherSlot, slotForUid, s
 import { bondIsShared, ensureFriendCode, publishBond, publishPublicProfile, watchFriendships } from './lib/friends.js';
 import { bondTitle } from './lib/relations.js';
 import { applyDemoChange, BOT, clearDemo, createDemoCouple, DEMO_LOCKED, loadDemo, nextBotStep, saveDemo, setPath } from './lib/demo.js';
-import { Blobs, Button, buzz, Confetti, DeerMoon, Glass, MaamooContext, PageHeader, ToastRack, useToasts, Wordmark } from './ui/kit.jsx';
+import { Blobs, Button, buzz, Confetti, DeerMoon, Glass, MaamooContext, PageHeader, ToastRack, useMaamoo, useToasts, Wordmark } from './ui/kit.jsx';
 import { AuthScreen, PairScreen, ProfileSetup, WaitingForPartner } from './screens/Auth.jsx';
 import ClosedRoom from './screens/ClosedRoom.jsx';
 import Home from './screens/Home.jsx';
@@ -26,6 +26,13 @@ import { syncReminders } from './lib/movieReminders.js';
 import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import DateQuest, { Passport } from './screens/DateQuest.jsx';
+import { TURN_GAMES } from './lib/games.js';
+import { AppLockGate } from './ui/AppLock.jsx';
+import Together from './screens/Together.jsx';
+import Veedu from './screens/Veedu.jsx';
+import Gang from './screens/Gang.jsx';
+import { watchGangs } from './lib/gangs.js';
+import Recap from './screens/Recap.jsx';
 import { openQuest, planTime } from './lib/quest.js';
 import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
@@ -37,7 +44,9 @@ const TABS = [
   { id: 'more', label: 'More', icon: LayoutGrid }
 ];
 
-const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar, quest: DateQuest, passport: Passport };
+const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar, quest: DateQuest, passport: Passport, together: Together, veedu: Veedu, recap: Recap, gang: Gang };
+
+const GUEST = 'guest';
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -49,6 +58,7 @@ export default function App() {
 
   useEffect(() => watchAuth((user) => { setAuthUser(user); if (!user) { setUserDoc(undefined); setCouple(undefined); } }), []);
   useEffect(() => (authUser ? watchUserDoc(authUser.uid, setUserDoc) : undefined), [authUser]);
+  useEffect(() => { if (authUser) clearDemo(GUEST); }, [authUser]); // the try-out room is over once there is an account
   const coupleId = userDoc?.coupleId || null;
   const hasUserDoc = Boolean(userDoc);
   useEffect(() => {
@@ -60,13 +70,13 @@ export default function App() {
   const shell = (child) => (
     <div className="app-shell">
       <Blobs />
-      {child}
+      <AppLockGate>{child}</AppLockGate>
       <ToastRack toasts={toasts} />
       <Confetti burstKey={burst} />
     </div>
   );
 
-  const demo = useDemoRoom(authUser?.uid, userDoc);
+  const demo = useDemoRoom(authUser?.uid || GUEST, userDoc);
   const paired = Boolean(userDoc?.coupleId && couple?.slots?.partnerB);
   // Their person joined: the real room takes over and the demo is thrown away.
   useEffect(() => { if (paired && demo.couple) demo.exit(); }, [paired, demo]);
@@ -75,6 +85,8 @@ export default function App() {
 
   if (!firebaseReady) return shell(<SetupNeeded />);
   if (authUser === undefined || (authUser && userDoc === undefined)) return shell(<Splash />);
+  // "Login illaama try pannu": the demo room without an account, only on this phone.
+  if (!authUser && demo.couple) return shell(<Room key="guest" couple={demo.couple} base={{ ...ctxBase, authUser: { uid: GUEST } }} demo={demo} />);
   if (!authUser) return shell(<MaamooContext.Provider value={ctxBase}><AuthScreen /></MaamooContext.Provider>);
   if (!userDoc?.nickname) return shell(<MaamooContext.Provider value={ctxBase}><ProfileSetup /></MaamooContext.Provider>);
   if (userDoc.coupleId && couple === undefined) return shell(<Splash text="Opening your room…" />);
@@ -106,7 +118,7 @@ function useDemoRoom(uid, userDoc) {
   }), [commit]);
   const start = useCallback(() => { if (uid) commit(createDemoCouple(uid, userDoc)); }, [uid, userDoc, commit]);
   const exit = useCallback(() => { if (uid) clearDemo(uid); ref.current = null; setRoom(null); }, [uid]);
-  return useMemo(() => ({ couple: room, store, start, exit }), [room, store, start, exit]);
+  return useMemo(() => ({ couple: room, store, start, exit, guest: uid === GUEST }), [room, store, start, exit, uid]);
 }
 
 function Room({ couple, base, demo = null }) {
@@ -170,6 +182,8 @@ function Room({ couple, base, demo = null }) {
   const [friendships, setFriendships] = useState([]);
   const [pokeSeen, setPokeSeen] = useState(() => pokesSeenAt(uid));
   useEffect(() => (demo ? undefined : watchFriendships(uid, setFriendships)), [uid, demo]);
+  const [gangs, setGangs] = useState({ mine: [], asked: [] });
+  useEffect(() => (demo ? undefined : watchGangs(uid, setGangs)), [uid, demo]);
   const friendCode = base.userDoc?.friendCode || null;
   useEffect(() => { if (!demo && !friendCode) ensureFriendCode(uid, base.userDoc).catch(() => {}); }, [friendCode, uid, base.userDoc, demo]);
   const card = useMemo(() => {
@@ -225,14 +239,14 @@ function Room({ couple, base, demo = null }) {
   const badges = {
     proposals: couple.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)).length,
     games: [...couple.proposals.filter((p) => p.status === 'game' && p.game && !p.game.finished), ...couple.gameSessions.filter((s) => s.game && !s.game.finished)]
-      .filter((x) => { const g = x.game; return g.type === 'tictactoe' || g.type === 'ludo' ? g.turn === me : !g.moves?.[me]; }).length,
+      .filter((x) => { const g = x.game; return TURN_GAMES.includes(g.type) ? g.turn === me : !g.moves?.[me]; }).length,
     stories: unread.filter((n) => n.type === 'story').length,
     more: unread.filter((n) => !['story', 'proposal', 'game'].includes(n.type)).length
       + movies.filter((m) => isOpen(m) && needsMyAnswer(m, me)).length
-      + friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length
+      + friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length + gangs.asked.length
   };
 
-  const ctx = { ...base, couple, me, partner, uid, actions, go, intent, unread, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
+  const ctx = { ...base, couple, me, partner, uid, actions, go, intent, unread, friendships, gangs, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
   const locked = (id) => Boolean(demo) && DEMO_LOCKED.has(id);
   const SubPage = sub ? (locked(sub) ? DemoLocked : SUBPAGES[sub]) : null;
   const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
@@ -244,7 +258,7 @@ function Room({ couple, base, demo = null }) {
         {demo ? (
           <div className="demo-banner pop-in">
             <span className="grow">🎮 <b>Demo room</b> · maamOo Bot is your partner</span>
-            <button className="demo-banner-btn" onClick={demo.exit}><Send size={14} /> Invite</button>
+            <button className="demo-banner-btn" onClick={demo.exit}>{demo.guest ? 'Account create pannu' : <><Send size={14} /> Invite</>}</button>
           </div>
         ) : null}
         <div className="room-inner" key={sub ? `${sub}:${intent || ''}` : tab}>
@@ -280,9 +294,10 @@ function Room({ couple, base, demo = null }) {
   );
 }
 
-const LOCKED_NAMES = { movies: 'Movie Night', stories: 'Stories', snaps: 'Snaps', jar: 'Keep jar', naatamai: 'Naatamai', friends: 'Friends', settings: 'Settings' };
+const LOCKED_NAMES = { movies: 'Movie Night', stories: 'Stories', snaps: 'Snaps', jar: 'Keep jar', naatamai: 'Naatamai', friends: 'Friends', gang: 'Gang room', settings: 'Settings' };
 
 function DemoLocked({ feature, onBack, onExit }) {
+  const { authUser } = useMaamoo();
   const name = LOCKED_NAMES[feature] || 'This';
   return (
     <>
@@ -291,7 +306,7 @@ function DemoLocked({ feature, onBack, onExit }) {
         <div className="demo-locked-icon"><Lock size={22} /></div>
         <h2>{name} is in the real room</h2>
         <p className="muted">Unlocks when your person joins. Try Cases, Games and Pick-up lines now.</p>
-        <Button onClick={onExit}><Send size={16} /> Invite your person</Button>
+        <Button onClick={onExit}><Send size={16} /> {authUser?.email ? 'Invite your person' : 'Account create pannu'}</Button>
       </Glass>
     </>
   );

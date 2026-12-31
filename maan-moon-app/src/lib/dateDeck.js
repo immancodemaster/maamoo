@@ -45,7 +45,14 @@ export const DATE_CARDS = [
   c('photowalk', '📸', 'Photo walk', '30 nimisham nadanga. Ovvoru colour-la oru photo, mothama 5 colour.', 'near', 0),
   c('swapcook', '👩‍🍳', 'Kitchen maathu', 'Eppovum samaikkaadhavanga samaikkanum. Innoruthar vaaya mattum use pannalam.', 'near', 200),
   c('plant', '🪴', 'Namma chedi', 'Onnaa oru chedi vechu peru vainga. Yaaru thanni oothanum nu turn podunga.', 'near', 200),
-  c('stars', '✨', 'Maadi night', 'Maadi-la paai pottu 30 nimisham vaanam paarunga. Childhood story mattum.', 'near', 0)
+  c('stars', '✨', 'Maadi night', 'Maadi-la paai pottu 30 nimisham vaanam paarunga. Childhood story mattum.', 'near', 0),
+
+  // "Kalyanam aanavanga" pack only: housework that turns into a date
+  { ...c('kitchenduo', '🧽', 'Paathiram duet', 'Oruthar kazhuvanum, oruthar thudaikkanum. Mudiyara varaikkum rendu perum paattu paadanum.', 'near', 0), pack: 'married' },
+  { ...c('laundryrace', '🧺', 'Thuni race', '10 nimishathula yaaru adhigama thuni madikaraanga? Thothavanga tea podanum.', 'near', 0), pack: 'married' },
+  { ...c('swapjobs', '🔄', 'Velai maathu', 'Innaiku oruthar velaiya innoruthar pannunga. Kadaisila yaaru velai kashtam nu pesunga.', 'near', 0), pack: 'married' },
+  { ...c('cupboard', '🗄️', 'Pazhaya almirah', 'Oru almirah-va onnaa clean pannunga. Kedaikara pazhaya porul ovvonnukkum oru kadhai.', 'near', 0), pack: 'married' },
+  { ...c('homecafe', '🕯️', 'Veetla cafe', 'Hall-a cafe maadhiri maathunga. Oruthar menu, oruthar samayal. Phone venaam.', 'near', 200), pack: 'married' }
 ];
 
 export const DECK_PLACES = [{ value: 'far', label: 'Dooram 📞' }, { value: 'near', label: 'Pakkathula 📍' }];
@@ -57,10 +64,10 @@ export const cardById = (id) => DATE_CARDS.find((x) => x.id === id) || null;
 export function deckSettings(couple, pack) {
   const place = ['far', 'near'].includes(couple?.deck?.place) ? couple.deck.place : pack === 'distance' ? 'far' : 'near';
   const budget = couple?.deck?.budget === 0 ? 0 : 200;
-  return { place, budget };
+  return { place, budget, pack };
 }
 
-export const deckPool = ({ place, budget }) => DATE_CARDS.filter((x) => (x.where === 'any' || x.where === place) && x.cost <= budget);
+export const deckPool = ({ place, budget, pack }) => DATE_CARDS.filter((x) => (!x.pack || x.pack === pack) && (x.where === 'any' || x.where === place) && x.cost <= budget);
 
 // A fixed shuffle, so "any" and place-only cards are mixed and both phones get the same order.
 const rank = (id) => { let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; };

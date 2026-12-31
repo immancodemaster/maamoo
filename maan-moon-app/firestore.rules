@@ -17,6 +17,7 @@ rules_version = '2';
 // - publicProfiles/{uid}   : owner writes; readable by the owner and accepted friends only; nothing about the partner
 // - publicBonds/{uid}      : "Couple with X", readable by friends only while BOTH partners said yes
 // - blocks/{by_uid}        : only the blocker can see it; stops new friend requests both ways
+// - gangs/{id}             : 3 to 8 friends; only friends can be invited, everyone joins by themselves
 // - reports/{by_about_day} : write once, nobody can read it from the app (Firebase console only)
 //
 // After Unpair a room is closed for 7 days (couples/{id}.closed): both can still read and download it,
@@ -416,6 +417,74 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['coupleId', 'title', 'emoji', 'partnerNickname', 'updatedAt'])
         && isMember(request.resource.data.coupleId)
         && bothSaidYes(request.resource.data.coupleId);
+    }
+
+    // ---------- gang rooms ----------
+    match /gangs/{gangId} {
+      function was() { return resource.data; }
+      function now() { return request.resource.data; }
+      function changed() { return now().diff(was()).affectedKeys(); }
+      function inGang() { return request.auth.uid in was().members; }
+      function namesOnly(uids) { return now().names.diff(was().names).affectedKeys().hasOnly(uids); }
+
+      allow read: if signedIn() && (inGang() || request.auth.uid in was().invited);
+      allow create: if signedIn()
+        && now().keys().hasOnly(['name', 'emoji', 'owner', 'members', 'invited', 'names', 'rules', 'cases', 'dares', 'createdAt', 'updatedAt'])
+        && now().owner == request.auth.uid
+        && now().members == [request.auth.uid]
+        && now().invited == []
+        && now().names.keys().hasOnly([request.auth.uid])
+        && now().name is string && now().name.size() > 0 && now().name.size() <= 24;
+
+      // Rules, votes and dares: anyone in the gang.
+      allow update: if signedIn() && inGang() && changed().hasOnly(['rules', 'cases', 'dares', 'updatedAt'])
+        && now().rules.size() <= 12 && now().cases.size() <= 15;
+      // Invite one friend of mine; never someone who blocked me. At most 8 people.
+      allow update: if signedIn() && inGang() && changed().hasOnly(['invited', 'updatedAt'])
+        && now().invited.size() == was().invited.size() + 1
+        && now().invited.size() + was().members.size() <= 8
+        && now().invited.hasAll(was().invited)
+        && !(now().invited[was().invited.size()] in was().members)
+        && !(now().invited[was().invited.size()] in was().invited)
+        && areFriends(request.auth.uid, now().invited[was().invited.size()]);
+      // Join: only the invited person, with their own name.
+      allow update: if signedIn() && request.auth.uid in was().invited
+        && changed().hasOnly(['members', 'invited', 'names', 'updatedAt'])
+        && now().members == was().members.concat([request.auth.uid])
+        && now().invited == was().invited.removeAll([request.auth.uid])
+        && namesOnly([request.auth.uid])
+        && now().names[request.auth.uid] is string && now().names[request.auth.uid].size() <= 24;
+      // Say no to an invite; the owner can take any invite back.
+      allow update: if signedIn() && changed().hasOnly(['invited', 'updatedAt'])
+        && was().invited.hasAll(now().invited)
+        && (request.auth.uid == was().owner || now().invited == was().invited.removeAll([request.auth.uid]));
+      // Leave (an owner hands it to someone who stays).
+      allow update: if signedIn() && inGang() && changed().hasOnly(['members', 'names', 'owner', 'updatedAt'])
+        && now().members == was().members.removeAll([request.auth.uid])
+        && namesOnly([request.auth.uid])
+        && now().owner in now().members
+        && (was().owner == request.auth.uid || now().owner == was().owner);
+      // The owner removes one person.
+      allow update: if signedIn() && request.auth.uid == was().owner && changed().hasOnly(['members', 'names', 'updatedAt'])
+        && now().members.size() == was().members.size() - 1
+        && was().members.hasAll(now().members)
+        && request.auth.uid in now().members;
+      allow delete: if signedIn() && request.auth.uid == was().owner;
+
+      // Same step dare: the others' videos open only after you posted yours.
+      match /steps/{stepId} {
+        function gang() { return get(/databases/$(database)/documents/gangs/$(gangId)).data; }
+        allow get: if signedIn() && request.auth.uid in gang().members
+          && exists(/databases/$(database)/documents/gangs/$(gangId)/steps/$(resource.data.week + '_' + request.auth.uid));
+        allow create, update: if signedIn() && request.auth.uid in gang().members
+          && request.resource.data.keys().hasOnly(['uid', 'week', 'data', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.week is string
+          && stepId == request.resource.data.week + '_' + request.auth.uid
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000;
+        allow delete: if signedIn() && (resource.data.uid == request.auth.uid || gang().owner == request.auth.uid);
+      }
     }
 
     // Legacy single-document rooms from the first version of the app (import only).

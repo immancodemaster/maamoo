@@ -43,7 +43,8 @@ export const secretById = (id) => QUEST_SECRETS.find((x) => x.id === id) || null
 const MINUTES = {
   laugh: 10, songswap: 25, newwords: 15, blinddraw: 10, timecapsule: 20, teach: 20, oldphotos: 20, budgettrip: 30, quizme: 15, dance: 25, dubbing: 15,
   switchplaylist: 30, newdish: 60, snacktaste: 15, hometour: 15, samesky: 15, dinnercall: 30, walktalk: 20, studycall: 45, voicestory: 15,
-  newplace: 60, buslast: 60, sunrise: 45, phonefree: 120, streetfood: 60, boardgame: 45, market: 20, library: 30, photowalk: 30, swapcook: 60, plant: 30, stars: 30
+  newplace: 60, buslast: 60, sunrise: 45, phonefree: 120, streetfood: 60, boardgame: 45, market: 20, library: 30, photowalk: 30, swapcook: 60, plant: 30, stars: 30,
+  kitchenduo: 20, laundryrace: 10, swapjobs: 45, cupboard: 40, homecafe: 60
 };
 export const questMinutes = (cardId) => MINUTES[cardId] || 20;
 
