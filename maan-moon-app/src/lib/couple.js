@@ -69,6 +69,9 @@ export function emptyCouple(uid, profile) {
     deck: {},
     quest: null,
     passport: [],
+    shareBond: {},
+    hideSeen: {},
+    closed: null,
     aselLock: null
   };
 }
@@ -97,7 +100,9 @@ export function normalizeCouple(data = {}) {
     pings: data.pings || {},
     limits: data.limits || {},
     deck: data.deck || {},
-    passport: data.passport || []
+    passport: data.passport || [],
+    shareBond: data.shareBond || {},
+    hideSeen: data.hideSeen || {}
   };
 }
 
@@ -331,6 +336,17 @@ export function makeActions(coupleId, me, store = null) {
     partner,
 
     touchPresence: () => setField(`presence.${me}`, Date.now()),
+
+    // Friends see the partner's name and "Couple" only when both of you say yes. Either can take it back.
+    setShareBond: (on) => m((c) => {
+      if (Boolean(c.shareBond[me]) === on) return c;
+      const next = { ...c, shareBond: { ...c.shareBond, [me]: on } };
+      if (!on || c.shareBond[partner]) return next;
+      return notice(next, { title: 'Friends-ku kaatalaama? 🫶', message: `${nameOf(c, me)} OK sollitaanga. Neengalum OK sonna mattum dhaan friends paapaanga. Venaam-naalum paravala.`, target: partner, type: 'friends' });
+    }),
+
+    // Last seen off: nobody sees mine, and I don't see theirs.
+    setHideSeen: (on) => m((c) => ({ ...c, hideSeen: { ...c.hideSeen, [me]: on }, presence: on ? { ...c.presence, [me]: 0 } : c.presence })),
 
     markTourSeen: (uid) => setField(`tourSeen.${uid}`, true),
 

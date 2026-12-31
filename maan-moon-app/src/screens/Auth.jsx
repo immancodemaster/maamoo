@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Copy, Gamepad2, Heart as HeartIcon, LogOut, Share2, Sparkles, UserPlus } from 'lucide-react';
-import { createCouple, deleteMyAccount, joinWithCode, logIn, logOut, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
+import { clearHeldRooms, createCouple, deleteMyAccount, joinWithCode, logIn, logOut, openHeldRoom, resetPassword, saveUserProfile, signUp, unpairAndDeleteRoom } from '../lib/account.js';
 import { cleanRelation, MAX_CUSTOM_RELATION, relationInfo, RELATIONS } from '../lib/relations.js';
 import { Button, DeerMoon, Field, Glass, Segmented, Sheet, useMaamoo, Wordmark } from '../ui/kit.jsx';
 import { clearInvite, inviteText, savedInvite } from '../lib/invite.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
+import { googleCancelled, googleReady, googleSignIn, usesPassword } from '../lib/googleLogin.js';
 
 export const THEMES = [
   { value: 'rose', label: 'Rose', color: '#cf3566' },
@@ -20,6 +21,8 @@ function friendlyAuthError(error) {
   if (code.includes('weak-password')) return 'Password needs at least 6 characters.';
   if (code.includes('invalid-email')) return 'Check the email address.';
   if (code.includes('too-many-requests')) return 'Too many tries. Wait a bit and try again.';
+  if (code.includes('operation-not-allowed')) return 'Google login innum on aagala. Email use pannunga.';
+  if (code.includes('popup-blocked')) return 'Browser Google window-a block pannudhu. Allow pannitu try pannunga.';
   if (code.includes('network')) return 'No internet. Check your connection.';
   return error?.message || 'Something went wrong.';
 }
@@ -51,6 +54,11 @@ export function AuthScreen() {
     }
   }
 
+  async function withGoogle() {
+    setError(''); setInfo(''); setBusy(true);
+    try { await googleSignIn(); } catch (err) { if (!googleCancelled(err)) setError(friendlyAuthError(err)); } finally { setBusy(false); }
+  }
+
   return (
     <div className="auth-screen">
       <div className="auth-hero pop-in">
@@ -64,6 +72,13 @@ export function AuthScreen() {
         {mode !== 'reset' ? (
           <Segmented value={mode} onChange={(v) => { setMode(v); setError(''); }} options={[{ value: 'signup', label: 'Create account' }, { value: 'login', label: 'Login' }]} />
         ) : <h2>Reset password</h2>}
+        {googleReady && mode !== 'reset' ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={withGoogle}><GoogleMark /> Continue with Google</Button>
+            <p className="muted tiny center">Google-la vandhaalum, neenga 18+ nu solringa, <a href={import.meta.env.VITE_PRIVACY_URL || '/privacy.html'} target="_blank" rel="noreferrer">privacy policy</a>-ku OK solringa.</p>
+            <p className="or-line muted small"><span>illa email-la</span></p>
+          </>
+        ) : null}
         <form className="stack" onSubmit={submit}>
           <Field label="Email"><input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></Field>
           {mode !== 'reset' ? (
@@ -85,6 +100,17 @@ export function AuthScreen() {
         {mode === 'reset' ? <button className="link" onClick={() => setMode('login')}>Back to login</button> : null}
       </Glass>
     </div>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M47 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.9c-.6 3-2.3 5.5-4.8 7.2l7.7 6C44.4 38 47 31.8 47 24.6z" />
+      <path fill="#FBBC05" d="M10.5 28.6A14.5 14.5 0 0 1 9.7 24c0-1.6.3-3.1.8-4.6l-7.9-6.2A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.2z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z" />
+    </svg>
   );
 }
 
@@ -179,6 +205,8 @@ export function PairScreen({ roomGone }) {
   const [way, setWay] = useState(code ? 'join' : 'create');
   const [relation, setRelation] = useState(null);
   const ready = Boolean(cleanRelation(relation));
+  const held = userDoc.heldRooms || [];
+  useEffect(() => { if (held.length) clearHeldRooms(authUser.uid, held).catch(() => {}); }, [held.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function create() {
     setBusy(true);
@@ -197,6 +225,13 @@ export function PairScreen({ roomGone }) {
         <h1 className="hero-title">Hi {userDoc.nickname}!</h1>
         <p className="muted">{roomGone ? 'Your old room was deleted. Start a new one or join theirs.' : 'Lover, best friend, annan, thangachi, or someone you just can\'t name. Make a private room with your one special person.'}</p>
       </div>
+      {held.filter((h) => h.deleteAt > Date.now()).map((h) => (
+        <Glass key={h.id} className="pair-card">
+          <h2>Old room innum irukku</h2>
+          <p className="muted small">{new Date(h.deleteAt).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} varaikum download pannalaam.</p>
+          <Button variant="ghost" onClick={() => openHeldRoom(authUser.uid, h).catch((e) => toast(e.message, 'error'))}>Open</Button>
+        </Glass>
+      ))}
       <Segmented value={way} onChange={setWay} options={[{ value: 'create', label: 'Pudhu room' }, { value: 'join', label: 'Code irukku' }]} />
       <Glass className="pair-card" delay={0.04}>
         <div className="pair-icon"><Sparkles size={22} /></div>
@@ -231,7 +266,8 @@ export function PairScreen({ roomGone }) {
 
 // Google Play: account deletion must be reachable even before pairing.
 export function DeleteAccountLink({ couple = null }) {
-  const { toast } = useMaamoo();
+  const { toast, authUser } = useMaamoo();
+  const needsPassword = usesPassword(authUser);
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -248,8 +284,8 @@ export function DeleteAccountLink({ couple = null }) {
       <Sheet open={open} onClose={() => { setOpen(false); setPassword(''); }} title="Delete account?">
         <div className="stack">
           <p>This permanently deletes your login and profile{couple ? ' and this room' : ''}. This cannot be undone.</p>
-          <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field>
-          <Button variant="danger" disabled={busy || password.length < 6} onClick={confirm}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>
+          {needsPassword ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : <p className="muted small">Google account thirumba kekkum.</p>}
+          <Button variant="danger" disabled={busy || (needsPassword && password.length < 6)} onClick={confirm}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>
         </div>
       </Sheet>
     </>
