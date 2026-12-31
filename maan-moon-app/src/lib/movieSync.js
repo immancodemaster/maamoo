@@ -22,6 +22,8 @@ export class SyncEngine {
     this.sending = false;
     this.settleUntil = 0;
     this.commandedAt = -Infinity;
+    this.pausedAt = -Infinity; // when we last told the player to pause
+    this.starting = false;     // we pressed play and the player has not said 'playing' yet
     this.rate = 1;
     this.wasPlaying = false;
     this.oddPauseAt = 0;
@@ -31,7 +33,10 @@ export class SyncEngine {
   target() { return targetAt(this.desired, this.now()); }
 
   setPlay(play) {
-    const changed = play?.seq !== this.play?.seq;
+    const old = this.play;
+    // A late copy of an older state must not undo a newer one. A new start counts from 1 again, but its time is later.
+    if (play && old && play.seq < old.seq && play.at <= old.at) return;
+    const changed = play?.seq !== old?.seq || play?.at !== old?.at;
     this.play = play || null;
     if (this.mine && !this.sending && !this.queued) this.mine = null;
     if (changed) this.tick(true);
@@ -79,6 +84,16 @@ export class SyncEngine {
     fn();
   }
 
+  pressPlay() {
+    this.starting = true;
+    this.player.play();
+  }
+
+  pressPause() {
+    this.pausedAt = this.now();
+    this.player.pause();
+  }
+
   setRate(rate) {
     if (Math.abs(rate - this.rate) < 0.001) return;
     this.rate = rate;
@@ -99,7 +114,7 @@ export class SyncEngine {
     if (!t.playing) {
       this.wasPlaying = false;
       this.setRate(t.rate);
-      if (state === 'playing' || state === 'buffering') this.act(() => p.pause(), 500);
+      if (state === 'playing' || state === 'buffering') this.act(() => this.pressPause(), 500);
       if (Math.abs(gap) > 0.4) this.act(() => p.seek(t.pos), 1000);
       return;
     }
@@ -113,7 +128,7 @@ export class SyncEngine {
     if (state !== 'playing' && state !== 'buffering') {
       this.wasPlaying = false;
       this.setRate(t.rate);
-      this.act(() => { if (Math.abs(gap) > 0.4) p.seek(t.pos); p.play(); });
+      this.act(() => { if (Math.abs(gap) > 0.4) p.seek(t.pos); this.pressPlay(); });
       return;
     }
     if (state === 'buffering' && !force) return;
@@ -130,8 +145,20 @@ export class SyncEngine {
   // ---------- the person used the player itself (YouTube's own tap, headset button) ----------
   onPlayerState(state) {
     if (state !== 'paused' && state !== 'playing') return;
-    if (this.now() - this.commandedAt < OWN_EVENT_MS || this.isHidden()) return;
+    const now = this.now();
     const t = this.target();
+    const ourStart = this.starting;
+    this.starting = false;
+    if (state === 'paused') {
+      // Only our own pause, or a leftover 'paused' while our play is still starting, is not the person's.
+      if (now - this.pausedAt < OWN_EVENT_MS) return;
+      if (ourStart && now - this.commandedAt < OWN_EVENT_MS) { this.starting = true; return; }
+    } else {
+      // Our play started late, after someone paused: pause it again, don't resume the film for both.
+      if (ourStart && !t.playing) { this.tick(true); return; }
+      if (now - this.commandedAt < OWN_EVENT_MS) return;
+    }
+    if (this.isHidden()) return;
     if (!t.started) { this.tick(true); return; }
     const end = this.player.duration();
     if (end && t.pos >= end - 1) return;

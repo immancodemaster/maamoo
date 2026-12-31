@@ -188,3 +188,84 @@ describe('upload progress label', () => {
     expect(uploadLabel({ ...job, total: 1.6 * 1024 ** 3, sent: 0 }, 2000).size).toBe('0 MB / 1.60 GB');
   });
 });
+
+// One phone whose player reports its events by hand, the way YouTube and the video tag do.
+function onePhone(state = 'playing', pos = 100) {
+  const w = { now: 1e6, state, pos, sent: [], plays: 0, slow: false };
+  const player = {
+    ready: true, canNudge: true, state: () => w.state, time: () => w.pos, duration: () => 5000,
+    play: () => { w.plays += 1; if (!w.slow) w.state = 'playing'; }, pause: () => { w.state = 'paused'; }, seek: (s) => { w.pos = s; }, setRate: () => {}
+  };
+  const engine = new SyncEngine({ player, now: () => w.now, send: async (next) => { w.sent.push(next.playing); return { play: { ...next, seq: engine.play.seq + 1 } }; } });
+  engine.play = { playing: true, pos: 100, rate: 1, at: w.now, seq: 1 };
+  w.run = async (ms) => {
+    for (let i = 0; i < ms; i += 250) { w.now += 250; if (w.state === 'playing') w.pos += 0.25; engine.tick(); await new Promise((r) => { setTimeout(r, 0); }); }
+  };
+  w.event = (s) => { w.state = s; engine.onPlayerState(s); };
+  return { w, engine };
+}
+
+describe('pause always wins', () => {
+  it('a pause in the player right after our own seek reaches the partner', async () => {
+    const { w, engine } = onePhone('playing', 95);
+    engine.tick(); // 5 s behind: we jump
+    expect(w.pos).toBe(100);
+    await w.run(500);
+    w.event('paused');
+    await w.run(6000);
+    expect(w).toMatchObject({ sent: [false], state: 'paused', plays: 0 });
+  });
+
+  it('a pause right after our own play has started reaches the partner, a leftover one does not', async () => {
+    const { w, engine } = onePhone('idle');
+    w.slow = true;
+    engine.tick(true);
+    engine.onPlayerState('paused'); // from before our play
+    expect(w.sent).toEqual([]);
+    w.event('playing');
+    await w.run(250);
+    w.event('paused');
+    await w.run(6000);
+    expect(w).toMatchObject({ sent: [false], state: 'paused', plays: 1 });
+  });
+
+  it('our own pause is not sent again when the partner resumes at once', async () => {
+    const { w, engine } = onePhone();
+    engine.setPlay({ playing: false, pos: 100, rate: 1, at: w.now, seq: 2 });
+    w.now += 300;
+    engine.setPlay({ playing: true, pos: 100, rate: 1, at: w.now, seq: 3 });
+    engine.onPlayerState('paused');
+    await w.run(500);
+    expect(w).toMatchObject({ sent: [], state: 'playing' });
+  });
+
+  it('a slow start after the partner paused does not resume the film for both', async () => {
+    const { w, engine } = onePhone('idle');
+    w.slow = true;
+    engine.tick(true);
+    w.now += 1000;
+    engine.setPlay({ playing: false, pos: 101, rate: 1, at: w.now, seq: 2 });
+    w.now += 1500;
+    w.event('playing');
+    await w.run(1000);
+    expect(w).toMatchObject({ sent: [], state: 'paused' });
+    w.now += 2000;
+    w.event('playing'); // now the person taps play
+    await w.run(250);
+    expect(w.sent).toEqual([true]);
+  });
+
+  it('an old snapshot cannot undo a pause, but a new start from the library counts', async () => {
+    const { w, engine } = onePhone();
+    await w.run(4000);
+    engine.play = { ...engine.play, seq: 5 };
+    const old = engine.play;
+    engine.command({ playing: false });
+    await w.run(250);
+    engine.setPlay({ ...old });
+    await w.run(4000);
+    expect(w).toMatchObject({ state: 'paused', plays: 0 });
+    engine.setPlay({ playing: true, pos: 0, rate: 1, at: w.now, seq: 1 });
+    expect(w).toMatchObject({ state: 'playing', pos: 0 });
+  });
+});
