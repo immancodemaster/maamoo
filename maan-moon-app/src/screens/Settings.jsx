@@ -44,10 +44,14 @@ export function Notifications({ onBack }) {
   );
 }
 
+// Profile changes on their way to the server, so reopening Settings right after Save shows the new choice.
+const saving = new Map();
+
 export function Settings({ onBack }) {
   const { couple, me, partner, uid, userDoc, authUser, actions, toast } = useMaamoo();
   const run = useRunner();
-  const profile = couple.profiles[me] || {};
+  const saveKey = `${couple.id}:${me}`;
+  const profile = { ...couple.profiles[me], ...saving.get(saveKey) };
   const [nickname, setNickname] = useState(profile.nickname || '');
   const [theme, setTheme] = useState(profile.theme || 'rose');
   const [note, setNote] = useState(couple.loveNotes?.[me]?.text || '');
@@ -61,13 +65,24 @@ export function Settings({ onBack }) {
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
+  async function savePatch(patch) {
+    const mine = { ...saving.get(saveKey), ...patch };
+    const drop = () => { if (saving.get(saveKey) === mine) saving.delete(saveKey); };
+    saving.set(saveKey, mine);
+    try {
+      const changed = await actions.updateMyProfile(patch);
+      window.setTimeout(drop, 5000); // the room's own copy has it by then
+      return changed;
+    } catch (error) { drop(); throw error; }
+  }
+
   async function saveProfile(e) {
     e.preventDefault();
     const clean = nickname.trim().slice(0, 24);
     if (!clean) return;
     await run(async () => {
       await saveUserProfile(uid, { nickname: clean, gender: userDoc?.gender, theme });
-      await actions.updateMyProfile({ nickname: clean, theme });
+      await savePatch({ nickname: clean, theme });
     }, { ok: 'Profile saved' });
   }
 
@@ -99,7 +114,7 @@ export function Settings({ onBack }) {
         <h2 className="section-title">What is {nameOf(couple, partner)} to you?</h2>
         <p className="row tight small muted">Only your side <InfoTip title="Relationship">This is only your side. {nameOf(couple, partner)} sets theirs. They can be different.</InfoTip></p>
         <RelationPicker value={relation} onChange={setRelation} name={nameOf(couple, partner)} />
-        <Button disabled={!cleanRelation(relation) || !relationChanged} onClick={() => run(() => actions.updateMyProfile({ relation: cleanRelation(relation) }), { ok: 'Relationship saved' })}>Save</Button>
+        <Button disabled={!cleanRelation(relation) || !relationChanged} onClick={() => run(() => savePatch({ relation: cleanRelation(relation) }), { ok: 'Relationship saved' })}>Save</Button>
       </Glass>
 
       <LimitsCard delay={0.065} />
@@ -110,7 +125,7 @@ export function Settings({ onBack }) {
         <select value={chatStyle} onChange={(e) => setChatStyle(e.target.value)} aria-label="Language">
           {CHAT_STYLES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <Button disabled={chatStyle === (profile.chatStyle || 'auto')} onClick={() => run(() => actions.updateMyProfile({ chatStyle }), { ok: 'Language saved' })}>Save</Button>
+        <Button disabled={chatStyle === (profile.chatStyle || 'auto')} onClick={() => run(() => savePatch({ chatStyle }), { ok: 'Language saved' })}>Save</Button>
       </Glass>
 
       <Glass className="card" delay={0.075}>

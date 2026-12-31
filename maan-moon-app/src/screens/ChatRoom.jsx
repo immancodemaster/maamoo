@@ -234,7 +234,7 @@ export default function ChatRoom({ person, onClose }) {
       {panel === 'lock' ? <LockSheet name={person.name} onClose={() => setPanel(null)} onSend={(text, unlockAt) => send({ text, unlockAt })} /> : null}
       <CameraSheet mode={panel === 'photo' || panel === 'once' ? panel : null} name={person.name} onClose={() => setPanel(null)} onSend={(data, text, once) => send({ kind: 'photo', data, text, once })} />
       <Sheet open={Boolean(caseFor)} onClose={() => setCaseFor(null)} title={`File a case on ${person.name}`}>
-        {caseFor ? <ComposeProposal initial={caseFor.text ? { crimeName: `"${caseFor.text.replace(/\s+/g, ' ').slice(0, 40)}" nu message` } : undefined} onDone={() => setCaseFor(null)} /> : null}
+        {caseFor ? <ComposeProposal initial={caseFor.text ? { crimeName: `"${caseFor.text.replace(/\s+/g, ' ').slice(0, 40)}" message` } : undefined} onDone={() => setCaseFor(null)} /> : null}
       </Sheet>
       {panel?.forward ? <ForwardSheet m={panel.forward} chatId={chatId} onClose={() => setPanel(null)} onDone={(id) => { setPanel(null); if (id !== chatId) openChat(id); }} people={social.people} uid={uid} /> : null}
       {panel === 'person' ? <PersonSheet person={person} onClose={() => setPanel(null)} onReport={isPartner ? null : () => setPanel('report')} /> : null}
