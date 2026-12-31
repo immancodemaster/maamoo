@@ -108,7 +108,7 @@ npm run test:emulators      # 8 end-to-end tests: pairing, strangers blocked, ga
 3. **AI (Naatamai + AI suggestions):** runs on Cloudflare Workers AI, free plan, no card.
    - Create a free account at https://dash.cloudflare.com/sign-up. Do not add a card: without the paid plan, going over the free 10,000 neurons a day only stops the AI until 5:30 AM IST.
    - On the PC: `cd ai-worker`, then `npx wrangler login`, then `npx wrangler deploy`. The first deploy asks for a workers.dev name.
-   - Put the printed `https://maamoo-ai.<name>.workers.dev` address in `.env` as `VITE_AI_URL`, and in the `MAAMOO_ENV` GitHub secret. Then deploy the web app and build a new APK.
+   - Done 2026-12-31: live at `https://maamoo-ai.maamoo.workers.dev`, which is the default in `src/lib/ai.js`. For another address set `VITE_AI_URL`.
    - To try another model, change `MODEL` in `ai-worker/wrangler.jsonc` and deploy the Worker again.
 4. **Hosting:** `npm run deploy:web` publishes the web app + `privacy.html` + `delete-account.html` to `https://maamoo-ad539.web.app`.
 

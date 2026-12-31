@@ -3,13 +3,13 @@
 import { auth } from './firebase.js';
 import { chatStylePrompt } from './chatStyles.js';
 
-const AI_URL = import.meta.env.VITE_AI_URL || '';
+const AI_URL = import.meta.env.VITE_AI_URL || 'https://maamoo-ai.maamoo.workers.dev';
 const AI_OFF = 'Naatamai is resting. AI is not available right now, try again later.';
 const AI_BUSY = 'Naatamai ku puriyala, konjam kazhichu try pannunga.';
 let blockedUntil = 0; // once the free day is used up, wait before asking again
 
 async function ask(prompt) {
-  if (!AI_URL || !auth?.currentUser || Date.now() < blockedUntil) throw new Error(AI_OFF);
+  if (!auth?.currentUser || Date.now() < blockedUntil) throw new Error(AI_OFF);
   let status = 0;
   let body = null;
   try {
@@ -44,14 +44,18 @@ function languageHint(text, style) {
   return 'Respond in simple English.';
 }
 
+// Open models drift into English unless the language is repeated at the end, right where they start writing.
+const NEUTRAL = 'Speak to both with equal respect and use their names. Never use da, di, dei, avan or aval (or டா, டி, டேய், அவன், அவள்): you do not know their gender.';
+
 export async function judgeFight(conversation, nameA, nameB, style) {
   const prompt = `You are "Naatamai", a wise, funny village elder who settles small fights between two close people (a couple, best friends, siblings, or something they can't name) in the app maamOo.
-${languageHint(conversation, style)}
 Keep it kind and fair. Never take sides harshly. No insults. If anything sounds like real abuse or danger, gently suggest talking to a trusted person or professional instead of joking.
 
 Conversation between ${nameA} and ${nameB}:
 ${conversation}
 
+${NEUTRAL}
+LANGUAGE RULE for summary, sideA, sideB and verdict, all four of them: ${languageHint(conversation, style)} Only the JSON keys stay in English.
 Reply ONLY with JSON (no markdown):
 {"summary":"1-2 neutral sentences","sideA":"${nameA}'s feeling, softened, 1 sentence","sideB":"${nameB}'s feeling, softened, 1 sentence","verdict":"a warm, practical middle-ground judgement, 2-3 sentences","emoji":"one emoji"}`;
   const text = await ask(prompt);
@@ -72,7 +76,7 @@ const LANGUAGE_MODES = ['filmy', 'tanglish', 'tamil'];
 
 export function suggestPickup(mode, from, to, style) {
   const lang = LANGUAGE_MODES.includes(mode) ? '' : ` ${chatStylePrompt(style) || ''}`;
-  return ask(`Write ONE short, clean pick-up line (max 2 sentences) for a playful app for close duos (couples, best friends, or something special). Keep it fun, not creepy. From ${from} to ${to}. Style: ${PICKUP_MODES[mode] || PICKUP_MODES.cute}.${lang} No quotes, no explanation.`);
+  return ask(`Write ONE short, clean pick-up line (max 2 sentences) for a playful app for close duos (couples, best friends, or something special). Keep it fun, not creepy. It must make clear sense when read aloud, with one simple idea. From ${from} to ${to}. Style: ${PICKUP_MODES[mode] || PICKUP_MODES.cute}.${lang} No quotes, no explanation.`);
 }
 
 const PUNISH_MODES = {
@@ -83,7 +87,7 @@ const PUNISH_MODES = {
 export function suggestPunishment(crimeName, rule, mode, style, avoid = []) {
   const skip = avoid.length ? ` Never involve these topics, the person said no to them: ${avoid.join('; ')}.` : '';
   const lang = chatStylePrompt(style) ? ` ${chatStylePrompt(style)}` : ` ${languageHint(`${crimeName} ${rule}`)}`;
-  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}.${lang} No money demands, nothing risky or humiliating in public.${skip} One sentence, no quotes.`);
+  return ask(`Suggest ONE safe, harmless, consensual punishment task for a close duo's playful "crime" app. Crime: "${crimeName}". Rule: "${rule}". Style: ${PUNISH_MODES[mode] || PUNISH_MODES.funny}.${lang} No money demands, nothing risky. It must stay between the two of them: no social media posts, stories or statuses, no strangers, nothing in public.${skip} Do not use da, di, dei. One sentence, no quotes.`);
 }
 
 // Fixed app text (daily card, date deck) in the person's chat style.
