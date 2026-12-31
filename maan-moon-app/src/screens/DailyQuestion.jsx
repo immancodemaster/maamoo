@@ -68,7 +68,7 @@ export default function DailyQuestion({ delay = 0 }) {
           {theirs ? <p><b>{partnerName}:</b> {theirs.text}</p> : <p className="muted">Shows when {partnerName} answers 🔒</p>}
         </div>
       )}
-      {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} days</p>}
+      {streak.count > 0 && <p className="muted tiny">{freezeText} · Best: {Math.max(streak.best, streak.count)} day{Math.max(streak.best, streak.count) === 1 ? '' : 's'}</p>}
 
       <DateDeck useLocalized={useLocalized} chatStyle={style} />
 

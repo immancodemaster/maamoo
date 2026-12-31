@@ -6,10 +6,10 @@ import { Button, DeerMoon, Field, Glass, Segmented, Sheet, useMaamoo, Wordmark }
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 export const THEMES = [
-  { value: 'rose', label: 'Rose', color: '#e8577e' },
-  { value: 'lilac', label: 'Lilac', color: '#7d6bff' },
-  { value: 'mint', label: 'Mint', color: '#1f9d74' },
-  { value: 'sunset', label: 'Sunset', color: '#f0743e' }
+  { value: 'rose', label: 'Rose', color: '#cf3566' },
+  { value: 'lilac', label: 'Lilac', color: '#6a55ee' },
+  { value: 'mint', label: 'Mint', color: '#177d5c' },
+  { value: 'sunset', label: 'Sunset', color: '#c2521d' }
 ];
 
 function friendlyAuthError(error) {

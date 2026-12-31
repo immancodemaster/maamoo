@@ -10,6 +10,8 @@ const MODELS = [...new Set([import.meta.env.VITE_GEMINI_MODEL, ...FALLBACK_MODEL
 const models = new Map();
 let ai = null;
 let workingIndex = 0;
+let blockedUntil = 0; // after a billing/permission refusal, wait before asking again
+const AI_OFF = 'Naatamai is resting. AI is not available right now, try again later.';
 
 function getModel(name) {
   if (!app) throw new Error('Firebase is not configured.');
@@ -21,6 +23,7 @@ function getModel(name) {
 const isModelGone = (msg) => /\b404\b|not.?found|no longer available|not supported for generateContent/i.test(msg);
 
 async function ask(prompt) {
+  if (Date.now() < blockedUntil) throw new Error(AI_OFF);
   let lastError;
   for (let i = workingIndex; i < MODELS.length; i++) {
     try {
@@ -34,8 +37,8 @@ async function ask(prompt) {
   }
   const msg = String(lastError?.message || lastError);
   console.error('[maamOo AI]', lastError);
-  if (/app.?check/i.test(msg)) throw new Error('AI is locked by App Check. See HANDOFF.md → AI setup.');
-  if (/not.*enabled|PERMISSION|403/i.test(msg)) throw new Error('Firebase AI Logic is not enabled for this project yet.');
+  // Billing, App Check or AI Logic setup: the console line above has the real reason.
+  if (/app.?check|not.*enabled|PERMISSION|billing|\b40[23]\b/i.test(msg)) { blockedUntil = Date.now() + 10 * 60000; throw new Error(AI_OFF); }
   throw new Error('Naatamai ku puriyala, konjam kazhichu try pannunga.');
 }
 

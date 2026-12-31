@@ -79,6 +79,8 @@ function stopNative(Uploader, id, movieId) {
   return Uploader.removeUpload({ id }).catch(() => {});
 }
 
+// Resolves to { Uploader }, never the plugin itself: a promise treats a Capacitor plugin as another
+// promise and calls Uploader.then() on the phone, which fails, so the upload would never start.
 let listening = null;
 function listen() {
   listening ||= import('@capgo/capacitor-uploader').then(async ({ Uploader }) => {
@@ -102,7 +104,7 @@ function listen() {
         if (e.eventId) Uploader.acknowledgeEvent({ eventId: e.eventId }).catch(() => {});
       }
     });
-    return Uploader;
+    return { Uploader };
   }).catch((err) => { listening = null; throw err; });
   return listening;
 }
@@ -117,7 +119,7 @@ export async function startNativeUpload(coupleId, movieId, me, file) {
   checkVideo(file);
   setJob(movieId, { pct: 0, sent: 0, total: file.size, movedAt: Date.now(), error: '', task: { stop() {} } });
   try {
-    const Uploader = await listen();
+    const { Uploader } = await listen();
     // A fresh sign-in token; the server checks it when the upload starts.
     const token = await auth.currentUser.getIdToken(true);
     const serverUrl = await startResumable({

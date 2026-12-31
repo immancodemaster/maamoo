@@ -14,7 +14,7 @@ rules_version = '2';
 // - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
 // - friendships/{a_b}      : members only; requester creates pending, the other person accepts; pokes per person
 // - publicProfiles/{uid}   : owner writes; readable by the owner and accepted friends only
-// - rooms/{roomId}         : OLD app data. Read-only for signed-in users so it can be imported once.
+// - rooms/{roomId}         : OLD app data. Only the two people in it can get it, to import it once.
 //                            Delete this block after both partners have imported.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -303,8 +303,8 @@ service cloud.firestore {
 
     // Legacy single-document rooms from the first version of the app (import only).
     match /rooms/{roomId} {
-      allow read: if signedIn();
-      allow write: if false;
+      allow get: if signedIn() && request.auth.uid in resource.data.partnerSlots.values();
+      allow list, write: if false;
     }
   }
 }

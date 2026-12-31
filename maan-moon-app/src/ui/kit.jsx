@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { ChevronLeft, X } from 'lucide-react';
 
 // ---------- app context ----------
 export const MaamooContext = createContext(null);
@@ -71,7 +71,7 @@ export function Flame({ size = 20 }) {
 
 export function Coin({ size = 22 }) {
   return (
-    <svg className="anim-spin" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <circle cx="12" cy="12" r="10" fill="#f2c14e" />
       <circle cx="12" cy="12" r="6.5" fill="none" stroke="#c9952a" strokeWidth="2" />
     </svg>
@@ -146,7 +146,7 @@ export function Segmented({ value, onChange, options }) {
 export function PageHeader({ title, subtitle, right, onBack }) {
   return (
     <header className="page-header pop-in">
-      {onBack ? <IconButton label="Back" onClick={onBack} className="back-btn">‹</IconButton> : null}
+      {onBack ? <IconButton label="Back" onClick={onBack} className="back-btn"><ChevronLeft size={22} /></IconButton> : null}
       <div className="page-header-text">
         <h1>{title}</h1>
         {subtitle ? <p>{subtitle}</p> : null}
@@ -259,7 +259,7 @@ export function timeAgo(ts) {
 
 export function presenceText(ts) {
   if (!ts) return 'not seen yet';
-  return Date.now() - ts < 120000 ? 'online now' : `seen ${timeAgo(ts)}`;
+  return Date.now() - ts < 120000 ? 'online now' : `last seen ${timeAgo(ts)}`;
 }
 
 export const isOnline = (ts) => Boolean(ts) && Date.now() - ts < 120000;

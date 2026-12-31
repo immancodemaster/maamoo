@@ -7,18 +7,18 @@ import { InfoTip } from '../ui/InfoTip.jsx';
 const LABEL = { pending: ['Pending', 'rose'], claimed: ['Under review', 'butter'], meet_pending: ['When we meet', 'lilac'], completed: ['Done', 'mint'], removed_by_bonus: ['Escape pass used', 'mint'], declined: ['Idhu venaam', ''] };
 
 export default function Punishments({ onBack }) {
-  const { couple, me, partner } = useMaamoo();
+  const { couple, me, partner, intent } = useMaamoo();
   const mine = couple.loggedCrimes.filter((l) => l.against === me);
   const review = couple.loggedCrimes.filter((l) => l.loggedBy === me && l.status === 'claimed');
-  const [view, setView] = useState(review.length ? 'review' : 'mine');
+  const [view, setView] = useState(['mine', 'review', 'cart'].includes(intent) ? intent : review.length ? 'review' : 'mine');
   const [giftOpen, setGiftOpen] = useState(false);
 
   return (
     <div className="screen">
-      <PageHeader title="Cases & thandanai" subtitle="Repeat cases, thandanai, escape passes" onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => setGiftOpen(true)}><Gift size={16} /> Gift</Button>} />
+      <PageHeader title="Thandanai" subtitle="Punishments, reviews, escape passes" onBack={onBack} right={<Button variant="ghost" className="sm" onClick={() => setGiftOpen(true)}><Gift size={16} /> Gift</Button>} />
       <Glass className="bonus-strip" delay={0.04}>
         <Coin size={28} />
-        <div className="grow"><strong>{couple.bonus[me] || 0} escape pass</strong><p className="row tight small muted">1 pass = 1 skip <InfoTip title="Escape pass">Win games or pick-up lines to earn passes. Use one pass to skip one thandanai.</InfoTip></p></div>
+        <div className="grow"><strong>{couple.bonus[me] || 0} escape pass{couple.bonus[me] === 1 ? '' : 'es'}</strong><p className="row tight small muted">1 pass = 1 skip <InfoTip title="Escape pass">Win games or pick-up lines to earn passes. Use one pass to skip one thandanai.</InfoTip></p></div>
         <div className="center"><span className="muted small">{nameOf(couple, partner)}</span><strong>{couple.bonus[partner] || 0}</strong></div>
       </Glass>
       <Segmented value={view} onChange={setView} options={[
