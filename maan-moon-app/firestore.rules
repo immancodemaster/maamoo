@@ -14,10 +14,16 @@ rules_version = '2';
 // - invites/{code}         : anyone signed in can GET a single code (not list); only room members create/delete
 // - friendCodes/{code}    : code → uid; anyone signed in can GET one code (not list); owner creates/deletes
 // - friendships/{a_b}      : members only; requester creates pending, the other person accepts; pokes per person
-// - publicProfiles/{uid}   : owner writes; readable by the owner and accepted friends only
+// - publicProfiles/{uid}   : owner writes; readable by the owner and accepted friends only; nothing about the partner
 // - publicProfiles/{uid}/stories : 24h stories; friends see only the ones shared with friends, content refused after 24h
 // - chats/{chatId}         : one-to-one chat (partner or friend); only the two people in it. You write only as yourself,
 //                            and to a friend only while you are friends. media = photos, voice, locked text
+// - publicBonds/{uid}      : "Couple with X", readable by friends only while BOTH partners said yes
+// - blocks/{by_uid}        : only the blocker can see it; stops new friend requests both ways
+// - reports/{by_about_day} : write once, nobody can read it from the app (Firebase console only)
+//
+// After Unpair a room is closed for 7 days (couples/{id}.closed): both can still read and download it,
+// nobody can add anything, and it only opens again when both say yes.
 // - rooms/{roomId}         : OLD app data. Only the two people in it can get it, to import it once.
 //                            Delete this block after both partners have imported.
 service cloud.firestore {
@@ -35,6 +41,28 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in coupleData(coupleId).members;
     }
 
+    // The room is open: not in its 7-day hold after Unpair.
+    function isActive(coupleId) {
+      return isMember(coupleId) && coupleData(coupleId).get('closed', null) == null;
+    }
+
+    function slotIn(couple) {
+      return couple.slots.partnerA == request.auth.uid ? 'partnerA' : 'partnerB';
+    }
+
+    // You can only change your own side of a map like { partnerA: true }.
+    function onlyMine(before, after) {
+      return after.diff(before).affectedKeys().hasOnly([slotIn(resource.data)]);
+    }
+
+    function validHold(c) {
+      return c.keys().hasOnly(['by', 'at', 'deleteAt', 'back'])
+        && c.by == slotIn(resource.data)
+        && c.at is int && c.at > request.time.toMillis() - 300000 && c.at < request.time.toMillis() + 300000
+        && c.deleteAt == c.at + 7 * 86400000
+        && c.back.size() == 0;
+    }
+
     match /users/{uid} {
       allow read, delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
@@ -50,11 +78,25 @@ service cloud.firestore {
         && request.resource.data.members == [request.auth.uid]
         && request.resource.data.slots.partnerA == request.auth.uid;
 
-      // Normal play: a member edits the room but cannot touch who is in it.
+      // Normal play: a member edits the room but cannot touch who is in it,
+      // or say yes to "friends may see us" for the other one. Unpair closes it for 7 days.
       allow update: if signedIn()
         && request.auth.uid in resource.data.members
         && request.resource.data.members == resource.data.members
-        && request.resource.data.slots == resource.data.slots;
+        && request.resource.data.slots == resource.data.slots
+        && resource.data.get('closed', null) == null
+        && (request.resource.data.get('closed', null) == null || validHold(request.resource.data.closed))
+        && onlyMine(resource.data.get('shareBond', {}), request.resource.data.get('shareBond', {}));
+
+      // Closed room: say "open it again" for yourself, open it when the other one said so too, or remove it.
+      allow update: if signedIn()
+        && request.auth.uid in resource.data.members
+        && resource.data.get('closed', null) != null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed', 'closing', 'updatedAt'])
+        && (request.resource.data.closed == null
+          ? resource.data.closed.back.get(slotIn(resource.data) == 'partnerA' ? 'partnerB' : 'partnerA', false) == true
+          : request.resource.data.closed.diff(resource.data.closed).affectedKeys().hasOnly(['back'])
+            && onlyMine(resource.data.closed.back, request.resource.data.closed.back));
 
       // Joining with an invite code: room has one member, you add yourself as partnerB.
       allow update: if signedIn()
@@ -70,11 +112,11 @@ service cloud.firestore {
 
       match /stories/{storyId} {
         allow read, delete: if isMember(coupleId);
-        allow create: if isMember(coupleId)
+        allow create: if isActive(coupleId)
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() <= 2000;
-        allow update: if isMember(coupleId)
+        allow update: if isActive(coupleId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']);
       }
 
@@ -91,7 +133,7 @@ service cloud.firestore {
 
       match /snaps/{snapId} {
         allow read: if isMember(coupleId);
-        allow create: if isMember(coupleId)
+        allow create: if isActive(coupleId)
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.author == mySlot()
           && request.resource.data.kind in ['photo', 'video', 'voice']
@@ -106,14 +148,14 @@ service cloud.firestore {
           // a 2 sec reply is a video and can't be a night drop
           && (request.resource.data.replyTo == null || (request.resource.data.kind == 'video' && request.resource.data.unlockAt == null));
         // Heart: add only your own slot, and only while it's still alive. Both hearts = kept.
-        allow update: if isMember(coupleId)
+        allow update: if isActive(coupleId)
           && (resource.data.kept == true || nowMs() < resource.data.expiresAt)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hearts', 'kept', 'keptMonth', 'expireAt'])
           && !(mySlot() in resource.data.hearts)
           && request.resource.data.hearts == resource.data.hearts.concat([mySlot()])
           && request.resource.data.kept == (request.resource.data.hearts.hasAll(['partnerA', 'partnerB']));
         // "Enkitta kenji": the poster can only flag their own snap as begged-to-delete.
-        allow update: if isMember(coupleId)
+        allow update: if isActive(coupleId)
           && resource.data.authorUid == request.auth.uid
           && (resource.data.kept == true || nowMs() < resource.data.expiresAt)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['begged'])
@@ -132,7 +174,7 @@ service cloud.firestore {
           && (resource.data.unlockAt == null || nowMs() >= resource.data.unlockAt)
           && (resource.data.kept == true || nowMs() < resource.data.expiresAt);
         allow list: if false;
-        allow create: if isMember(coupleId)
+        allow create: if isActive(coupleId)
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.data is string
           && request.resource.data.data.size() <= 900000
@@ -141,7 +183,7 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.expiresAt == request.resource.data.expiresAt
           && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.unlockAt == request.resource.data.unlockAt;
         // Only flips to kept when the snap itself is kept in the same write.
-        allow update: if isMember(coupleId)
+        allow update: if isActive(coupleId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kept', 'expireAt'])
           && request.resource.data.kept == true
           && getAfter(/databases/$(database)/documents/couples/$(coupleId)/snaps/$(snapId)).data.kept == true;
@@ -154,7 +196,7 @@ service cloud.firestore {
       // ---------- Passport: one photo or voice clip per person per Date Quest ----------
       match /stamps/{stampId} {
         allow read, delete: if isMember(coupleId);
-        allow create, update: if isMember(coupleId)
+        allow create, update: if isActive(coupleId)
           && request.resource.data.keys().hasOnly(['questId', 'author', 'authorUid', 'kind', 'data', 'createdAt'])
           && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.author == mySlot()
@@ -185,7 +227,7 @@ service cloud.firestore {
         }
         allow read: if isMember(coupleId);
         // Only a YouTube id can be saved: no other links, no files.
-        allow create: if isMember(coupleId)
+        allow create: if isActive(coupleId)
           && request.resource.data.keys().hasOnly(['mode', 'title', 'videoId', 'video', 'startAt', 'status', 'askedBy', 'createdBy', 'ready', 'play', 'createdAt', 'updatedAt'])
           && request.resource.data.createdBy == mySlot()
           && request.resource.data.askedBy == mySlot()
@@ -201,7 +243,7 @@ service cloud.firestore {
           && (request.resource.data.startAt == null || request.resource.data.startAt is number)
           && ((request.resource.data.mode == 'youtube' && request.resource.data.videoId.matches('^[A-Za-z0-9_-]{11}$'))
             || (request.resource.data.mode in ['file', 'ott', 'upload'] && request.resource.data.videoId == null));
-        allow update: if isMember(coupleId)
+        allow update: if isActive(coupleId)
           && resource.data.status in ['invited', 'accepted', 'library']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startAt', 'askedBy', 'ready', 'play', 'video', 'updatedAt'])
           && validVideo()
@@ -219,7 +261,7 @@ service cloud.firestore {
           && (request.resource.data.ready[otherSlotOf(mySlot())] == resource.data.ready[otherSlotOf(mySlot())]
             || request.resource.data.ready[otherSlotOf(mySlot())] == false);
         // After it's over, only clearing the deleted upload is allowed.
-        allow update: if isMember(coupleId)
+        allow update: if isActive(coupleId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['video', 'updatedAt'])
           && request.resource.data.video == null;
         allow delete: if isMember(coupleId)
@@ -227,7 +269,7 @@ service cloud.firestore {
 
         match /notes/{noteId} {
           allow read: if isMember(coupleId);
-          allow create: if isMember(coupleId)
+          allow create: if isActive(coupleId)
             && request.resource.data.keys().hasOnly(['kind', 'text', 't', 'author', 'authorUid', 'createdAt'])
             && request.resource.data.authorUid == request.auth.uid
             && request.resource.data.author == mySlot()
@@ -245,7 +287,7 @@ service cloud.firestore {
 
         match /viewers/{slot} {
           allow read, delete: if isMember(coupleId);
-          allow create, update: if isMember(coupleId) && slot == mySlot();
+          allow create, update: if isActive(coupleId) && slot == mySlot();
         }
       }
     }
@@ -268,6 +310,45 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/friendships/$(friendshipIdOf(a, b))).data.status == 'accepted';
     }
 
+    function blockedBetween(a, b) {
+      return exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
+        || exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
+    }
+
+    match /blocks/{bid} {
+      allow read, delete: if signedIn() && resource.data.by == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['by', 'uid', 'name', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.uid is string
+        && request.resource.data.uid != request.auth.uid
+        && bid == request.auth.uid + '_' + request.resource.data.uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 24
+        && request.resource.data.createdAt is int;
+      allow update: if false;
+    }
+
+    // One report per person per day (UTC), so nobody can flood it.
+    match /reports/{rid} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['by', 'about', 'name', 'where', 'reason', 'note', 'messages', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.about is string
+        && request.resource.data.about.size() > 0
+        && request.resource.data.about.size() <= 128
+        && request.resource.data.about != request.auth.uid
+        && rid == request.auth.uid + '_' + request.resource.data.about + '_' + string(request.time.toMillis() / 86400000)
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.where in ['friends', 'chat', 'story', 'gang']
+        && request.resource.data.reason in ['harass', 'sexual', 'fake', 'threat', 'other']
+        && request.resource.data.note is string && request.resource.data.note.size() <= 500
+        && request.resource.data.get('messages', []) is list
+        && request.resource.data.get('messages', []).size() <= 5
+        && request.resource.data.createdAt is int;
+      allow read, update, delete: if false;
+    }
+
     match /friendCodes/{code} {
       allow get: if signedIn();
       allow list, update: if false;
@@ -286,6 +367,7 @@ service cloud.firestore {
         && request.resource.data.members[0] < request.resource.data.members[1]
         && fid == request.resource.data.members[0] + '_' + request.resource.data.members[1]
         && request.auth.uid in request.resource.data.members
+        && !blockedBetween(request.resource.data.members[0], request.resource.data.members[1])
         && request.resource.data.requestedBy == request.auth.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.names.keys().hasOnly([request.auth.uid])
@@ -296,6 +378,7 @@ service cloud.firestore {
         && request.auth.uid in resource.data.members
         && request.auth.uid != resource.data.requestedBy
         && resource.data.status == 'pending'
+        && !blockedBetween(resource.data.members[0], resource.data.members[1])
         && request.resource.data.status == 'accepted'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt', 'names'])
         && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]);
@@ -319,9 +402,14 @@ service cloud.firestore {
     }
 
     match /publicProfiles/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || areFriends(request.auth.uid, uid) || isMyPartner(uid));
+      // `bond` is from app versions that showed the partner's name without asking them: friends can't open those.
+      allow read: if signedIn() && (request.auth.uid == uid
+        || (resource == null && areFriends(request.auth.uid, uid))
+        || (resource.data.get('bond', null) == null && areFriends(request.auth.uid, uid))
+        || isMyPartner(uid));
       allow delete: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.get('bond', null) == null
         && request.resource.data.nickname is string
         && request.resource.data.nickname.size() > 0
         && request.resource.data.nickname.size() <= 24
@@ -376,7 +464,7 @@ service cloud.firestore {
       }
       // Reading old messages stays possible after unfriending; writing does not.
       function maySend(c) {
-        return inChat(c) && (c.kind == 'couple' ? isMember(c.ref) : areFriends(c.members[0], c.members[1]));
+        return inChat(c) && (c.kind == 'couple' ? isActive(c.ref) : areFriends(c.members[0], c.members[1]));
       }
       function closing(c) {
         return c.kind == 'couple' && isMember(c.ref) && coupleData(c.ref).get('closing', false) == true;
@@ -481,6 +569,21 @@ service cloud.firestore {
           || (resource.data.expiresAt != null && nowIs() >= resource.data.expiresAt)
           || closing(chat()));
       }
+    }
+
+    match /publicBonds/{uid} {
+      function bothSaidYes(coupleId) {
+        return coupleData(coupleId).get('shareBond', {}).get('partnerA', false) == true
+          && coupleData(coupleId).get('shareBond', {}).get('partnerB', false) == true
+          && coupleData(coupleId).get('closed', null) == null;
+      }
+      allow read: if signedIn() && (request.auth.uid == uid
+        || (areFriends(request.auth.uid, uid) && bothSaidYes(resource.data.coupleId)));
+      allow delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['coupleId', 'title', 'emoji', 'partnerNickname', 'updatedAt'])
+        && isMember(request.resource.data.coupleId)
+        && bothSaidYes(request.resource.data.coupleId);
     }
 
     // Legacy single-document rooms from the first version of the app (import only).

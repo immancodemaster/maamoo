@@ -1,7 +1,9 @@
 import PushCard from '../ui/PushCard.jsx';
 import { useEffect, useState } from 'react';
 import { Bell, Download, Heart, LogOut, Trash2, UserX } from 'lucide-react';
-import { deleteMyAccount, importLegacyRoom, logOut, saveUserProfile, unpairAndDeleteRoom } from '../lib/account.js';
+import { closeRoom, deleteMyAccount, importLegacyRoom, logOut, saveUserProfile } from '../lib/account.js';
+import { usesPassword } from '../lib/googleLogin.js';
+import { DownloadRoom } from './ClosedRoom.jsx';
 import { nameOf, otherSlot } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { cleanRelation } from '../lib/relations.js';
@@ -11,7 +13,7 @@ import { LimitsCard } from './Limits.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 // Where a notification leads when tapped.
-export const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest' };
+export const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest', chat: 'chat', friends: 'friends' };
 
 export function Notifications({ onBack }) {
   const { couple, me, actions, go } = useMaamoo();
@@ -72,7 +74,7 @@ export function Settings({ onBack }) {
     setBusy(true);
     try {
       if (danger === 'delete') await deleteMyAccount(password, couple);
-      else await unpairAndDeleteRoom(uid, couple);
+      else await closeRoom(uid, couple);
     } catch (err) {
       toast(err?.code?.includes('credential') || err?.code?.includes('password') ? 'Wrong password.' : err.message, 'error');
       setBusy(false);
@@ -110,6 +112,11 @@ export function Settings({ onBack }) {
         <Button disabled={chatStyle === (profile.chatStyle || 'auto')} onClick={() => run(() => actions.updateMyProfile({ chatStyle }), { ok: 'Chat style saved' })}>Save</Button>
       </Glass>
 
+      <Glass className="card" delay={0.075}>
+        <h2 className="section-title">Privacy</h2>
+        <label className="check"><input type="checkbox" checked={Boolean(couple.hideSeen[me])} onChange={(e) => { const on = e.target.checked; run(() => actions.setHideSeen(on), { ok: on ? 'Last seen off' : 'Last seen on' }); }} /><span>Last seen, online maraikkavum. Neengalum avangaladha paaka mudiyaadhu.</span></label>
+      </Glass>
+
       <Glass className="card" delay={0.08}>
         <h2 className="section-title"><Heart size={18} /> Secret love note for {nameOf(couple, partner)}</h2>
         <p className="muted small">They see a beating heart on Home until they open it.</p>
@@ -140,19 +147,20 @@ export function Settings({ onBack }) {
 
       <Glass className="card" delay={0.2}>
         <h2 className="section-title">Leave maamOo</h2>
-        <p className="muted small">Both of these delete things for good. We ask once more before deleting.</p>
-        <Button variant="danger-ghost" onClick={() => setDanger('unpair')}><UserX size={16} /> Unpair & delete our room</Button>
+        <p className="muted small">Unpair panna room udane close aagum. 7 naal kalichu dhaan delete aagum.</p>
+        <DownloadRoom couple={couple} />
+        <Button variant="danger-ghost" onClick={() => setDanger('unpair')}><UserX size={16} /> Unpair</Button>
         <Button variant="danger-ghost" onClick={() => setDanger('delete')}><Trash2 size={16} /> Delete my account</Button>
       </Glass>
       <p className="muted tiny center">maamOo v{import.meta.env.VITE_APP_VERSION || '2.0.0'} · made with too much cringe</p>
 
-      <Sheet open={Boolean(danger)} onClose={() => { setDanger(null); setPassword(''); }} title={danger === 'delete' ? 'Delete account?' : 'Unpair & delete room?'}>
+      <Sheet open={Boolean(danger)} onClose={() => { setDanger(null); setPassword(''); }} title={danger === 'delete' ? 'Delete account?' : 'Unpair pannalaama?'}>
         <div className="stack">
           <p>{danger === 'delete'
             ? 'This permanently deletes your login, your profile, your friends list and your shared room (stories, rules, dreams, games) for both of you. This cannot be undone.'
-            : `This deletes your shared room with ${nameOf(couple, partner)} for both of you — stories, rules, dreams, everything. Your accounts stay. This cannot be undone.`}</p>
-          {danger === 'delete' ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : null}
-          <Button variant="danger" disabled={busy || (danger === 'delete' && password.length < 6)} onClick={doDanger}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>
+            : `${nameOf(couple, partner)} kooda irukka room udane close aagum, rendu perukkum. 7 naal varaikum rendu perum download pannalaam. Rendu perum OK sonna thirumba thirakkalaam. Apram ellaam delete aagidum.`}</p>
+          {danger === 'delete' && usesPassword(authUser) ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : null}
+          <Button variant="danger" disabled={busy || (danger === 'delete' && usesPassword(authUser) && password.length < 6)} onClick={doDanger}>{busy ? 'Wait…' : danger === 'delete' ? 'Yes, delete permanently' : 'Aama, unpair pannu'}</Button>
         </div>
       </Sheet>
     </div>

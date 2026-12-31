@@ -94,14 +94,14 @@ describe('chat', () => {
   it('time-lock message: words stay on the server until then', async () => {
     await as(A);
     const id = chatIdFor('couple', coupleId);
-    const mid = await sendMessage(await chatOf(id), A.uid, { text: 'Happy birthday', unlockAt: Date.now() + 2500 });
+    const later = await sendMessage(await chatOf(id), A.uid, { text: 'Happy birthday', unlockAt: Date.now() + 3600000 });
+    const mid = await sendMessage(await chatOf(id), A.uid, { text: 'Happy birthday', unlockAt: Date.now() + 1000 });
     expect((await chatOf(id)).last.text).not.toContain('birthday');
     await as(B);
     const m = await msg(id, mid);
     expect(JSON.stringify(m)).not.toContain('birthday');
-    await denied(() => loadChatMedia(id, m));
-    await new Promise((r) => { setTimeout(r, 2600); });
-    await markRead(id, B.uid); // the emulator's clock for reads only moves on a write
+    await denied(async () => loadChatMedia(id, await msg(id, later)));
+    await new Promise((r) => { setTimeout(r, 1200); });
     expect(await loadChatMedia(id, m)).toBe('Happy birthday');
   });
 

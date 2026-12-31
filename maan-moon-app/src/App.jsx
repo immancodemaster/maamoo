@@ -3,11 +3,12 @@ import { BookHeart, Gamepad2, Home as HomeIcon, LayoutGrid, Lock, MessagesSquare
 import { firebaseReady } from './lib/firebase.js';
 import { watchAuth, watchUserDoc } from './lib/account.js';
 import { currentStreak, levelInfo, makeActions, nameOf, otherSlot, slotForUid, subscribeCouple } from './lib/couple.js';
-import { ensureFriendCode, publishPublicProfile, watchFriendships } from './lib/friends.js';
+import { bondIsShared, ensureFriendCode, publishBond, publishPublicProfile, watchFriendships } from './lib/friends.js';
 import { bondTitle } from './lib/relations.js';
 import { applyDemoChange, BOT, clearDemo, createDemoCouple, DEMO_LOCKED, loadDemo, nextBotStep, saveDemo, setPath } from './lib/demo.js';
 import { Blobs, Button, buzz, Confetti, DeerMoon, Glass, MaamooContext, PageHeader, ToastRack, useToasts, Wordmark } from './ui/kit.jsx';
 import { AuthScreen, PairScreen, ProfileSetup, WaitingForPartner } from './screens/Auth.jsx';
+import ClosedRoom from './screens/ClosedRoom.jsx';
 import Home from './screens/Home.jsx';
 import Proposals from './screens/Proposals.jsx';
 import Games from './screens/Games.jsx';
@@ -83,6 +84,7 @@ export default function App() {
   if (!couple.slots.partnerB) return shell(<MaamooContext.Provider value={{ ...ctxBase, couple }}><WaitingForPartner couple={couple} /></MaamooContext.Provider>);
 
   if (!slotForUid(couple, authUser.uid)) return shell(<MaamooContext.Provider value={ctxBase}><PairScreen roomGone /></MaamooContext.Provider>);
+  if (couple.closed) return shell(<MaamooContext.Provider value={ctxBase}><ClosedRoom couple={couple} /></MaamooContext.Provider>);
   return shell(<Room couple={couple} base={ctxBase} />);
 }
 
@@ -158,13 +160,15 @@ function Room({ couple, base, demo = null }) {
   const openMovie = useCallback((id) => { setMovieOpen(id); setSub('movies'); scrollRef.current?.scrollTo({ top: 0 }); }, []);
 
   // presence heartbeat
+  const hideSeen = Boolean(couple.hideSeen[me]);
   useEffect(() => {
+    if (hideSeen) return undefined;
     actions.touchPresence();
     const id = window.setInterval(() => actions.touchPresence(), 60000);
     const onVis = () => { if (!document.hidden) actions.touchPresence(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { window.clearInterval(id); document.removeEventListener('visibilitychange', onVis); };
-  }, [actions]);
+  }, [actions, hideSeen]);
 
   // friends: my friend code + the small public card my friends can see
   const [friendships, setFriendships] = useState([]);
@@ -174,14 +178,17 @@ function Room({ couple, base, demo = null }) {
   useEffect(() => { if (!demo && !friendCode) ensureFriendCode(uid, base.userDoc).catch(() => {}); }, [friendCode, uid, base.userDoc, demo]);
   const card = useMemo(() => {
     const xp = couple.stats?.[me]?.xp || 0;
-    const bond = bondTitle(couple.profiles?.[me]?.relation, couple.profiles?.[partner]?.relation);
     return JSON.stringify({
       nickname: nameOf(couple, me), theme: couple.profiles?.[me]?.theme || 'rose', friendCode,
-      bond: { ...bond, partnerNickname: nameOf(couple, partner) },
+      hideSeen: Boolean(couple.hideSeen[me]),
       xp, level: levelInfo(xp).level, streak: currentStreak(couple.stats?.streak), bestStreak: couple.stats?.streak?.best || 0
     });
-  }, [couple, me, partner, friendCode]);
+  }, [couple, me, friendCode]);
   useEffect(() => { if (!demo) publishPublicProfile(uid, JSON.parse(card)).catch(() => {}); }, [card, uid, demo]);
+
+  // "Couple with X" goes to friends only after both of you said yes.
+  const bondCard = !demo && bondIsShared(couple) ? JSON.stringify({ coupleId: couple.id, ...bondTitle(couple.profiles?.[me]?.relation, couple.profiles?.[partner]?.relation), partnerNickname: nameOf(couple, partner) }) : '';
+  useEffect(() => { if (!demo) publishBond(uid, bondCard ? JSON.parse(bondCard) : null).catch(() => {}); }, [bondCard, uid, demo]);
 
   // colour theme from my profile
   const myTheme = couple.profiles?.[me]?.theme || 'rose';

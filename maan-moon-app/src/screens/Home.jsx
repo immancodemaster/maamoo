@@ -45,6 +45,7 @@ export default function Home() {
 
   const myXp = couple.stats[me]?.xp || 0;
   const lvl = levelInfo(myXp);
+  const seenOff = couple.hideSeen[me] || couple.hideSeen[partner];
   const streak = currentStreak(couple.stats.streak);
 
   const stats = useMemo(() => {
@@ -102,8 +103,7 @@ export default function Home() {
       <section className="greet pop-in" style={{ animationDelay: '.06s' }}>
         <h1>Hi {nameOf(couple, me)}</h1>
         <p className="muted row tight">
-          <span className={`dot ${isOnline(couple.presence?.[partner]) ? 'dot-on' : ''}`} />
-          {nameOf(couple, partner)} · {presenceText(couple.presence?.[partner])}
+          {seenOff ? nameOf(couple, partner) : <><span className={`dot ${isOnline(couple.presence?.[partner]) ? 'dot-on' : ''}`} />{nameOf(couple, partner)} · {presenceText(couple.presence?.[partner])}</>}
         </p>
         <div className="row wrap tight greet-chips">
           <PingStrip />

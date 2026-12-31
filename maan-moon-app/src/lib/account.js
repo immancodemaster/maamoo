@@ -4,12 +4,13 @@ import {
   reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut
 } from 'firebase/auth';
 import {
-  arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
+  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, updateDoc, writeBatch
 } from 'firebase/firestore';
 import { stopPush } from './push.js';
 import { auth, db } from './firebase.js';
-import { createId, emptyCouple, normalizeCouple } from './couple.js';
-import { deleteFriendData, publishPublicProfile } from './friends.js';
+import { createId, emptyCouple, normalizeCouple, otherSlot, slotForUid } from './couple.js';
+import { deleteFriendData, publishBond } from './friends.js';
+import { googleConfirm, usesPassword } from './googleLogin.js';
 import { deleteAllMovies } from './movies.js';
 import { deleteAllStamps } from './stamps.js';
 import { deleteCoupleChat } from './chat.js';
@@ -143,21 +144,64 @@ async function deleteCoupleData(coupleId, inviteCode) {
   await deleteDoc(doc(db, 'couples', coupleId));
 }
 
-// Unpair: deletes the shared room for both partners (stories, rules, dreams…). Accounts stay.
+// Deletes the room at once: a room nobody joined, or one whose 7 days are over. Accounts stay.
 export async function unpairAndDeleteRoom(uid, couple) {
   if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode);
   await updateDoc(doc(db, 'users', uid), { coupleId: null });
-  await publishPublicProfile(uid, { bond: null }).catch(() => {});
+  await publishBond(uid, null).catch(() => {});
+}
+
+// ---------- 7-day hold after Unpair ----------
+// couple.closed = { by: slot, at, deleteAt, back: { slot: true } }. Nobody can add anything to a closed room,
+// both can still read and download it, and it opens again only when both say so.
+// There is no server job: the room is removed when either of them opens the app after deleteAt.
+export const HOLD_DAYS = 7;
+
+export async function closeRoom(uid, couple) {
+  const at = Date.now();
+  await updateDoc(doc(db, 'couples', couple.id), { closed: { by: slotForUid(couple, uid), at, deleteAt: at + HOLD_DAYS * 86400000, back: {} }, updatedAt: at });
+  await publishBond(uid, null).catch(() => {});
+}
+
+// Returns true when that opened the room.
+export async function askReopen(uid, couple, yes = true) {
+  const me = slotForUid(couple, uid);
+  const open = yes && couple.closed.back?.[otherSlot(me)] === true;
+  await updateDoc(doc(db, 'couples', couple.id), open ? { closed: null, updatedAt: Date.now() } : { [`closed.back.${me}`]: yes });
+  return open;
+}
+
+// Step out of a closed room to start a new one. It stays reachable from the start screen until deleteAt.
+export async function leaveClosedRoom(uid, couple) {
+  await askReopen(uid, { ...couple, closed: { ...couple.closed, back: {} } }, false);
+  await updateDoc(doc(db, 'users', uid), { coupleId: null, heldRooms: arrayUnion({ id: couple.id, deleteAt: couple.closed.deleteAt }) });
+}
+export const openHeldRoom = (uid, held) => updateDoc(doc(db, 'users', uid), { coupleId: held.id, heldRooms: arrayRemove(held) });
+
+// Rooms I stepped out of: remove the ones whose 7 days are over.
+export async function clearHeldRooms(uid, heldRooms = [], now = Date.now(), all = false) {
+  for (const held of heldRooms) {
+    if (!all && now < held.deleteAt) continue;
+    try {
+      const snap = await getDoc(doc(db, 'couples', held.id));
+      if (snap.exists() && snap.data().closed) await deleteCoupleData(held.id, snap.data().inviteCode);
+    } catch (error) {
+      if (error?.code !== 'permission-denied') continue; // offline: try again next time. Refused = already gone.
+    }
+    await updateDoc(doc(db, 'users', uid), { heldRooms: arrayRemove(held) });
+  }
 }
 
 // Google Play requires in-app account deletion. Deletes room + profile + login.
 export async function deleteMyAccount(password, couple) {
   const user = auth.currentUser;
   if (!user) throw new Error('Not signed in.');
-  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  if (usesPassword(user)) await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+  else await googleConfirm(user);
   if (couple?.id) await deleteCoupleData(couple.id, couple.inviteCode).catch(() => {});
   await stopPush();
   const profile = await getDoc(doc(db, 'users', user.uid)).catch(() => null);
+  await clearHeldRooms(user.uid, profile?.data()?.heldRooms, Date.now(), true).catch(() => {});
   await deleteFriendData(user.uid, profile?.data()?.friendCode);
   await deleteDoc(doc(db, 'users', user.uid)).catch(() => {});
   await deleteUser(user);

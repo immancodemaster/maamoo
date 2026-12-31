@@ -1,10 +1,13 @@
 // Friends: people outside your room you can add with a friend code.
 // - friendCodes/{code}      : code → uid (anyone signed in can look up one code)
 // - friendships/{a_b}       : one doc per pair (uids sorted), pending → accepted, plus pokes
-// - publicProfiles/{uid}    : small card your friends can see (nickname, bond, level, streak)
+// - publicProfiles/{uid}    : small card your friends can see (nickname, level, streak). Nothing about your partner.
+// - publicBonds/{uid}       : "Couple with X", only while both partners said yes
+// - blocks/{by_uid}         : people I blocked; only I can see it
+// - reports/{by_about_day}  : reports, read only in the Firebase console
 // Rooms stay private: friends never read your room, only your public card.
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch
+  collection, deleteDoc, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { deleteMyMessages } from './chat.js';
@@ -87,7 +90,49 @@ export function watchPublicProfile(uid, onData) {
   return onSnapshot(doc(db, 'publicProfiles', uid), (snap) => onData(snap.exists() ? snap.data() : null), () => onData(null));
 }
 
-export const publishPublicProfile = (uid, card) => setDoc(doc(db, 'publicProfiles', uid), { ...card, updatedAt: Date.now() }, { merge: true });
+// `bond` used to be in here without the partner's OK; it is cleared on every publish.
+export const publishPublicProfile = (uid, card) => setDoc(doc(db, 'publicProfiles', uid), { ...card, bond: deleteField(), updatedAt: Date.now() }, { merge: true });
+
+// "Couple with X" for my friends. The rules refuse it unless both partners said yes.
+export const bondIsShared = (couple) => Boolean(couple?.shareBond?.partnerA && couple.shareBond.partnerB && !couple.closed);
+export const publishBond = (uid, bond) => (bond ? setDoc(doc(db, 'publicBonds', uid), { ...bond, updatedAt: Date.now() }) : deleteDoc(doc(db, 'publicBonds', uid)));
+export function watchPublicBond(uid, onData) {
+  return onSnapshot(doc(db, 'publicBonds', uid), (snap) => onData(snap.exists() ? snap.data() : null), () => onData(null));
+}
+
+// ---------- block + report ----------
+// Blocking also ends the friendship. The other person is not told; their requests simply don't go through.
+export async function blockFriend(uid, friendUid, name = '') {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'blocks', `${uid}_${friendUid}`), { by: uid, uid: friendUid, name: String(name).slice(0, 24), createdAt: Date.now() });
+  const link = doc(db, 'friendships', friendshipId(uid, friendUid));
+  if ((await getDoc(link).catch(() => null))?.exists()) batch.delete(link);
+  await batch.commit();
+}
+export const unblockFriend = (uid, friendUid) => deleteDoc(doc(db, 'blocks', `${uid}_${friendUid}`));
+export function watchBlocks(uid, onData) {
+  return onSnapshot(query(collection(db, 'blocks'), where('by', '==', uid)), (snap) => onData(snap.docs.map((d) => d.data())), () => onData([]));
+}
+
+export const REPORT_REASONS = [
+  { value: 'harass', label: 'Thollai / harassment' },
+  { value: 'sexual', label: 'Thappaana photo or message' },
+  { value: 'fake', label: 'Fake account' },
+  { value: 'threat', label: 'Threat / blackmail' },
+  { value: 'other', label: 'Vera kaaranam' }
+];
+export async function reportFriend(uid, { about, name = '', where: place = 'friends', reason = 'other', note = '', messages = [] }) {
+  const day = Math.floor(Date.now() / 86400000);
+  try {
+    await setDoc(doc(db, 'reports', `${uid}_${about}_${day}`), {
+      by: uid, about, name: String(name).slice(0, 24), where: place, reason, note: String(note).trim().slice(0, 500),
+      messages: messages.slice(0, 5), createdAt: Date.now()
+    });
+  } catch (error) {
+    // A second report on the same day is an update, which the rules refuse.
+    throw error?.code === 'permission-denied' ? new Error('Innaiku already report pannitinga.') : error;
+  }
+}
 
 // Account deletion: remove every trace in the friends system.
 export async function deleteFriendData(uid, friendCode) {
@@ -99,6 +144,9 @@ export async function deleteFriendData(uid, friendCode) {
     mine.docs.forEach((d) => batch.delete(d.ref));
     await batch.commit().catch(() => {});
   }
+  const blocked = await getDocs(query(collection(db, 'blocks'), where('by', '==', uid))).catch(() => null);
+  for (const d of blocked?.docs || []) await deleteDoc(d.ref).catch(() => {});
+  await deleteDoc(doc(db, 'publicBonds', uid)).catch(() => {});
   await deleteDoc(doc(db, 'publicProfiles', uid)).catch(() => {});
   if (friendCode) await deleteDoc(doc(db, 'friendCodes', friendCode)).catch(() => {});
 }

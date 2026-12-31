@@ -184,7 +184,7 @@ describe('maamOo flow', () => {
 
     await as(C);
     const card = (await getDoc(doc(db, 'publicProfiles', a.uid))).data();
-    expect(card.bond.title).toBe('Couple');
+    expect(card.bond).toBeUndefined(); // the partner is never on this card
     const f = (await getDoc(doc(db, 'friendships', fid))).data();
     expect(f.status).toBe('accepted');
     expect(f.names).toEqual({ [a.uid]: A.nickname, [c.uid]: C.nickname });
