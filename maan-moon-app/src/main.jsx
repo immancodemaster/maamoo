@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/manrope';
 import './styles.css';
+import './chat.css';
 import App from './App.jsx';
 import { setupAppCheck } from './lib/firebase.js';
 import { catchInvite } from './lib/invite.js';

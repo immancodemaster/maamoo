@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookHeart, Gamepad2, Home as HomeIcon, LayoutGrid, Lock, MessagesSquare, Send } from 'lucide-react';
+import { Gamepad2, Home as HomeIcon, LayoutGrid, Lock, MessageCircle, MessagesSquare, Send } from 'lucide-react';
 import { firebaseReady } from './lib/firebase.js';
 import { watchAuth, watchUserDoc } from './lib/account.js';
 import { currentStreak, levelInfo, makeActions, nameOf, otherSlot, slotForUid, subscribeCouple } from './lib/couple.js';
@@ -28,17 +28,22 @@ import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import DateQuest, { Passport } from './screens/DateQuest.jsx';
 import { openQuest, planTime } from './lib/quest.js';
+import Chat from './screens/Chat.jsx';
+import ChatRoom from './screens/ChatRoom.jsx';
+import Profile from './screens/Profile.jsx';
+import { useSocial } from './lib/useSocial.js';
+import { cleanupMoments } from './lib/moments.js';
 import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
 const TABS = [
   { id: 'home', label: 'Home', icon: HomeIcon },
   { id: 'proposals', label: 'Cases', icon: MessagesSquare },
   { id: 'games', label: 'Games', icon: Gamepad2 },
-  { id: 'stories', label: 'Stories', icon: BookHeart },
+  { id: 'chat', label: 'Chat', icon: MessageCircle },
   { id: 'more', label: 'More', icon: LayoutGrid }
 ];
 
-const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar, quest: DateQuest, passport: Passport };
+const SUBPAGES = { stories: Stories, profile: Profile, punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar, quest: DateQuest, passport: Passport };
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -133,8 +138,12 @@ function Room({ couple, base, demo = null }) {
   const [levelUp, setLevelUp] = useState(null);
   const scrollRef = useRef(null);
 
+  const [chatWith, setChatWith] = useState(null); // chat id of the open conversation
+  const openChat = useCallback((id) => { buzz(); setSub(null); setTab('chat'); setChatWith(id); }, []);
+
   const go = useCallback((target, why = null) => {
     buzz();
+    setChatWith(null);
     setIntent(why);
     if (SUBPAGES[target]) setSub(target);
     else { setSub(null); setTab(target); }
@@ -142,7 +151,7 @@ function Room({ couple, base, demo = null }) {
   }, []);
 
   // phone notifications: a tap opens the page it is about
-  useEffect(() => (demo ? undefined : startPush(uid, (type) => go(OPENS[type] || 'home'))), [uid, demo, go]);
+  useEffect(() => (demo ? undefined : startPush(uid, (type, data) => { go(OPENS[type] || 'home'); setChatWith(type === 'chat' ? data?.chatId || null : null); })), [uid, demo, go]);
 
   // Movie Night: invites and plans, plus the phone reminders for them
   const [movies, setMovies] = useState([]);
@@ -174,6 +183,9 @@ function Room({ couple, base, demo = null }) {
   const [friendships, setFriendships] = useState([]);
   const [pokeSeen, setPokeSeen] = useState(() => pokesSeenAt(uid));
   useEffect(() => (demo ? undefined : watchFriendships(uid, setFriendships)), [uid, demo]);
+  const social = useSocial({ uid, couple, partner, friendships, off: Boolean(demo) });
+  const chatPerson = social.people.find((p) => p.chatId === chatWith) || null;
+  useEffect(() => { cleanupMoments(uid, social.myStories).catch(() => {}); }, [uid, social.myStories]);
   const friendCode = base.userDoc?.friendCode || null;
   useEffect(() => { if (!demo && !friendCode) ensureFriendCode(uid, base.userDoc).catch(() => {}); }, [friendCode, uid, base.userDoc, demo]);
   const card = useMemo(() => {
@@ -212,8 +224,9 @@ function Room({ couple, base, demo = null }) {
     let disposed = false;
     import('@capacitor/app').then(async ({ App: CapApp }) => {
       const h = await CapApp.addListener('backButton', () => {
-        const backdrop = document.querySelector('.sheet-backdrop, .levelup-backdrop, .tour-backdrop');
+        const backdrop = [...document.querySelectorAll('.sheet-backdrop, .levelup-backdrop, .tour-backdrop, [data-back]')].at(-1); // the one on top
         if (backdrop) { backdrop.click(); return; }
+        if (chatWith) { setChatWith(null); return; }
         if (sub === 'jar') { setSub('snaps'); return; }
         if (sub === 'movies' && movieOpen) { setMovieOpen(null); return; }
         if (sub) { setSub(null); return; }
@@ -223,23 +236,23 @@ function Room({ couple, base, demo = null }) {
       if (disposed) h.remove(); else handle = h;
     }).catch(() => {});
     return () => { disposed = true; handle?.remove(); };
-  }, [sub, tab, movieOpen]);
+  }, [sub, tab, movieOpen, chatWith]);
 
   const unread = couple.notifications.filter((n) => (n.target === 'both' || n.target === me) && !n.readBy?.includes(me));
   const badges = {
     proposals: couple.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)).length,
     games: [...couple.proposals.filter((p) => p.status === 'game' && p.game && !p.game.finished), ...couple.gameSessions.filter((s) => s.game && !s.game.finished)]
       .filter((x) => { const g = x.game; return g.type === 'tictactoe' || g.type === 'ludo' ? g.turn === me : !g.moves?.[me]; }).length,
-    stories: unread.filter((n) => n.type === 'story').length,
-    more: unread.filter((n) => !['story', 'proposal', 'game'].includes(n.type)).length
+    chat: social.unread,
+    more: unread.filter((n) => !['proposal', 'game'].includes(n.type)).length
       + movies.filter((m) => isOpen(m) && needsMyAnswer(m, me)).length
       + friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length
   };
 
-  const ctx = { ...base, couple, me, partner, uid, actions, go, intent, unread, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
+  const ctx = { ...base, couple, me, partner, uid, actions, go, intent, unread, social, openChat, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
   const locked = (id) => Boolean(demo) && DEMO_LOCKED.has(id);
   const SubPage = sub ? (locked(sub) ? DemoLocked : SUBPAGES[sub]) : null;
-  const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
+  const screens = { home: Home, proposals: Proposals, games: Games, chat: Chat, more: More };
   const Screen = locked(tab) ? DemoLocked : screens[tab];
 
   return (
@@ -269,6 +282,7 @@ function Room({ couple, base, demo = null }) {
           );
         })}
       </nav>
+      {chatPerson ? <ChatRoom key={chatWith} person={chatPerson} onClose={() => setChatWith(null)} /> : null}
       {tourOpen ? <Tour onClose={() => { setTourOpen(false); actions.markTourSeen(uid); }} /> : null}
       {levelUp ? (
         <div className="levelup-backdrop" onClick={() => setLevelUp(null)}>
@@ -284,7 +298,7 @@ function Room({ couple, base, demo = null }) {
   );
 }
 
-const LOCKED_NAMES = { movies: 'Movie Night', stories: 'Stories', snaps: 'Snaps', jar: 'Keep jar', naatamai: 'Naatamai', friends: 'Friends', settings: 'Settings' };
+const LOCKED_NAMES = { movies: 'Movie Night', stories: 'Diary', chat: 'Chat', profile: 'Profile', snaps: 'Snaps', jar: 'Keep jar', naatamai: 'Naatamai', friends: 'Friends', settings: 'Settings' };
 
 function DemoLocked({ feature, onBack, onExit }) {
   const name = LOCKED_NAMES[feature] || 'This';

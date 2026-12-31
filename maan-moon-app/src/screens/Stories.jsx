@@ -7,7 +7,7 @@ import { Avatar, Button, EmptyState, Glass, PageHeader, Pill, timeAgo, useMaamoo
 const MOODS = ['🥰 Soft', '😂 Silly', '🥺 Miss you', '😤 Grumpy', '🌧️ Low', '✨ Proud', '🍿 Random'];
 const REACTIONS = ['❤️', '😂', '🥺', '🔥'];
 
-export default function Stories() {
+export default function Stories({ onBack }) {
   const { couple, me, uid, actions } = useMaamoo();
   const run = useRunner();
   const [stories, setStories] = useState(null);
@@ -19,23 +19,23 @@ export default function Stories() {
 
   async function post(e) {
     e.preventDefault();
-    const ok = await run(async () => { await postStory(couple.id, { author: me, authorUid: uid, mood, text }); await actions.rewardStory(); }, { ok: 'Story saved 📖', xp: 5 });
+    const ok = await run(async () => { await postStory(couple.id, { author: me, authorUid: uid, mood, text }); await actions.rewardStory(); }, { ok: 'Diary-la save aachu 📖', xp: 5 });
     if (ok) setText('');
   }
 
   return (
     <div className="screen">
-      <PageHeader title="Stories" subtitle="Your shared diary. Stays forever." />
+      <PageHeader title="Diary" subtitle="Your shared diary. Stays forever." onBack={onBack} />
       <Glass className="card" delay={0.04}>
         <form className="stack" onSubmit={post}>
           <div className="chips-scroll">
             {MOODS.map((m) => <button type="button" key={m} className={`chip ${mood === m ? 'active' : ''}`} onClick={() => setMood(m)}>{m}</button>)}
           </div>
-          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="What happened today?" aria-label="Story" required />
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} placeholder="What happened today?" aria-label="Diary page" required />
           <Button type="submit" disabled={!text.trim()}><Send size={16} /> Post · +5 XP</Button>
         </form>
       </Glass>
-      {stories === null ? <p className="muted center">Loading…</p> : stories.length === 0 ? <EmptyState emoji="📖" title="No stories yet" text="Write the first page of your diary." /> : (
+      {stories === null ? <p className="muted center">Loading…</p> : stories.length === 0 ? <EmptyState emoji="📖" title="Diary kaaliya irukku" text="Write the first page of your diary." /> : (
         <div className="stack">
           {stories.map((s, i) => (
             <Glass key={s.id} className="card story" delay={Math.min(i, 8) * 0.04}>
@@ -51,7 +51,7 @@ export default function Stories() {
                     return <button key={r} className={who.includes(me) ? 'on' : ''} onClick={() => run(() => toggleReaction(couple.id, s, r, me))} aria-label={`React ${r}`}>{r}{who.length ? <b>{who.length}</b> : null}</button>;
                   })}
                 </div>
-                {s.author === me ? <button className="icon-btn danger" aria-label="Delete story" onClick={() => { if (window.confirm('Delete this story?')) run(() => deleteStory(couple.id, s.id), { ok: 'Story deleted' }); }}><Trash2 size={15} /></button> : null}
+                {s.author === me ? <button className="icon-btn danger" aria-label="Delete page" onClick={() => { if (window.confirm('Delete this page?')) run(() => deleteStory(couple.id, s.id), { ok: 'Deleted' }); }}><Trash2 size={15} /></button> : null}
               </div>
             </Glass>
           ))}

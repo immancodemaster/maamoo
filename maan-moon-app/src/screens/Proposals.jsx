@@ -48,10 +48,10 @@ export default function Proposals() {
   );
 }
 
-export function ComposeProposal({ onDone }) {
+export function ComposeProposal({ onDone, initial }) {
   const { couple, me, partner, actions, toast } = useMaamoo();
   const run = useRunner();
-  const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor' });
+  const [form, setForm] = useState({ crimeName: '', rule: '', punishment: '', punishmentType: 'online', severity: 'minor', ...initial });
   const [aiBusy, setAiBusy] = useState(false);
   const [aiMode, setAiMode] = useState('funny');
   const [more, setMore] = useState(false);

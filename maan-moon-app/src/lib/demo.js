@@ -12,7 +12,7 @@ export const DEMO_BOT_UID = 'maamoo-demo-bot';
 export const BOT = 'partnerB';
 
 // Parts of the app that need a real room on the server (or the AI) stay locked in the demo.
-export const DEMO_LOCKED = new Set(['movies', 'stories', 'snaps', 'jar', 'naatamai', 'friends', 'settings']);
+export const DEMO_LOCKED = new Set(['movies', 'stories', 'snaps', 'jar', 'naatamai', 'friends', 'settings', 'chat', 'profile']);
 
 const key = (uid) => `maamoo_demo_${uid}`;
 

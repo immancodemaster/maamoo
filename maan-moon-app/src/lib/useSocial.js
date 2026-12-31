@@ -33,7 +33,7 @@ export function useSocial({ uid, couple, partner, friendships, off }) {
       .map(([ref, other, name]) => ({ uid: other, name, kind: 'friend', ref, members: [uid, other], chatId: chatIdFor('friend', ref) }));
     const mine = partnerUid ? [{ uid: partnerUid, name: partnerName, kind: 'couple', ref: couple.id, members: [couple.slots.partnerA, couple.slots.partnerB], chatId: chatIdFor('couple', couple.id) }] : [];
     return [...mine, ...friends];
-  }, [off, friendKey, partnerUid, partnerName, uid, couple.id, couple.slots?.partnerA, couple.slots?.partnerB]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [off, friendKey, partnerUid, partnerName, uid, couple.id, couple.slots?.partnerA, couple.slots?.partnerB]);  
 
   const watchKey = people.map((p) => `${p.kind}:${p.uid}:${p.chatId}`).join(',');
   useEffect(() => {

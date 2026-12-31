@@ -43,7 +43,7 @@ export function startPush(uid, onOpen) {
       updateDoc(doc(db, 'users', uid), { pushTokens: arrayUnion(value) }).catch((e) => console.warn('push token', e));
     });
     await listen('registrationError', (e) => console.warn('push', e));
-    await listen('pushNotificationActionPerformed', ({ notification }) => onOpen(notification?.data?.type));
+    await listen('pushNotificationActionPerformed', ({ notification }) => onOpen(notification?.data?.type, notification?.data));
     if (!off && (await Push.checkPermissions()).receive === 'granted') await register(Push);
   })().catch((e) => console.warn('push', e));
   return () => { off = true; handles.forEach((h) => h.remove()); };
