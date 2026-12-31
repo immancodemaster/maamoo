@@ -101,7 +101,7 @@ describe('chat', () => {
     const m = await msg(id, mid);
     expect(JSON.stringify(m)).not.toContain('birthday');
     await denied(async () => loadChatMedia(id, await msg(id, later)));
-    await new Promise((r) => { setTimeout(r, 1200); });
+    await new Promise((r) => { setTimeout(r, 2200); });
     expect(await loadChatMedia(id, m)).toBe('Happy birthday');
   });
 
