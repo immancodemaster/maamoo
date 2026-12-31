@@ -26,7 +26,7 @@ export default function ReportSheet({ person, onClose, onBlocked }) {
       <Field label="What happened?" hint="optional"><textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       {person.messages?.length ? <p className="muted small">Messages sent with this report: {person.messages.length}.</p> : null}
       <label className="check"><input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} /><span>Block them too</span></label>
-      <p className="muted tiny">If you feel unsafe, call 112 (emergency), 181 (women helpline) or 1930 (cyber crime).</p>
+      <p className="muted tiny">If you feel unsafe, call 112 (emergency), 181 (women helpline), 1098 (children) or 1930 (cyber crime).</p>
       <Button variant="danger" disabled={!reason || busy} onClick={send}>{busy ? 'Sending…' : 'Send report'}</Button>
     </Sheet>
   );

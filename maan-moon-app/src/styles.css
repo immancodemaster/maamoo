@@ -603,3 +603,5 @@ a.btn { text-decoration: none; }
 .step-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .step-grid figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .step-grid video { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 16px; background: #000; }
+.born-row { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 8px; }
+.born-row select { padding-inline: 8px; }

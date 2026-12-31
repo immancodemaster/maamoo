@@ -115,6 +115,7 @@ export function watchBlocks(uid, onData) {
 }
 
 export const REPORT_REASONS = [
+  { value: 'child', label: 'A child is in danger' },
   { value: 'harass', label: 'Trouble or harassment' },
   { value: 'sexual', label: 'Bad photo or message' },
   { value: 'fake', label: 'Fake account' },

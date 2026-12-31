@@ -31,6 +31,8 @@ import { TURN_GAMES } from './lib/games.js';
 import { AppLockGate } from './ui/AppLock.jsx';
 import Together from './screens/Together.jsx';
 import Veedu from './screens/Veedu.jsx';
+import AgeGate from './screens/AgeGate.jsx';
+import { ADULT, ageAnswer, saveAge } from './lib/age.js';
 import Gang from './screens/Gang.jsx';
 import { watchGangs } from './lib/gangs.js';
 import Recap from './screens/Recap.jsx';
@@ -65,6 +67,12 @@ export default function App() {
   useEffect(() => watchAuth((user) => { setAuthUser(user); if (!user) { setUserDoc(undefined); setCouple(undefined); } }), []);
   useEffect(() => (authUser ? watchUserDoc(authUser.uid, setUserDoc) : undefined), [authUser]);
   useEffect(() => { if (authUser) clearDemo(GUEST); }, [authUser]); // the try-out room is over once there is an account
+  // The age question comes once per account. An answer given before the account had a document is saved here.
+  const [ageOk, setAgeOk] = useState(null);
+  const answered = authUser ? ageOk === authUser.uid || ageAnswer(authUser.uid) === ADULT : false;
+  const needsAge = Boolean(authUser) && userDoc?.age !== ADULT && !answered;
+  const saveAnswer = Boolean(answered && userDoc?.nickname && userDoc.age !== ADULT);
+  useEffect(() => { if (saveAnswer) saveAge(authUser.uid).catch(() => {}); }, [saveAnswer, authUser]);
   const coupleId = userDoc?.coupleId || null;
   const hasUserDoc = Boolean(userDoc);
   useEffect(() => {
@@ -94,6 +102,7 @@ export default function App() {
   // "Login illaama try pannu": the demo room without an account, only on this phone.
   if (!authUser && demo.couple) return shell(<Room key="guest" couple={demo.couple} base={{ ...ctxBase, authUser: { uid: GUEST } }} demo={demo} />);
   if (!authUser) return shell(<MaamooContext.Provider value={ctxBase}><AuthScreen /></MaamooContext.Provider>);
+  if (needsAge) return userDoc?.coupleId && couple === undefined ? shell(<Splash />) : shell(<MaamooContext.Provider value={ctxBase}><AgeGate key={authUser.uid} couple={userDoc?.coupleId ? couple : null} onPass={() => setAgeOk(authUser.uid)} /></MaamooContext.Provider>);
   if (!userDoc?.nickname) return shell(<MaamooContext.Provider value={ctxBase}><ProfileSetup /></MaamooContext.Provider>);
   if (userDoc.coupleId && couple === undefined) return shell(<Splash text="Opening your room…" />);
   if (demo.couple && !paired) return shell(<Room key="demo" couple={demo.couple} base={ctxBase} demo={demo} />);

@@ -75,7 +75,7 @@ export function AuthScreen() {
         {googleReady && mode !== 'reset' ? (
           <>
             <Button variant="ghost" disabled={busy} onClick={withGoogle}><GoogleMark /> Continue with Google</Button>
-            <p className="muted tiny center">By using Google you confirm you are 18+ and agree to the <a href={import.meta.env.VITE_PRIVACY_URL || '/privacy.html'} target="_blank" rel="noreferrer">privacy policy</a>.</p>
+            <p className="muted tiny center">By using Google you agree to the <a href={import.meta.env.VITE_PRIVACY_URL || '/privacy.html'} target="_blank" rel="noreferrer">privacy policy</a>.</p>
             <p className="or-line muted small"><span>or use email</span></p>
           </>
         ) : null}
@@ -89,7 +89,7 @@ export function AuthScreen() {
           {mode === 'signup' ? (
             <label className="check">
               <input type="checkbox" name="agree" />
-              <span>I am 18+ and agree to the <a href={import.meta.env.VITE_PRIVACY_URL || "/privacy.html"} target="_blank" rel="noreferrer">privacy policy</a>.</span>
+              <span>I agree to the <a href={import.meta.env.VITE_PRIVACY_URL || "/privacy.html"} target="_blank" rel="noreferrer">privacy policy</a>.</span>
             </label>
           ) : null}
           {error ? <p className="error">{error}</p> : null}

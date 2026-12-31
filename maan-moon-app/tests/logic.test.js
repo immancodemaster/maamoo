@@ -91,3 +91,11 @@ describe('snaps: daily dare, moon streak, night drop', () => {
     expect(new Date(nextNightDrop(late)).getDate()).toBe(18);
   });
 });
+
+describe('age', () => {
+  it('counts whole years and refuses dates that do not exist', async () => {
+    const { ageOn } = await import('../src/lib/age.js');
+    const now = new Date(2026, 11, 31);
+    expect([ageOn(2008, 12, 31, now), ageOn(2009, 1, 1, now), ageOn(2008, 2, 29, now), ageOn(2009, 2, 29, now), ageOn(2027, 1, 1, now), ageOn(2000, 4, 31, now)]).toEqual([18, 17, 18, null, null, null]);
+  });
+});

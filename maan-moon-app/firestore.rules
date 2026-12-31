@@ -342,7 +342,7 @@ service cloud.firestore {
         && rid == request.auth.uid + '_' + request.resource.data.about + '_' + string(request.time.toMillis() / 86400000)
         && request.resource.data.name is string && request.resource.data.name.size() <= 24
         && request.resource.data.where in ['friends', 'chat', 'story', 'gang']
-        && request.resource.data.reason in ['harass', 'sexual', 'fake', 'threat', 'other']
+        && request.resource.data.reason in ['child', 'harass', 'sexual', 'fake', 'threat', 'other']
         && request.resource.data.note is string && request.resource.data.note.size() <= 500
         && request.resource.data.get('messages', []) is list
         && request.resource.data.get('messages', []).size() <= 5
