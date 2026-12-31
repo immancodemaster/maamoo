@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Camera, Check, SlidersHorizontal } from 'lucide-react';
+import { Check, MapPinned, SlidersHorizontal } from 'lucide-react';
 import { localDay, nameOf, weekOf } from '../lib/couple.js';
 import { DECK_BUDGETS, DECK_PLACES, deckState } from '../lib/dateDeck.js';
+import { openQuest } from '../lib/quest.js';
+import { planLabel } from './DateQuest.jsx';
 import { packFor } from '../lib/questionPacks.js';
 import { Button, Pill, Segmented, useMaamoo, useRunner } from '../ui/kit.jsx';
 
@@ -10,7 +12,13 @@ export default function DateDeck({ useLocalized, chatStyle }) {
   const { couple, me, partner, actions, go } = useMaamoo();
   const run = useRunner();
   const [filters, setFilters] = useState(false);
-  const { cards, picks, chosen, settings, done } = deckState(couple, weekOf(localDay()), packFor(couple));
+  const deck = deckState(couple, weekOf(localDay()), packFor(couple));
+  // A quest from last week stays here until it is finished or stopped.
+  const quest = openQuest(couple);
+  const old = quest && quest.week !== weekOf(localDay());
+  const { cards, picks, settings } = deck;
+  const chosen = old ? quest.card : deck.chosen;
+  const done = old ? { partnerA: false, partnerB: false } : deck.done;
   const name = nameOf(couple, partner);
   const started = Boolean(picks[me] || picks[partner]);
   const status = done[me] && done[partner] ? 'Mudichaachu 🎉'
@@ -35,11 +43,11 @@ export default function DateDeck({ useLocalized, chatStyle }) {
       {chosen ? (
         <>
           <CardText card={chosen} useLocalized={useLocalized} chatStyle={chatStyle} />
-          {!done[me] ? (
-            <Button variant="ghost" onClick={() => run(() => actions.markDateDone(), { ok: done[partner] ? 'Mudichaachu! 🎉' : 'Marked done ✅', xp: done[partner] ? 15 : undefined, celebrate: done[partner] })}><Check size={16} /> Pannitom</Button>
-          ) : null}
-          {done[me] && !couple.demo ? (
-            <button type="button" className="link" onClick={() => go('snaps')}><Camera size={15} /> Snap podunga, rendu perum ❤️ panna Keep jar-la irukkum</button>
+          {done.partnerA && done.partnerB ? <Button variant="ghost" onClick={() => go('passport')}>🛂 Namma Passport</Button> : (
+            <Button onClick={() => go('quest')}><MapPinned size={16} /> {quest?.step ? 'Quest thodaru' : quest?.plan ? `Date Quest · ${planLabel(quest.plan)}` : 'Date Quest open pannu'}</Button>
+          )}
+          {!done[me] && !quest?.step && !old ? (
+            <button type="button" className="link" onClick={() => run(() => actions.markDateDone(), { ok: done[partner] ? 'Mudichaachu! 🎉' : 'Marked done ✅', xp: done[partner] ? 15 : undefined, celebrate: done[partner] })}><Check size={16} /> Quest illaama mudichitom</button>
           ) : null}
         </>
       ) : (

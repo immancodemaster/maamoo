@@ -7,6 +7,7 @@ import { createCouple, deleteMyAccount, importLegacyRoom, joinWithCode, logIn, s
 import { makeActions, normalizeCouple } from '../src/lib/couple.js';
 import { postStory, toggleReaction } from '../src/lib/stories.js';
 import { begDelete, deleteSnap, heartSnap, loadMedia, postSnap } from '../src/lib/snaps.js';
+import { loadStampMedia, removeStampMedia, saveStampMedia } from '../src/lib/stamps.js';
 import { addNote, addVideo, answerMovie, askMovie, backToLibrary, deleteMovie, deleteNote, endMovie, saveVideo, saveViewer, sendPlay, setReady, suggestTime, syncClock, watchAt, watchNow } from '../src/lib/movies.js';
 import { removeVideo, startUpload, uploadOf, videoUrl } from '../src/lib/movieUpload.js';
 import { finishHeaders, startResumable } from '../src/lib/nativeUpload.js';
@@ -195,6 +196,25 @@ describe('maamOo flow', () => {
     await as(B);
     await denied(() => getDoc(doc(db, 'friendships', fid)));
     await denied(() => getDoc(doc(db, 'publicProfiles', a.uid)));
+  });
+
+  it('passport media: members only, you add only your own, either can delete', async () => {
+    const pic = 'data:image/jpeg;base64,AAAA';
+    const b = await as(B);
+    await denied(() => saveStampMedia(coupleId, 'q1', 'partnerA', b.uid, 'photo', pic));
+    await denied(() => saveStampMedia(coupleId, 'q1', 'partnerB', b.uid, 'video', pic));
+    await denied(() => setDoc(doc(db, 'couples', coupleId, 'stamps', 'other'), { questId: 'q1', author: 'partnerB', authorUid: b.uid, kind: 'photo', data: pic, createdAt: Date.now() }));
+    await saveStampMedia(coupleId, 'q1', 'partnerB', b.uid, 'photo', pic);
+    await saveStampMedia(coupleId, 'q1', 'partnerB', b.uid, 'voice', 'data:audio/webm;base64,AAAA');
+    await as(C);
+    await denied(() => loadStampMedia(coupleId, 'q1', 'partnerB'));
+    await denied(() => removeStampMedia(coupleId, 'q1', 'partnerB'));
+    const a = await as(A);
+    expect((await loadStampMedia(coupleId, 'q1', 'partnerB')).kind).toBe('voice');
+    await denied(() => updateDoc(doc(db, 'couples', coupleId, 'stamps', 'q1_partnerB'), { data: 'x' }));
+    await removeStampMedia(coupleId, 'q1', 'partnerB');
+    expect(await loadStampMedia(coupleId, 'q1', 'partnerB')).toBe(null);
+    await saveStampMedia(coupleId, 'q2', 'partnerA', a.uid, 'photo', pic); // left for the room deletion below
   });
 
   it('snaps: post, night drop lock, 2 sec reply, paatu voice, both hearts = keep jar', async () => {

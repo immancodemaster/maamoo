@@ -10,7 +10,7 @@ import { LimitsCard } from './Limits.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 // Where a notification leads when tapped.
-const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home' };
+const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest' };
 
 export function Notifications({ onBack }) {
   const { couple, me, actions, go } = useMaamoo();

@@ -1,4 +1,4 @@
-import { Bell, BookOpen, Camera, ChevronRight, Clapperboard, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
+import { BadgeCheck, Bell, BookOpen, Camera, ChevronRight, Clapperboard, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
 import { levelInfo, LEVEL_TITLES, nameOf, XP_PER_LEVEL } from '../lib/couple.js';
 import { needsMyAnswer } from '../lib/movies.js';
 import { Glass, PageHeader, Pill, useMaamoo, XPBar } from '../ui/kit.jsx';
@@ -16,6 +16,7 @@ export default function More() {
     { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, just you two', icon: Moon, tone: 'mint', badge: count('asel') }
   ];
   const rows = [
+    { id: 'passport', label: 'Namma Passport', sub: `${couple.passport.length} date stamp${couple.passport.length === 1 ? '' : 's'}`, icon: BadgeCheck },
     { id: 'friends', label: 'Friends gang', sub: 'Add friends, compare levels, poke', icon: Users, badge: gangNews },
     { id: 'notifications', label: 'Notifications', sub: `${unread.length} unread`, icon: Bell, badge: unread.length },
     { id: 'settings', label: 'Settings', sub: 'Profile, relationship, love note', icon: Cog }

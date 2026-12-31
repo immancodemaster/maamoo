@@ -8,6 +8,7 @@ rules_version = '2';
 // - couples/{id}/snaps     : 24h snap metadata; members only; you can only add your own heart
 // - couples/{id}/snapMedia : the photo/video itself; unreadable before a night drop's 10 PM
 //                            and after 24h unless both partners kept it
+// - couples/{id}/stamps    : Date Quest photos and voice clips; members only, you add only your own
 // - couples/{id}/movies    : Movie Night invites + shared play state; members only. No media in here.
 //                            notes = comments/reactions (your own only), viewers = your own status
 // - invites/{code}         : anyone signed in can GET a single code (not list); only room members create/delete
@@ -145,6 +146,21 @@ service cloud.firestore {
           && (resource.data.authorUid != request.auth.uid
             || (resource.data.kept != true && nowMs() >= resource.data.expiresAt)
             || coupleData(coupleId).get('closing', false) == true);
+      }
+
+      // ---------- Passport: one photo or voice clip per person per Date Quest ----------
+      match /stamps/{stampId} {
+        allow read, delete: if isMember(coupleId);
+        allow create, update: if isMember(coupleId)
+          && request.resource.data.keys().hasOnly(['questId', 'author', 'authorUid', 'kind', 'data', 'createdAt'])
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.author == mySlot()
+          && request.resource.data.questId is string
+          && stampId == request.resource.data.questId + '_' + mySlot()
+          && request.resource.data.kind in ['photo', 'voice']
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000
+          && request.resource.data.createdAt is int;
       }
 
       // ---------- movie night ----------
