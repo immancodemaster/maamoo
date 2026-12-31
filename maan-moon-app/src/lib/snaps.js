@@ -6,8 +6,9 @@
 // Security rules refuse to hand out the media after it expires (unless both kept it)
 // and before a night drop's unlock time. Expired docs are deleted by whichever
 // partner opens Snaps next; a Firestore TTL policy on `expireAt` can do it too.
-import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, limit, onSnapshot, orderBy, query, Timestamp, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { readUnlocked } from './freshRead.js';
 import { createId, localDay } from './couple.js';
 
 export const DAY_MS = 86400000;
@@ -199,9 +200,9 @@ export function watchJar(coupleId, callback) {
 }
 
 const mediaCache = new Map();
-export async function loadMedia(coupleId, snapId) {
+export async function loadMedia(coupleId, snapId, unlockAt = null) {
   if (mediaCache.has(snapId)) return mediaCache.get(snapId);
-  const snap = await getDoc(doc(db, 'couples', coupleId, 'snapMedia', snapId));
+  const snap = await readUnlocked(doc(db, 'couples', coupleId, 'snapMedia', snapId), unlockAt);
   const data = snap.exists() ? snap.data().data : null;
   if (data) {
     mediaCache.set(snapId, data);

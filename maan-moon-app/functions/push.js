@@ -3,11 +3,7 @@ const SLOTS = ['partnerA', 'partnerB'];
 const MAX_PER_CHANGE = 3;
 const DEAD = 'messaging/registration-token-not-registered';
 
-<<<<<<< HEAD
 export const cut = (text, max) => { const s = String(text || ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
-=======
-const cut = (text, max) => { const s = String(text || ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
->>>>>>> ca13511d47470d0afc0fd53fac9ef33e5fd3cbbe
 
 export function pushesFor(before, after) {
   const seen = new Set((before?.notifications || []).map((n) => n.id));
@@ -21,11 +17,7 @@ export function messageFor(push, tokens) {
   return {
     tokens,
     notification: { title: push.title, body: push.body },
-<<<<<<< HEAD
     data: { type: push.type, ...(push.data || {}) },
-=======
-    data: { type: push.type },
->>>>>>> ca13511d47470d0afc0fd53fac9ef33e5fd3cbbe
     android: {
       priority: 'high',
       // Same tag = replaced, not stacked: a repeated delivery never shows twice, and a long panchayat stays one line.
@@ -34,7 +26,6 @@ export function messageFor(push, tokens) {
   };
 }
 
-<<<<<<< HEAD
 // One notification to one person's phones; phones that no longer have the app are forgotten.
 export async function sendTo(push, tokens, io) {
   const { responses } = await io.send(messageFor(push, tokens));
@@ -43,22 +34,13 @@ export async function sendTo(push, tokens, io) {
   return responses.filter((r) => r.success).length;
 }
 
-=======
->>>>>>> ca13511d47470d0afc0fd53fac9ef33e5fd3cbbe
 // io: { tokensOf(uid), send(message), forget(uid, tokens) }
 export async function sendPushes(before, after, io) {
   let sent = 0;
   for (const push of pushesFor(before, after)) {
     const tokens = await io.tokensOf(push.uid);
     if (!tokens.length) continue;
-<<<<<<< HEAD
     sent += await sendTo(push, tokens, io);
-=======
-    const { responses } = await io.send(messageFor(push, tokens));
-    sent += responses.filter((r) => r.success).length;
-    const dead = tokens.filter((_, i) => responses[i].error?.code === DEAD);
-    if (dead.length) await io.forget(push.uid, dead);
->>>>>>> ca13511d47470d0afc0fd53fac9ef33e5fd3cbbe
   }
   return sent;
 }

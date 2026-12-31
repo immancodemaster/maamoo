@@ -13,7 +13,7 @@ import { Avatar, Button, EmptyState, Glass, PageHeader, Pill, Sheet, timeAgo, us
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 // Re-render every `ms` so countdowns and locks update on their own.
-function useNow(ms = 1000) {
+export function useNow(ms = 1000) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), ms); return () => window.clearInterval(id); }, [ms]);
   return now;
@@ -21,7 +21,7 @@ function useNow(ms = 1000) {
 
 // Android: FLAG_SECURE blocks screenshots and screen recording.
 // Web: can't block screenshots, so media blurs whenever the tab/window isn't in front, and on Print Screen.
-function useSecureScreen() {
+export function useSecureScreen() {
   const [hidden, setHidden] = useState(false);
   useEffect(() => { secureOn(); return () => { secureOff(); }; }, []);
   useEffect(() => {
@@ -153,9 +153,9 @@ function SnapMedia({ snap, now, sound = false, thumb = false }) {
   useEffect(() => {
     if (locked) return undefined;
     let live = true;
-    loadMedia(couple.id, snap.id).then((d) => { if (live) setData(d); }).catch(() => { if (live) setErr(true); });
+    loadMedia(couple.id, snap.id, snap.unlockAt).then((d) => { if (live) setData(d); }).catch(() => { if (live) setErr(true); });
     return () => { live = false; };
-  }, [couple.id, snap.id, locked]);
+  }, [couple.id, snap.id, snap.unlockAt, locked]);
 
   if (locked) return <div className="snap-locked"><Lock size={22} /><strong>Night drop</strong><span className="small">Opens at {clock(snap.unlockAt)} · {left(snap.unlockAt - now)}</span></div>;
   if (err) return <div className="snap-locked"><span className="small">Could not open</span></div>;
@@ -203,7 +203,8 @@ export function VoicePlayer({ src, compact = false }) {
 }
 
 // ---------- photo camera (in-app, so the photo is never mirrored by surprise) ----------
-export function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
+// `extra` shows under the photo before sending (caption, who gets it…).
+export function PhotoCamera({ open, onClose, onSend, title = 'Photo', extra = null, canSend = true }) {
   const ref = useRef(null);
   const galleryRef = useRef(null);
   const [stream, setStream] = useState(null);
@@ -258,10 +259,11 @@ export function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
       {shot ? (
         <>
           <p className="muted tiny center">This is how they will see it. Tap Flip if it looks mirrored.</p>
+          {extra}
           <div className="row">
             <Button variant="ghost" onClick={() => setShot(null)}>Retake</Button>
             <Button variant="ghost" disabled={working} onClick={flip} aria-label="Flip photo"><FlipHorizontal2 size={16} /> Flip</Button>
-            <Button className="grow" disabled={working} onClick={send}>{working ? 'Sending…' : 'Send'}</Button>
+            <Button className="grow" disabled={working || !canSend} onClick={send}>{working ? 'Sending…' : 'Send'}</Button>
           </div>
         </>
       ) : (

@@ -8,6 +8,7 @@ import {
   collection, deleteDoc, deleteField, doc, getDoc, getDocs, increment, limit, onSnapshot, orderBy, query, setDoc, updateDoc, where, writeBatch
 } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { readUnlocked } from './freshRead.js';
 import { createId } from './couple.js';
 
 export const MAX_TEXT = 2000;
@@ -181,7 +182,7 @@ const cache = new Map();
 export async function loadChatMedia(id, m) {
   const key = `${id}/${m.id}`;
   if (cache.has(key)) return cache.get(key);
-  const snap = await getDoc(mediaRef(id, m.id));
+  const snap = await readUnlocked(mediaRef(id, m.id), m.unlockAt);
   const data = snap.exists() ? snap.data().data : null;
   if (data && !m.once) {
     cache.set(key, data);
