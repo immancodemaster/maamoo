@@ -22,6 +22,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
 | Movie Night: upload-only (planner uploads a video, both watch in sync, download anytime; video stays until you delete the night) | ✅ Live on rebuild 2026-12-27; upload-only with Download / Live stream / Watch together on `feat/movie-upload-only` (2026-12-27; Watch together starts at its time even if one is late) — ⏳ needs Blaze + Cloud Storage on before merging; the deploy now also ships storage rules |
+| Date Quest + Passport | 🧪 On `feat/date-quest`, tested on emulators with two accounts, not live |
 | Question packs, Pudhu Date deck, "Idhu venaam" list | ✅ On `rebuild` since 2026-12-31, together with the UI fixes (`feat/ui-polish`) |
 | Play Console | ⏳ Not started |
 | Push notifications | ❌ Not started (v2.1) |
@@ -103,6 +104,14 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2026-12-31 — Date Quest + Passport (branch `feat/date-quest`, on top of `feat/simple-ui`)
+
+- Both pick the same date card, plan a day and time (the other says OK or changes it), then both tap ready within 30 minutes. Step 1: act out a word, the other phone has four options, then swap. Step 2: the date itself with a timer and one secret task each; optional photo or 3 sec voice. Step 3: guess the secret task, one line, place. Then a Passport stamp and 15 XP each, once.
+- `couple.quest` (one open quest, survives Sunday) and `couple.passport` (last 200 stamps), logic in `src/lib/quest.js`, screens in `src/screens/DateQuest.jsx`. Stop any time, no penalty. "Quest illaama mudichitom" keeps the old short way.
+- Photo and voice: `couples/{id}/stamps/{questId_slot}` (`src/lib/stamps.js`), new Firestore rules block, deleted with the room, privacy page updated. Photo button is hidden if either "Idhu venaam" list has photo.
+- Words, secret tasks and date cards now skip what is on either list. No location, nothing sent to AI.
+- Phone reminder 1 hour before and at the time (Android, needs a new APK, versionCode 7+). Untested: real phones.
 
 ### 2026-12-31 — Question packs, Pudhu Date deck, "Idhu venaam" (branch `feat/date-deck`, merged into `rebuild` with `feat/ui-polish`)
 Imman picked these three from the research list. No Firestore rule changes: everything is on the room doc (`qPack`, `deck`, `limits`, `weekly.<week>.cards/picks`).
