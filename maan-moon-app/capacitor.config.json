@@ -18,6 +18,7 @@
     },
     "PushNotifications": {
       "presentationOptions": []
+<<<<<<< HEAD
     },
     "SocialLogin": {
       "providers": {
@@ -26,6 +27,8 @@
         "apple": false,
         "twitter": false
       }
+=======
+>>>>>>> ca13511d47470d0afc0fd53fac9ef33e5fd3cbbe
     }
   }
 }

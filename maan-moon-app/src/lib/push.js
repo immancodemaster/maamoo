@@ -7,12 +7,14 @@ import { db } from './firebase.js';
 // VITE_PUSH must only be on in builds that have android/app/google-services.json: without it, registering crashes the app.
 export const pushAvailable = () => import.meta.env.VITE_PUSH === 'true' && Capacitor.getPlatform() === 'android';
 
-const load = () => import('@capacitor/push-notifications').then((m) => m.PushNotifications);
+// Gives the module, not the plugin: a promise that resolves to a Capacitor plugin never finishes.
+const load = () => import('@capacitor/push-notifications');
 let current = null; // { uid, token } saved for this phone
 
 export async function pushPermission() {
   if (!pushAvailable()) return 'unavailable';
-  return (await (await load()).checkPermissions()).receive; // 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale'
+  const { PushNotifications: Push } = await load();
+  return (await Push.checkPermissions()).receive; // 'granted' | 'denied' | 'prompt' | 'prompt-with-rationale'
 }
 
 async function register(Push) {
@@ -22,7 +24,7 @@ async function register(Push) {
 
 // Call only from a tap, so the phone's own popup makes sense.
 export async function askPush() {
-  const Push = await load();
+  const { PushNotifications: Push } = await load();
   const { receive } = await Push.requestPermissions();
   if (receive === 'granted') await register(Push);
   return receive;
@@ -34,7 +36,7 @@ export function startPush(uid, onOpen) {
   let off = false;
   const handles = [];
   (async () => {
-    const Push = await load();
+    const { PushNotifications: Push } = await load();
     const listen = async (name, fn) => { const h = await Push.addListener(name, fn); if (off) h.remove(); else handles.push(h); };
     await listen('registration', ({ value }) => {
       current = { uid, token: value };
@@ -56,5 +58,5 @@ export async function stopPush() {
   try {
     if (mine) await Promise.race([updateDoc(doc(db, 'users', mine.uid), { pushTokens: arrayRemove(mine.token) }), wait]);
   } catch (e) { console.warn('push stop', e); }
-  try { await (await load()).unregister(); } catch (e) { console.warn('push stop', e); }
+  try { await (await load()).PushNotifications.unregister(); } catch (e) { console.warn('push stop', e); }
 }
