@@ -1,21 +1,24 @@
-import { Bell, BookOpen, Camera, Clapperboard, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
+import { Bell, BookOpen, Camera, ChevronRight, Clapperboard, Gavel, HeartHandshake, MessageCircleHeart, Moon, Settings as Cog, ShoppingCart, Trophy, Users } from 'lucide-react';
 import { levelInfo, LEVEL_TITLES, nameOf, XP_PER_LEVEL } from '../lib/couple.js';
 import { needsMyAnswer } from '../lib/movies.js';
 import { Glass, PageHeader, Pill, useMaamoo, XPBar } from '../ui/kit.jsx';
 
 export default function More() {
-  const { couple, me, partner, go, unread, openTour, movies } = useMaamoo();
+  const { couple, me, partner, go, unread, openTour, movies, friendships = [], pokeSeen = 0, uid } = useMaamoo();
+  const gangNews = friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length;
   const count = (type) => unread.filter((n) => n.type === type).length;
   const items = [
     { id: 'snaps', label: 'Snaps', sub: 'Daily dare, moon streak, keep jar', icon: Camera, tone: 'rose', badge: count('snap') },
     { id: 'movies', label: 'Movie Night', sub: 'Watch together', icon: Clapperboard, tone: 'butter', badge: movies.filter((x) => needsMyAnswer(x, me)).length },
-    { id: 'punishments', label: 'Cases & thandanai', sub: 'Repeat cases, reviews, escape pass', icon: ShoppingCart, tone: 'rose', badge: count('crime') + count('punishment') + count('bonus') },
-    { id: 'pickup', label: 'Pick-up lines', sub: 'Make them blush, win escape passes', icon: MessageCircleHeart, tone: 'lilac', badge: count('pickup') },
+    { id: 'punishments', label: 'Thandanai', sub: 'Punishments, reviews, escape pass', icon: ShoppingCart, tone: 'lilac', badge: count('crime') + count('punishment') + count('bonus') },
+    { id: 'pickup', label: 'Pick-up lines', sub: 'Make them blush, win escape passes', icon: MessageCircleHeart, tone: '', badge: count('pickup') },
     { id: 'naatamai', label: 'Naatamai', sub: 'AI panchayat for fights', icon: Gavel, tone: 'butter', badge: count('naatamai') },
-    { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, PIN locked', icon: Moon, tone: 'mint', badge: count('asel') },
-    { id: 'friends', label: 'Friends gang', sub: 'Add friends, compare levels, poke', icon: Users, tone: 'lilac' },
-    { id: 'notifications', label: 'Notifications', sub: `${unread.length} unread`, icon: Bell, tone: '', badge: unread.length },
-    { id: 'settings', label: 'Settings', sub: 'Profile, relationship, love note', icon: Cog, tone: '' }
+    { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, just you two', icon: Moon, tone: 'mint', badge: count('asel') }
+  ];
+  const rows = [
+    { id: 'friends', label: 'Friends gang', sub: 'Add friends, compare levels, poke', icon: Users, badge: gangNews },
+    { id: 'notifications', label: 'Notifications', sub: `${unread.length} unread`, icon: Bell, badge: unread.length },
+    { id: 'settings', label: 'Settings', sub: 'Profile, relationship, love note', icon: Cog }
   ];
 
   return (
@@ -35,6 +38,18 @@ export default function More() {
         })}
       </div>
 
+      <Glass className="menu-list" delay={0.3}>
+        {rows.map((it) => {
+          const Icon = it.icon;
+          return (
+            <button key={it.id} className="menu-row" onClick={() => go(it.id)}>
+              <Icon size={20} /><span className="grow"><strong>{it.label}</strong><span className="muted small">{it.sub}</span></span>
+              {it.badge ? <b className="seg-badge">{it.badge}</b> : null}<ChevronRight size={18} className="muted" />
+            </button>
+          );
+        })}
+      </Glass>
+
       <Glass className="card" delay={0.35}>
         <h2 className="section-title"><Trophy size={18} /> Our leaderboard</h2>
         {[me, partner].map((slot) => {
@@ -47,7 +62,7 @@ export default function More() {
             </div>
           );
         })}
-        <p className="muted tiny">Best streak: {couple.stats.streak?.best || couple.stats.streak?.count || 0} days · {XP_PER_LEVEL} XP per level · {LEVEL_TITLES.length} titles to unlock</p>
+        <p className="muted tiny">Best streak: {couple.stats.streak?.best || couple.stats.streak?.count || 0} day{(couple.stats.streak?.best || couple.stats.streak?.count) === 1 ? '' : 's'} · {XP_PER_LEVEL} XP per level · {LEVEL_TITLES.length} titles to unlock</p>
       </Glass>
 
       <div className="row">

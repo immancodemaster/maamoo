@@ -3,14 +3,15 @@ import { Edit3, Plus, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { GameChooser, GamePlayer } from './Games.jsx';
+import { getGameMeta } from '../lib/games.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 const STATUS = {
   pending: { label: 'Waiting', tone: 'butter' },
   game: { label: 'Game on', tone: 'lilac' },
-  receiver_won: { label: 'Receiver won', tone: 'mint' },
-  accepted: { label: 'Accepted', tone: 'rose' },
+  receiver_won: { label: 'Receiver won', tone: 'rose' },
+  accepted: { label: 'Accepted', tone: 'mint' },
   denied: { label: 'Denied', tone: '' }
 };
 
@@ -111,6 +112,8 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
   const isReceiver = p.proposedFor === me;
   const st = STATUS[p.status] || STATUS.pending;
   const players = [p.proposedBy, p.proposedFor];
+  // A settled case shows its game as one line, unless it only just finished.
+  const closed = ['accepted', 'denied'].includes(p.status) && Date.now() - (p.game?.finishedAt || 0) > 10 * 60000;
 
   return (
     <Glass className="card" delay={delay}>
@@ -122,7 +125,9 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
       {p.rule ? <p className="muted">{p.rule}</p> : null}
       <div className="punish"><span>⚖️</span><strong>{p.punishment}</strong><Pill>{p.punishmentType === 'offline' ? 'when we meet' : 'online'}</Pill></div>
 
-      {p.game && (p.status === 'game' || p.game.finished) ? (
+      {closed && p.game?.finished ? (
+        <p className="small muted">{getGameMeta(p.game.type).emoji} {p.game.winner ? `${p.game.winner === me ? 'You' : nameOf(couple, p.game.winner)} won ${p.game.title}` : `${p.game.title}: draw`}</p>
+      ) : p.game && (p.status === 'game' || p.game.finished) ? (
         <GamePlayer game={p.game} players={players} onMove={(mv) => run(() => actions.playProposalMove(p.id, mv), { ok: null })} onReplay={() => run(() => actions.replayProposalGame(p.id))} />
       ) : null}
 

@@ -8,8 +8,11 @@ import { RelationPicker, ThemePicker } from './Auth.jsx';
 import { CHAT_STYLES, guessChatStyle, labelOf } from '../lib/chatStyles.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
+// Where a notification leads when tapped.
+const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home' };
+
 export function Notifications({ onBack }) {
-  const { couple, me, actions } = useMaamoo();
+  const { couple, me, actions, go } = useMaamoo();
   const run = useRunner();
   const list = couple.notifications.filter((n) => n.target === 'both' || n.target === me);
   const unread = list.filter((n) => !n.readBy?.includes(me)).length;
@@ -21,9 +24,11 @@ export function Notifications({ onBack }) {
           <ul className="notif-list">
             {list.map((n) => (
               <li key={n.id} className={n.readBy?.includes(me) ? '' : 'unread'}>
-                <Bell size={16} />
-                <div className="grow"><strong>{n.title}</strong><p className="muted small">{n.message}</p></div>
-                <span className="muted tiny">{timeAgo(n.createdAt)}</span>
+                <button className="notif-btn" onClick={() => go(OPENS[n.type] || 'home')}>
+                  <Bell size={16} />
+                  <span className="grow"><strong>{n.title}</strong><span className="muted small">{n.message}</span></span>
+                  <span className="muted tiny">{timeAgo(n.createdAt)}</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -107,25 +112,32 @@ export function Settings({ onBack }) {
         <Button onClick={() => run(() => actions.writeLoveNote(note), { ok: 'Note hidden 💌' })} disabled={!note.trim()}>Save note</Button>
       </Glass>
 
-      <Glass className="card" delay={0.12}>
-        <h2 className="section-title"><Download size={18} /> Import from old maamOo</h2>
-        <p className="row tight small muted">From the first version <InfoTip title="Import">If you used the first version (room ID like maamoo_001), bring your stories, rules, dreams and bonus here. Do it only once.</InfoTip></p>
-        <div className="row">
-          <input className="grow" value={legacyId} onChange={(e) => setLegacyId(e.target.value)} placeholder="Old room ID" aria-label="Old room ID" />
-          <Button variant="ghost" disabled={!legacyId.trim() || busy || couple.importedFrom} onClick={async () => {
-            setBusy(true);
-            await run(async () => { const r = await importLegacyRoom(legacyId, couple, uid); toast(`Imported ${r.stories} stories & ${r.proposals} proposals`); }, { celebrate: true });
-            setBusy(false);
-          }}>{couple.importedFrom ? 'Imported ✓' : 'Import'}</Button>
-        </div>
-      </Glass>
+      {couple.importedFrom ? null : (
+        <Glass className="card" delay={0.12}>
+          <h2 className="section-title"><Download size={18} /> Import from old maamOo</h2>
+          <p className="row tight small muted">From the first version <InfoTip title="Import">If you used the first version (room ID like maamoo_001), bring your stories, rules, dreams and bonus here. Do it only once.</InfoTip></p>
+          <div className="row">
+            <input className="grow" value={legacyId} onChange={(e) => setLegacyId(e.target.value)} placeholder="Old room ID" aria-label="Old room ID" />
+            <Button variant="ghost" disabled={!legacyId.trim() || busy} onClick={async () => {
+              setBusy(true);
+              await run(async () => { const r = await importLegacyRoom(legacyId, couple, uid); toast(`Imported ${r.stories} stories & ${r.proposals} proposals`); }, { celebrate: true });
+              setBusy(false);
+            }}>Import</Button>
+          </div>
+        </Glass>
+      )}
 
       <Glass className="card" delay={0.16}>
         <h2 className="section-title">Account</h2>
         <p className="muted small">Signed in as {authUser?.email} · room since {new Date(couple.createdAt).toLocaleDateString()}</p>
         <Button variant="ghost" onClick={logOut}><LogOut size={16} /> Logout</Button>
+      </Glass>
+
+      <Glass className="card" delay={0.2}>
+        <h2 className="section-title">Leave maamOo</h2>
+        <p className="muted small">Both of these delete things for good. We ask once more before deleting.</p>
         <Button variant="danger-ghost" onClick={() => setDanger('unpair')}><UserX size={16} /> Unpair & delete our room</Button>
-        <Button variant="danger" onClick={() => setDanger('delete')}><Trash2 size={16} /> Delete my account</Button>
+        <Button variant="danger-ghost" onClick={() => setDanger('delete')}><Trash2 size={16} /> Delete my account</Button>
       </Glass>
       <p className="muted tiny center">maamOo v{import.meta.env.VITE_APP_VERSION || '2.0.0'} · made with too much cringe</p>
 

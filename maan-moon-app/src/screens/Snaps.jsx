@@ -457,13 +457,13 @@ function VideoCamera({ open, onClose, onSend, title = '2 sec video' }) {
 
 // ---------- the Snaps page ----------
 export default function Snaps({ onBack }) {
-  const { couple, me, partner, uid, actions, go } = useMaamoo();
+  const { couple, me, partner, uid, actions, go, intent } = useMaamoo();
   const run = useRunner();
   const now = useNow(1000);
   const [snaps, setSnaps] = useState(null);
   const [nightDrop, setNightDrop] = useState(false);
-  const [camFor, setCamFor] = useState(null); // { replyTo?, dare? }
-  const [photoFor, setPhotoFor] = useState(null); // { dare? }
+  const [camFor, setCamFor] = useState(intent === 'video' ? { dare: true } : null); // { replyTo?, dare? }
+  const [photoFor, setPhotoFor] = useState(intent === 'photo' ? { dare: true } : null); // { dare? }
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [reveal, setReveal] = useState(null); // { id, data, filter } after a photo gets its surprise filter
   const cleaned = useRef(false);

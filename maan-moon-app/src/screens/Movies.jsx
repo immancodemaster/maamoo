@@ -94,11 +94,12 @@ function VideoCard({ movie, onPlan }) {
   const { couple, me, actions, openMovie } = useMaamoo();
   const run = useRunner();
   const [url, setUrl] = useState(null);
+  const [failed, setFailed] = useState(false);
   const ready = Boolean(movie.video);
   useEffect(() => {
     if (!ready) return undefined;
     let off = false;
-    videoUrl(couple.id, movie.id).then((u) => { if (!off) setUrl(u); }).catch(() => {});
+    videoUrl(couple.id, movie.id).then((u) => { if (!off) setUrl(u); }).catch(() => { if (!off) setFailed(true); });
     return () => { off = true; };
   }, [ready, couple.id, movie.id]);
 
@@ -114,10 +115,13 @@ function VideoCard({ movie, onPlan }) {
     <Glass className="card">
       <div className="row between"><h3>{movie.title}</h3><IconButton label={`Delete ${movie.title}`} className="danger" onClick={remove}><Trash2 size={16} /></IconButton></div>
       {!ready ? <UploadBox movie={movie} /> : (
-        <div className="row wrap">
+        <div className="stack">
+          {failed ? <p className="error small">This video can't be opened right now. Check your internet, or try again later.</p> : null}
+          <Button disabled={failed} onClick={live}><Radio size={16} /> Live stream</Button>
+          <div className="row">
+          <Button variant="dark" className="grow" disabled={failed} onClick={() => onPlan(movie)}><Users size={16} /> Watch together</Button>
           {url ? <a className="btn btn-ghost grow" href={url} download target="_blank" rel="noreferrer"><Download size={16} /> Download</a> : <Button variant="ghost" className="grow" disabled><Download size={16} /> Download</Button>}
-          <Button className="grow" onClick={live}><Radio size={16} /> Live stream</Button>
-          <Button variant="dark" className="grow" onClick={() => onPlan(movie)}><Users size={16} /> Watch together</Button>
+          </div>
         </div>
       )}
     </Glass>

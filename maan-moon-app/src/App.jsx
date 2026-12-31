@@ -123,12 +123,14 @@ function Room({ couple, base, demo = null }) {
   }, [couple, botActions]);
   const [tab, setTab] = useState('home');
   const [sub, setSub] = useState(null);
+  const [intent, setIntent] = useState(null); // what a page should open on, e.g. the dare camera or the cart
   const [tourOpen, setTourOpen] = useState(false);
   const [levelUp, setLevelUp] = useState(null);
   const scrollRef = useRef(null);
 
-  const go = useCallback((target) => {
+  const go = useCallback((target, why = null) => {
     buzz();
+    setIntent(why);
     if (SUBPAGES[target]) setSub(target);
     else { setSub(null); setTab(target); }
     scrollRef.current?.scrollTo({ top: 0 });
@@ -218,7 +220,7 @@ function Room({ couple, base, demo = null }) {
       + friendships.filter((f) => (f.status === 'pending' && f.requestedBy !== uid) || Object.entries(f.pokes || {}).some(([k, p]) => k !== uid && p.at > pokeSeen)).length
   };
 
-  const ctx = { ...base, couple, me, partner, uid, actions, go, unread, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
+  const ctx = { ...base, couple, me, partner, uid, actions, go, intent, unread, friendships, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
   const locked = (id) => Boolean(demo) && DEMO_LOCKED.has(id);
   const SubPage = sub ? (locked(sub) ? DemoLocked : SUBPAGES[sub]) : null;
   const screens = { home: Home, proposals: Proposals, games: Games, stories: Stories, more: More };
@@ -226,14 +228,14 @@ function Room({ couple, base, demo = null }) {
 
   return (
     <MaamooContext.Provider value={ctx}>
-      <main className="room" ref={scrollRef}>
+      <main className="room" ref={scrollRef} onScroll={(e) => e.currentTarget.closest('.app-shell')?.classList.toggle('scrolled', e.currentTarget.scrollTop > 8)}>
         {demo ? (
           <div className="demo-banner pop-in">
             <span className="grow">🎮 <b>Demo room</b> · maamOo Bot is your partner</span>
             <button className="demo-banner-btn" onClick={demo.exit}><Send size={14} /> Invite</button>
           </div>
         ) : null}
-        <div className="room-inner" key={sub || tab}>
+        <div className="room-inner" key={sub ? `${sub}:${intent || ''}` : tab}>
           {SubPage ? <SubPage onBack={() => setSub(null)} feature={sub} onExit={demo?.exit} /> : <Screen feature={tab} onExit={demo?.exit} />}
         </div>
       </main>
