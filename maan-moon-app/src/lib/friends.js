@@ -40,7 +40,7 @@ export async function ensureFriendCode(uid, userDoc) {
 
 export async function sendFriendRequest(me, myName, rawCode) {
   const code = cleanCode(rawCode);
-  if (code.length !== 6) throw new Error('Friend code 6 letters irukkanum.');
+  if (code.length !== 6) throw new Error('A friend code has 6 letters.');
   const snap = await getDoc(doc(db, 'friendCodes', code));
   if (!snap.exists()) throw new Error('Friend code not found.');
   const other = snap.data().uid;
@@ -115,11 +115,11 @@ export function watchBlocks(uid, onData) {
 }
 
 export const REPORT_REASONS = [
-  { value: 'harass', label: 'Thollai / harassment' },
-  { value: 'sexual', label: 'Thappaana photo or message' },
+  { value: 'harass', label: 'Trouble or harassment' },
+  { value: 'sexual', label: 'Bad photo or message' },
   { value: 'fake', label: 'Fake account' },
   { value: 'threat', label: 'Threat / blackmail' },
-  { value: 'other', label: 'Vera kaaranam' }
+  { value: 'other', label: 'Something else' }
 ];
 export async function reportFriend(uid, { about, name = '', where: place = 'friends', reason = 'other', note = '', messages = [] }) {
   const day = Math.floor(Date.now() / 86400000);
@@ -130,7 +130,7 @@ export async function reportFriend(uid, { about, name = '', where: place = 'frie
     });
   } catch (error) {
     // A second report on the same day is an update, which the rules refuse.
-    throw error?.code === 'permission-denied' ? new Error('Innaiku already report pannitinga.') : error;
+    throw error?.code === 'permission-denied' ? new Error('You already reported them today.') : error;
   }
 }
 

@@ -25,11 +25,11 @@ export const DISAPPEAR = [
 export const THEMES = ['plain', 'rose', 'moon', 'mint', 'sunset', 'night'];
 export const STICKERS = [
   { id: 'love', emoji: '💘', text: 'Love you' }, { id: 'miss', emoji: '🌙', text: 'Miss you' },
-  { id: 'sorry', emoji: '🥺', text: 'Sorry da' }, { id: 'angry', emoji: '😤', text: 'Kovam!' },
-  { id: 'ate', emoji: '🍛', text: 'Saptiya?' }, { id: 'loosu', emoji: '🤪', text: 'Loosu' },
-  { id: 'sleep', emoji: '😴', text: 'Thookam varudhu' }, { id: 'hug', emoji: '🤗', text: 'Oru hug' },
-  { id: 'mass', emoji: '😎', text: 'Mass!' }, { id: 'lol', emoji: '😂', text: 'Mudiyala' },
-  { id: 'come', emoji: '🏃', text: 'Seekiram vaa' }, { id: 'gn', emoji: '✨', text: 'Good night' }
+  { id: 'sorry', emoji: '🥺', text: 'Sorry' }, { id: 'angry', emoji: '😤', text: 'Angry!' },
+  { id: 'ate', emoji: '🍛', text: 'Did you eat?' }, { id: 'loosu', emoji: '🤪', text: 'Loosu' },
+  { id: 'sleep', emoji: '😴', text: 'Sleepy' }, { id: 'hug', emoji: '🤗', text: 'Hug' },
+  { id: 'mass', emoji: '😎', text: 'Mass!' }, { id: 'lol', emoji: '😂', text: 'LOL' },
+  { id: 'come', emoji: '🏃', text: 'Come soon' }, { id: 'gn', emoji: '✨', text: 'Good night' }
 ];
 export const stickerOf = (id) => STICKERS.find((s) => s.id === id) || { id, emoji: '✨', text: '' };
 
@@ -118,7 +118,7 @@ export async function sendMessage(chat, from, msg, now = Date.now()) {
   const text = String(msg.text || '').trim().slice(0, MAX_TEXT);
   const unlockAt = msg.unlockAt || null;
   if (kind === 'text' && !text) return null;
-  if (unlockAt && (kind !== 'text' || unlockAt <= now)) throw new Error('Varra neram onnu select pannunga.');
+  if (unlockAt && (kind !== 'text' || unlockAt <= now)) throw new Error('Pick a time that is still to come.');
   if (['photo', 'voice'].includes(kind) && (!msg.data || msg.data.length > MAX_MEDIA)) throw new Error('File is too big.');
   const once = kind === 'photo' && Boolean(msg.once);
   const id = createId('m');
@@ -194,7 +194,7 @@ export async function loadChatMedia(id, m) {
 // A 1-time photo: fetched, then removed from the server before it is shown.
 export async function openOnce(id, m) {
   const data = await loadChatMedia(id, m);
-  if (!data) throw new Error('Idhu already open aagiduchu.');
+  if (!data) throw new Error('This was already opened.');
   const batch = writeBatch(db);
   batch.update(messageRef(id, m.id), { openedAt: Date.now() });
   batch.delete(mediaRef(id, m.id));

@@ -1,15 +1,15 @@
-// "Idhu venaam" list: topics each person doesn't want in cases or thandanai.
+// "Not for me" list: topics each person doesn't want in cases or thandanai.
 // Both can see both lists. A case that mentions one is stopped before it is sent.
-// It is a word match, so it catches the obvious ones; "Idhu venaam" on a case covers the rest.
+// It is a word match, so it catches the obvious ones; "Not for me" on a case covers the rest.
 export const LIMIT_TOPICS = [
   { id: 'body', emoji: '🪞', label: 'Body, looks', words: ['fat', 'weight', 'gundu', 'karuppu', 'colour', 'color', 'height', 'kullam', 'body', 'ugly', 'pimple', 'mudi', 'hair'] },
   { id: 'family', emoji: '👨‍👩‍👧', label: 'Family', words: ['amma', 'appa', 'mom', 'dad', 'mother', 'father', 'parents', 'family', 'akka', 'anna', 'thambi', 'thangachi', 'kudumbam'] },
   { id: 'money', emoji: '💸', label: 'Money', words: ['money', 'kaasu', 'panam', 'pay', 'buy', 'vaangi', 'salary', 'rs', 'rupees', 'gpay', 'treat'] },
   { id: 'faith', emoji: '🙏', label: 'Caste, religion', words: ['caste', 'jaathi', 'jathi', 'religion', 'madham', 'saami'] },
-  { id: 'ex', emoji: '🕰️', label: 'Pazhaya relationship', words: ['ex', 'crush', 'breakup', 'pazhaya lover', 'pazhaya love'] },
-  { id: 'public', emoji: '📢', label: 'Ellar munnadi', words: ['public', 'status', 'story', 'post', 'instagram', 'insta', 'reel', 'ellar munnadi', 'class-la', 'stage'] },
+  { id: 'ex', emoji: '🕰️', label: 'Old relationships', words: ['ex', 'crush', 'breakup', 'pazhaya lover', 'pazhaya love', 'old love', 'old lover'] },
+  { id: 'public', emoji: '📢', label: 'In front of others', words: ['public', 'status', 'story', 'post', 'instagram', 'insta', 'reel', 'ellar munnadi', 'in front of everyone', 'strangers', 'class-la', 'stage'] },
   { id: 'photo', emoji: '📷', label: 'Photo, video', words: ['photo', 'selfie', 'video', 'pic', 'picture'] },
-  { id: 'food', emoji: '🍽️', label: 'Pattini, saapaadu', words: ['pattini', 'fasting', 'skip lunch', 'skip dinner', 'saapida koodaadhu', 'eat', 'spicy', 'milagai', 'chilli'] },
+  { id: 'food', emoji: '🍽️', label: 'Food, fasting', words: ['pattini', 'fasting', 'skip lunch', 'skip dinner', 'saapida koodaadhu', 'eat', 'spicy', 'milagai', 'starve', 'skip food', 'chilli'] },
   { id: 'marks', emoji: '📝', label: 'Marks, job', words: ['marks', 'arrear', 'exam', 'cgpa', 'job', 'fail', 'velai illa'] }
 ];
 

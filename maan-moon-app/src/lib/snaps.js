@@ -20,26 +20,26 @@ export const NIGHT_DROP_HOUR = 22;
 
 // ---------- daily dare ----------
 export const DARE_PROMPTS = [
-  'Un view ippo 👀',
-  'Innaiku saapadu 🍛',
-  'Un kai mattum ✋',
-  'Un shoes / chappal 👟',
-  'Ippo un face, filter illa 😐',
-  'Un pakkathula irukura oru color item 🎨',
-  'Window veliya enna theriyudhu? 🪟',
-  'Un bag ulla 🎒',
-  'Sky ippo ☁️',
-  'Unakku ippo pidicha song play aagura screen 🎧',
-  'Un desk / table 🗂️',
-  'Oru silly face 🤪',
-  'Un drink ☕',
-  'Oru random object, close-up 🔍',
-  'Un shadow 👤',
-  'Ippo nee padikura / paakura vishayam 📖',
-  'Un favourite corner 🛋️',
-  'Oru thumbs up, crazy background-la 👍',
-  'Un watch / phone time ⌚',
-  'Partner-ku pidikkum nu nee nenaikura onnu 💝'
+  'Your view right now 👀',
+  'What you ate today 🍛',
+  'Only your hand ✋',
+  'Your shoes or slippers 👟',
+  'Your face now, no filter 😐',
+  'Something colourful near you 🎨',
+  'What is outside your window? 🪟',
+  'Inside your bag 🎒',
+  'The sky right now ☁️',
+  'A song you like, playing now 🎧',
+  'Your desk or table 🗂️',
+  'A silly face 🤪',
+  'Your drink ☕',
+  'Any object, close-up 🔍',
+  'Your shadow 👤',
+  'What you are reading or watching 📖',
+  'Your favourite corner 🛋️',
+  'A thumbs up in a crazy place 👍',
+  'Your watch or phone time ⌚',
+  'Something they will like 💝'
 ];
 
 // Small stable string hash (FNV-1a) so both phones pick the same time and prompt.

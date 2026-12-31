@@ -11,7 +11,7 @@ export const TUNES = [
   { name: 'Melody', bpm: 84, style: 'soft', notes: [7, 4, 2, 4, 0, 2, 4, 0] },
   { name: 'Happy', bpm: 108, style: 'happy', notes: [0, 0, 7, 7, 9, 9, 7, 5, 4, 2] },
   { name: 'Romance', bpm: 78, style: 'soft', notes: [0, 3, 7, 5, 3, 2, 0, -2] },
-  { name: 'Thaalattu', bpm: 70, style: 'lullaby', notes: [0, 2, 4, 2, 0, -3, 0] }
+  { name: 'Lullaby', bpm: 70, style: 'lullaby', notes: [0, 2, 4, 2, 0, -3, 0] }
 ];
 
 const HOP = 256;

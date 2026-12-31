@@ -145,12 +145,12 @@ function Sozhi({ game, side, opponent, myTurn, onMove }) {
   const { couple } = useMaamoo();
   const mine = Array.from({ length: 7 }, (_, i) => side * 7 + i);
   const theirs = Array.from({ length: 7 }, (_, i) => (1 - side) * 7 + 6 - i);
-  const pit = (i, own) => <button key={i} type="button" disabled={!own || !myTurn || !game.pits[i]} className={game.lastPit === i ? 'last' : ''} aria-label={`${own ? 'My' : 'Their'} pit, ${game.pits[i]} sozhi`} onClick={() => onMove(String(i))}>{game.pits[i] || ''}</button>;
+  const pit = (i, own) => <button key={i} type="button" disabled={!own || !myTurn || !game.pits[i]} className={game.lastPit === i ? 'last' : ''} aria-label={`${own ? 'My' : 'Their'} pit, ${game.pits[i]} shells`} onClick={() => onMove(String(i))}>{game.pits[i] || ''}</button>;
   return (
     <div className="stack">
-      <div className="row between small"><span>{nameOf(couple, opponent)}: <b>{game.won[1 - side]}</b></span><InfoTip title="Pallanguzhi">Un pakkam oru kuzhi-a tap pannu. Sozhi onnonna adutha kuzhila vizhum. Kadaisi sozhi-ku aduthadhu kaali-na, adhukku aduthadhula irukkadhu unakku. Kuzhila sariya 4 vandha, andha kuzhi yaarudhu-o avangalukku.</InfoTip></div>
+      <div className="row between small"><span>{nameOf(couple, opponent)}: <b>{game.won[1 - side]}</b></span><InfoTip title="Pallanguzhi">Tap a pit on your side. Its shells drop one by one into the next pits. If the pit after your last shell is empty, you win the shells in the pit after that. When a pit gets exactly 4 shells, its owner wins them.</InfoTip></div>
       <div className="sozhi"><div>{theirs.map((i) => pit(i, false))}</div><div className="own">{mine.map((i) => pit(i, true))}</div></div>
-      <p className="small">Nee: <b>{game.won[side]}</b></p>
+      <p className="small">You: <b>{game.won[side]}</b></p>
     </div>
   );
 }

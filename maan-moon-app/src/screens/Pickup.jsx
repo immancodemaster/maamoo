@@ -11,7 +11,7 @@ export default function Pickup({ onBack }) {
   const [type, setType] = useState('question');
   const [text, setText] = useState('');
   const [punchline, setPunchline] = useState('');
-  const [mode, setMode] = useState('filmy');
+  const [mode, setMode] = useState('cute');
   const [aiBusy, setAiBusy] = useState(false);
   const toRate = couple.pickupLines.filter((l) => l.target === me && ['waiting_prompt', 'waiting_rating'].includes(l.status)).length;
   const loved = couple.pickupLines.filter((l) => l.author === me && l.loved).length;
@@ -38,13 +38,13 @@ export default function Pickup({ onBack }) {
       <Glass className="card" delay={0.04}>
         <form className="stack" onSubmit={send}>
           <Segmented value={type} onChange={setType} options={[{ value: 'question', label: 'Question + reveal' }, { value: 'quote', label: 'One-liner' }]} />
-          <Field label={type === 'question' ? 'Question' : 'Line'}><textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder={type === 'question' ? 'Are you a Wi-Fi signal?' : 'Nee illama en phone battery kooda charge aagala.'} required /></Field>
+          <Field label={type === 'question' ? 'Question' : 'Line'}><textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder={type === 'question' ? 'Are you a Wi-Fi signal?' : 'Without you, even my phone won\'t charge.'} required /></Field>
           {type === 'question' ? <Field label="Punchline" hint="revealed when they tap"><input value={punchline} onChange={(e) => setPunchline(e.target.value)} maxLength={200} placeholder="Because I'm feeling a connection." /></Field> : null}
           <div className="ai-row">
             <select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Line style">
-              <option value="filmy">Filmy</option><option value="cute">Cute</option><option value="flirty">Flirty</option><option value="savage">Savage</option><option value="tanglish">Tanglish</option><option value="tamil">Tamil</option>
+              <option value="cute">Cute</option><option value="filmy">Filmy</option><option value="flirty">Flirty</option><option value="savage">Savage</option><option value="tanglish">Tanglish</option><option value="tamil">Tamil</option>
             </select>
-            <Button type="button" variant="ghost" onClick={ai} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Writing…' : 'Line sollu'}</Button>
+            <Button type="button" variant="ghost" onClick={ai} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Writing…' : 'Write one'}</Button>
           </div>
           <Button type="submit" disabled={!text.trim()}><Send size={16} /> Send</Button>
         </form>

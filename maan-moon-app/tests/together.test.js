@@ -1,4 +1,4 @@
-// Namma neram, Veedu, recap, streak leave, Pallanguzhi, the app lock and gang votes. Pure logic, no emulator.
+// Our time, Our home, recap, streak leave, Pallanguzhi, the app lock and gang votes. Pure logic, no emulator.
 import { describe, expect, it, vi } from 'vitest';
 import { currentStreak, emptyCouple, leaveState, localDay, makeActions, normalizeCouple, shiftDay, togetherStreak } from '../src/lib/couple.js';
 import { memoryFor, movieQuestions, recapOf } from '../src/lib/together.js';
@@ -16,7 +16,7 @@ function room() {
 }
 const count = (c, key) => recapOf(c, monthKey()).find((r) => r.key === key)?.n || 0;
 
-describe('Namma neram', () => {
+describe('Our time', () => {
   it('week talk: one a week, every card optional, both get XP once', async () => {
     const { ref, A, B } = room();
     await A.startTalk();
@@ -60,7 +60,7 @@ describe('Namma neram', () => {
     await B.tickRitual(id);
     expect([ref.c.rituals[0].count, count(ref.c, 'ritual')]).toEqual([1, 1]);
   });
-  it('Idhe naal prefers the same date, then the same pick on both phones, never something recent', () => {
+  it('On this day prefers the same date, then the same pick on both phones, never something recent', () => {
     const items = [{ id: 'a', day: '2026-10-05' }, { id: 'b', day: '2026-09-17' }, { id: 'c', day: '2026-12-10' }];
     expect(memoryFor('2026-12-17', items)).toMatchObject({ id: 'b', same: true });
     const x = memoryFor('2026-12-18', items);
@@ -151,7 +151,7 @@ describe('app lock', () => {
     expect(await lock.tryPin('4826')).toBe(false); // still waiting
     expect(await lock.tryPin('4826', Date.now() + 31000)).toBe(true);
     const { quietIf } = await import('../src/lib/quiet.js');
-    expect(quietIf({ id: 1, title: 'Movie', body: 'Our film' })).toEqual({ id: 1, title: 'maamOo', body: 'Pudhu message' });
+    expect(quietIf({ id: 1, title: 'Movie', body: 'Our film' })).toEqual({ id: 1, title: 'maamOo', body: 'New message' });
     lock.clearLock();
     expect(quietIf({ body: 'x' }).body).toBe('x');
     vi.unstubAllGlobals();

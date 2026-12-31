@@ -262,7 +262,7 @@ describe('small helpers', () => {
     expect(out[0]).toMatchObject({ notification: { title: 'Kutty', body: HIDDEN }, data: { type: 'chat', chatId: 'c_1' } });
     // App lock on: no sender name, no words, even with the words turned on.
     await sendChatPush('c_1', { members: ['a', 'b'], muted: {} }, { from: 'a', kind: 'text', text: 'love you' }, { ...io, userOf: async () => ({ pushTokens: ['t'], quietPush: true, pushPreview: true }) });
-    expect(out[1].notification).toEqual({ title: 'maamOo', body: 'Pudhu message' });
+    expect(out[1].notification).toEqual({ title: 'maamOo', body: 'New message' });
     expect(await sendChatPush('c_1', { members: ['a', 'b'], muted: { b: true } }, { from: 'a', kind: 'text', text: 'x' }, io)).toBe(0);
   });
 });

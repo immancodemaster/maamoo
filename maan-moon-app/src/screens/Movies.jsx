@@ -195,7 +195,7 @@ function PlanCard({ movie, onTime }) {
     await actions.movieNotice(yes ? 'Movie night confirmed 🎬' : 'Not today 🙈', `"${movie.title}" ${yes ? 'is on' : 'another day'}`);
     if (yes) syncReminders(movies.map((m) => (m.id === movie.id ? { ...m, status: 'accepted' } : m)), { ask: true });
     return true;
-  }, { ok: yes ? 'Confirmed 🍿' : 'Solliyachu', celebrate: yes });
+  }, { ok: yes ? 'Confirmed 🍿' : 'We told them', celebrate: yes });
 
   const cancel = () => run(async () => {
     if (!await cancelMovie(couple.id, movie.id)) return false;
@@ -209,9 +209,9 @@ function PlanCard({ movie, onTime }) {
       <div className="row between"><Pill tone="lilac">{MODES[movie.mode].emoji} {MODES[movie.mode].label}</Pill>{movie.startAt && accepted && !movie.play ? <span className="small muted">{untilText(movie.startAt, now)}</span> : null}</div>
       <h3>{movie.title}</h3>
       <p className="row tight small"><CalendarClock size={16} /> {movie.play && !startsLater(movie, now) ? 'Playing' : whenText(movie.startAt)}</p>
-      {mine ? <p className="small">{them} kekuraanga: sendhu paklama?</p> : null}
-      {movie.status === 'invited' && !mine ? <p className="small muted">{them} badhil ku wait pannurom…</p> : null}
-      {mine ? <div className="row"><Button className="grow" onClick={() => answer(true)}>Paakalam!</Button><Button variant="ghost" onClick={() => answer(false)}>Vendam</Button></div> : null}
+      {mine ? <p className="small">{them} asks: watch it together?</p> : null}
+      {movie.status === 'invited' && !mine ? <p className="small muted">Waiting for {them} to answer…</p> : null}
+      {mine ? <div className="row"><Button className="grow" onClick={() => answer(true)}>Yes, let's watch!</Button><Button variant="ghost" onClick={() => answer(false)}>Not now</Button></div> : null}
       {movie.mode === 'upload' && !movie.video ? <UploadBox movie={movie} /> : null}
       {accepted ? <Button onClick={() => openMovie(movie.id)}>Open</Button> : null}
       {!movie.play ? (
@@ -266,7 +266,7 @@ export default function Movies({ onBack }) {
           <ul className="history">
             {past.map((m) => (
               <li key={m.id}>
-                <button className="movie-past grow" onClick={() => openMovie(m.id)}><strong>{m.title}</strong><span className="muted small">{new Date(m.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} · comments paaru</span></button>
+                <button className="movie-past grow" onClick={() => openMovie(m.id)}><strong>{m.title}</strong><span className="muted small">{new Date(m.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })} · see comments</span></button>
                 <IconButton label={`Delete ${m.title}`} className="danger" onClick={() => run(() => deleteMovie(couple.id, m.id, m.mode), { ok: 'Deleted' })}><Trash2 size={16} /></IconButton>
               </li>
             ))}

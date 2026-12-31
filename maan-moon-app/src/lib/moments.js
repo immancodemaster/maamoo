@@ -15,7 +15,7 @@ export const liveStories = (list, now = Date.now()) => list.filter((s) => s.expi
 
 export async function postMoment(uid, { kind, text = '', data = null, bg = 'rose', audience = 'friends' }, now = Date.now()) {
   const words = String(text).trim().slice(0, MAX_STORY_TEXT);
-  if (kind === 'text' ? !words : !data) throw new Error('Edhavadhu podunga.');
+  if (kind === 'text' ? !words : !data) throw new Error('Add something first.');
   if (data && data.length > 900000) throw new Error('Photo is too big. Try another.');
   const id = createId('st');
   const expiresAt = now + STORY_MS;

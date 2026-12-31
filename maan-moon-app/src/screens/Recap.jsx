@@ -18,16 +18,16 @@ export default function Recap({ onBack }) {
   const share = () => run(async () => { await shareFile(`maamOo-${month}.png`, await recapBlob(drawRecap({ title: monthName(month), rows, streak }))); });
   return (
     <div className="screen">
-      <PageHeader title="Maasa recap" subtitle="Number mattum. Yaar ezhudhinadhum varaadhu." onBack={onBack} />
-      <Segmented value={month} onChange={setMonth} options={[{ value: last, label: monthName(last) }, { value: now, label: 'Indha maasam' }]} />
+      <PageHeader title="Monthly recap" subtitle="Only numbers. Nothing you wrote is shown." onBack={onBack} />
+      <Segmented value={month} onChange={setMonth} options={[{ value: last, label: monthName(last) }, { value: now, label: 'This month' }]} />
       {rows.length ? (
         <Glass className="card">
           <div className="recap-grid">{rows.map((r) => <div key={r.key}><span aria-hidden="true">{r.emoji}</span><strong className="big">{r.n}</strong><span className="muted small">{r.label}</span></div>)}</div>
-          {streak ? <p className="center">🔥 {streak} naal streak</p> : null}
-          <Button onClick={share}><Share2 size={16} /> Picture share pannu</Button>
-          <p className="muted small center">Picture-la peru, photo, message edhuvum irukaadhu.</p>
+          {streak ? <p className="center">🔥 {streak} day streak</p> : null}
+          <Button onClick={share}><Share2 size={16} /> Share as picture</Button>
+          <p className="muted small center">The picture has no names, photos or messages.</p>
         </Glass>
-      ) : <EmptyState emoji="📊" title="Innum edhuvum illa" text="Date, game, snap pannunga. Maasa kadaisila inga count theriyum." />}
+      ) : <EmptyState emoji="📊" title="Nothing here yet" text="Go on dates, play games, post snaps. Your counts show up here." />}
     </div>
   );
 }

@@ -5,7 +5,7 @@ export const RELOCK_MS = 60000; // coming back within a minute doesn't ask again
 const WAITS = [0, 0, 0, 0, 30000, 60000, 300000]; // after the 5th wrong try the wait grows
 
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
-const write = (v) => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch { throw new Error('Indha browser-la lock poda mudiyala.'); } };
+const write = (v) => { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch { throw new Error('The lock does not work in this browser.'); } };
 
 async function hash(pin, salt) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
@@ -16,7 +16,7 @@ async function hash(pin, salt) {
 export const hasLock = () => Boolean(read()?.hash);
 export const validPin = (pin) => /^\d{4,6}$/.test(pin);
 export async function setLock(pin) {
-  if (!validPin(pin)) throw new Error('PIN 4 to 6 number irukkanum.');
+  if (!validPin(pin)) throw new Error('The PIN must be 4 to 6 numbers.');
   const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map((b) => b.toString(16).padStart(2, '0')).join('');
   write({ salt, hash: await hash(pin, salt), wrong: 0, until: 0 });
 }

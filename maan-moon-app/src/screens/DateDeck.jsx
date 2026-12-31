@@ -21,14 +21,14 @@ export default function DateDeck({ useLocalized, chatStyle }) {
   const done = old ? { partnerA: false, partnerB: false } : deck.done;
   const name = nameOf(couple, partner);
   const started = Boolean(picks[me] || picks[partner]);
-  const status = done[me] && done[partner] ? 'Mudichaachu 🎉'
+  const status = done[me] && done[partner] ? 'Done 🎉'
     : done[partner] ? `${name} done` : done[me] ? `Waiting for ${name}`
-      : chosen ? '+15 XP each' : picks[me] ? `Waiting for ${name}` : picks[partner] ? `${name} picked!` : 'Onnu pick pannunga';
+      : chosen ? '+15 XP each' : picks[me] ? `Waiting for ${name}` : picks[partner] ? `${name} picked!` : 'Pick one';
 
   return (
     <div className="daily-q-week">
       <div className="row between small">
-        <strong>🃏 Indha vaara date</strong>
+        <strong>🃏 This week's date</strong>
         <span className="row tight">
           <span className="muted tiny">{status}</span>
           {!started ? <button type="button" className="icon-btn" aria-label="Date filters" aria-expanded={filters} onClick={() => setFilters((v) => !v)}><SlidersHorizontal size={15} /></button> : null}
@@ -43,24 +43,24 @@ export default function DateDeck({ useLocalized, chatStyle }) {
       {chosen ? (
         <>
           <CardText card={chosen} useLocalized={useLocalized} chatStyle={chatStyle} />
-          {done.partnerA && done.partnerB ? <Button variant="ghost" onClick={() => go('passport')}>🛂 Namma Passport</Button> : (
-            <Button onClick={() => go('quest')}><MapPinned size={16} /> {quest?.step ? 'Quest thodaru' : quest?.plan ? `Date Quest · ${planLabel(quest.plan)}` : 'Date Quest open pannu'}</Button>
+          {done.partnerA && done.partnerB ? <Button variant="ghost" onClick={() => go('passport')}>🛂 Our Passport</Button> : (
+            <Button onClick={() => go('quest')}><MapPinned size={16} /> {quest?.step ? 'Continue the quest' : quest?.plan ? `Date Quest · ${planLabel(quest.plan)}` : 'Open Date Quest'}</Button>
           )}
           {!done[me] && !quest?.step && !old ? (
-            <button type="button" className="link" onClick={() => run(() => actions.markDateDone(), { ok: done[partner] ? 'Mudichaachu! 🎉' : 'Marked done ✅', xp: done[partner] ? 15 : undefined, celebrate: done[partner] })}><Check size={16} /> Quest illaama mudichitom</button>
+            <button type="button" className="link" onClick={() => run(() => actions.markDateDone(), { ok: done[partner] ? 'Done! 🎉' : 'Marked done ✅', xp: done[partner] ? 15 : undefined, celebrate: done[partner] })}><Check size={16} /> We did it without the quest</button>
           ) : null}
         </>
       ) : (
         <div className="stack">
           {cards.map((card) => (
             <button type="button" key={card.id} className={`template date-card ${picks[me] === card.id ? 'picked' : ''}`} aria-pressed={picks[me] === card.id}
-              onClick={() => run(() => actions.pickDateCard(card.id), { ok: picks[partner] === card.id ? 'Date fix aachu! 🎉' : `${card.emoji} picked`, celebrate: picks[partner] === card.id })}>
+              onClick={() => run(() => actions.pickDateCard(card.id), { ok: picks[partner] === card.id ? 'Date set! 🎉' : `${card.emoji} picked`, celebrate: picks[partner] === card.id })}>
               <CardText card={card} useLocalized={useLocalized} chatStyle={chatStyle} />
-              {picks[me] === card.id ? <Pill tone="mint">Un pick</Pill> : null}
+              {picks[me] === card.id ? <Pill tone="mint">Your pick</Pill> : null}
               {picks[partner] === card.id ? <Pill tone="rose">{name} pick</Pill> : null}
             </button>
           ))}
-          {picks[me] && picks[partner] ? <p className="muted tiny">Rendu perum vera vera pick. Oruthar maathina fix aagum.</p> : null}
+          {picks[me] && picks[partner] ? <p className="muted tiny">You picked different cards. One of you can change to match.</p> : null}
         </div>
       )}
     </div>
@@ -71,7 +71,7 @@ function CardText({ card, useLocalized, chatStyle }) {
   const text = useLocalized(card.text, chatStyle);
   return (
     <>
-      <span className="row between"><strong>{card.emoji} {card.title}</strong><span className="muted tiny">{card.cost ? `₹${card.cost} varai` : '₹0'}</span></span>
+      <span className="row between"><strong>{card.emoji} {card.title}</strong><span className="muted tiny">{card.cost ? `Up to ₹${card.cost}` : '₹0'}</span></span>
       <span className="small">{text}</span>
     </>
   );

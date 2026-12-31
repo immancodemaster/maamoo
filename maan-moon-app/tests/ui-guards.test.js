@@ -58,7 +58,7 @@ describe('no internet', () => {
     vi.doMock('../src/lib/firebase.js', () => ({ db: {} }));
     vi.stubGlobal('navigator', { onLine: false });
     const { makeActions } = await import('../src/lib/couple.js');
-    await expect(makeActions('c1', 'partnerA').acceptProposal('p1')).rejects.toThrow(/Net illa/);
+    await expect(makeActions('c1', 'partnerA').acceptProposal('p1')).rejects.toThrow(/No internet/);
     vi.unstubAllGlobals();
     vi.doUnmock('../src/lib/firebase.js');
   });

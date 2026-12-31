@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 const toBase64 = (blob) => new Promise((resolve, reject) => {
   const r = new FileReader();
   r.onload = () => resolve(String(r.result).split(',')[1]);
-  r.onerror = () => reject(new Error('File save aagala. Try again.'));
+  r.onerror = () => reject(new Error('Could not save the file. Try again.'));
   r.readAsDataURL(blob);
 });
 

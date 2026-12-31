@@ -1,4 +1,4 @@
-// Pudhu Date deck: three new things to do together each week. Both pick one, do it, mark it done.
+// New date deck: three new things to do together each week. Both pick one, do it, mark it done.
 // where: 'far' works on a call, 'near' needs you in the same place, 'any' works both ways.
 // cost: rough rupees for the two of you, 0 or 200.
 import { dayIndex } from './dailyQuestions.js';
@@ -8,55 +8,55 @@ const c = (id, emoji, title, text, where, cost) => ({ id, emoji, title, text, wh
 
 export const DATE_CARDS = [
   // on a call or in the same place
-  c('newdish', '🍳', 'Ore dish challenge', 'Rendu perum ore pudhu dish samainga. Yaarudhu nalla irukku nu mark podunga.', 'any', 200),
-  c('laugh', '😂', 'Sirikka koodaadhu', '1 nimisham oruthar comedy pannanum, innoruthar sirikka koodaadhu. Apram maathunga.', 'any', 0),
-  c('songswap', '🎶', '3 paattu swap', 'Aalukku 3 paattu kudunga. Onnaa kettu, ovvonnukkum kaaranam sollunga.', 'any', 0),
-  c('newwords', '🗣️', 'Pudhu language', 'Theriyaadha oru language-la 5 vaarthai kathukitu, adhula oru dialogue pesunga.', 'any', 0),
-  c('blinddraw', '✏️', 'Kanna moodi drawing', 'Kanna moodikittu oruthar moonjiya innoruthar varainga. Apram kaattunga.', 'any', 0),
-  c('timecapsule', '💌', 'Future letter', '1 varusham kazhichu padikka oru letter ezhudhunga. Date potu bathirama vechukonga.', 'any', 0),
-  c('teach', '🧠', '10 nimisham teacher', 'Unakku therinja oru vishayatha avangalukku 10 nimishathula sollikudu. Apram maathunga.', 'any', 0),
-  c('oldphotos', '📷', 'Pazhaya photo story', 'Aalukku 3 pazhaya photo edunga. Adhu pinnaadi irukkura story sollunga.', 'any', 0),
-  c('budgettrip', '🗺️', '₹2000 trip plan', '₹2000-ku oru naal trip plan pannunga. Rendu plan-la best edhu nu mudivu pannunga.', 'any', 0),
-  c('quizme', '❓', 'Enna pathi quiz', 'Unna pathi 7 question ready pannu. Avanga evlo correct-ah solraanga nu paaru.', 'any', 0),
-  c('dance', '💃', '30 second dance', 'Oru reel dance-a rendu perum kathukitu onnaa pannunga. Post panna vendaam.', 'any', 0),
-  c('dubbing', '🎬', 'Dubbing time', 'Oru padam scene-a mute pannitu neenga dialogue pesunga. Comedy-ah irukkanum.', 'any', 0),
-  c('switchplaylist', '🎧', 'Avanga playlist naal', 'Oru naal full-ah avanga playlist mattum kelu. Night-la best 3 sollu.', 'any', 0),
-  c('snacktaste', '🍿', 'Snack taste test', 'Rendu perum pudhu snack onnu vaangi, onnaa saaptu 10-ku mark podunga.', 'any', 200),
+  c('newdish', '🍳', 'Same dish challenge', 'You both cook the same new dish. Give marks and see whose is better.', 'any', 200),
+  c('laugh', '😂', 'Don\'t laugh', 'One of you is funny for 1 minute. The other must not laugh. Then swap.', 'any', 0),
+  c('songswap', '🎶', '3 song swap', 'Give each other 3 songs. Listen together and say why you picked each one.', 'any', 0),
+  c('newwords', '🗣️', 'New language', 'Learn 5 words in a language you don\'t know, then say one movie line with them.', 'any', 0),
+  c('blinddraw', '✏️', 'Eyes closed drawing', 'Close your eyes and draw each other\'s face. Then show it.', 'any', 0),
+  c('timecapsule', '💌', 'Future letter', 'Write a letter to read one year from now. Put the date on it and keep it safe.', 'any', 0),
+  c('teach', '🧠', '10 minute teacher', 'Teach them something you know in 10 minutes. Then swap.', 'any', 0),
+  c('oldphotos', '📷', 'Old photo stories', 'Pick 3 old photos each. Tell the story behind each one.', 'any', 0),
+  c('budgettrip', '🗺️', '₹2000 trip plan', 'Each of you plans a one-day trip for ₹2000. Then pick the best one.', 'any', 0),
+  c('quizme', '❓', 'Quiz about me', 'Write 7 questions about yourself. See how many they get right.', 'any', 0),
+  c('dance', '💃', '30 second dance', 'Learn a short dance and do it together. You don\'t have to share it.', 'any', 0),
+  c('dubbing', '🎬', 'Dubbing time', 'Mute a movie scene and speak the lines yourselves. Make it funny.', 'any', 0),
+  c('switchplaylist', '🎧', 'Their playlist day', 'Listen only to their playlist for a day. Tell them your top 3 at night.', 'any', 0),
+  c('snacktaste', '🍿', 'Snack taste test', 'Each of you gets one new snack. Taste both together and give marks out of 10.', 'any', 200),
 
   // only on a call
-  c('hometour', '🏠', 'Un ulagam tour', 'Video call-la un room, street, tea kadai ellam suthi kaattu.', 'far', 0),
-  c('samesky', '🌙', 'Ore nila', 'Ore neram maadi-la irundhu nila paathukitte 15 nimisham pesunga.', 'far', 0),
-  c('dinnercall', '🍛', 'Call-la dinner', 'Ore neram saapadunga, phone-a edhir-la vechu. Vera app edhuvum open panna koodaadhu.', 'far', 0),
-  c('surpriseorder', '🛵', 'Surprise order', 'Oruthar innorutharukku ₹100-kulla edhaavadhu order pannunga. Vandha apram dhaan sollanum.', 'far', 200),
-  c('walktalk', '🚶', 'Walk and talk', 'Rendu perum avanga oor-la nadandhukitte 20 nimisham call pesunga.', 'far', 0),
-  c('studycall', '📚', 'Amaidhi call', 'Call-a on-la vechu rendu perum avanga velai paarunga. 45 nimisham, pesaama kooda irukkalam.', 'far', 0),
-  c('voicestory', '🎙️', 'Voice story', 'Oruthar oru line sollanum, innoruthar thodaranum. Voice note-la 10 line story.', 'far', 0),
-  c('postcard', '✉️', 'Nejamaana letter', 'Kaila ezhudhi oru letter post pannunga. Vara varaikkum solla koodaadhu.', 'far', 200),
+  c('hometour', '🏠', 'Tour of my world', 'Show your room, street and tea shop on a video call.', 'far', 0),
+  c('samesky', '🌙', 'Same moon', 'Go to the terrace at the same time. Look at the moon and talk for 15 minutes.', 'far', 0),
+  c('dinnercall', '🍛', 'Dinner on call', 'Have dinner at the same time with the call on. No other apps.', 'far', 0),
+  c('surpriseorder', '🛵', 'Surprise order', 'Order something under ₹100 for each other. Don\'t tell until it arrives.', 'far', 200),
+  c('walktalk', '🚶', 'Walk and talk', 'Both of you walk in your own town and talk on a call for 20 minutes.', 'far', 0),
+  c('studycall', '📚', 'Quiet call', 'Keep the call on while you both do your own work for 45 minutes. Silence is fine.', 'far', 0),
+  c('voicestory', '🎙️', 'Voice story', 'One says a line, the other adds the next. Make a 10 line story in voice notes.', 'far', 0),
+  c('postcard', '✉️', 'A real letter', 'Write a letter by hand and send it by mail. Don\'t tell them until it arrives.', 'far', 200),
 
   // only in the same place
-  c('newplace', '📍', 'Pudhu idam', 'Rendu perum pogaadha oru idathukku ponga. Park, kovil, beach, edhuvaanaalum.', 'near', 0),
-  c('buslast', '🚌', 'Last stop', 'Oru town bus-la last stop varaikkum ponga. Anga oru tea kudichutu thirumba vaanga.', 'near', 200),
-  c('sunrise', '🌅', 'Sunrise date', 'Oru naal seekiram ezhundhu onnaa sunrise paarunga. Tea kandippa.', 'near', 0),
-  c('phonefree', '📵', '2 mani neram phone illa', 'Rendu phone-um bag-kulla. 2 mani neram pesunga, nadanga, vilayadunga.', 'near', 0),
-  c('streetfood', '🌮', 'Street food hunt', '3 kadai, ovvonnulayum pudhusa oru item. Winner edhu nu mudivu pannunga.', 'near', 200),
-  c('boardgame', '🎲', 'Pazhaya game', 'Carrom, pallanguzhi, UNO. Thothavanga adutha treat.', 'near', 0),
-  c('market', '🛍️', '₹100 gift', 'Aalukku ₹100. 20 nimishathula innorutharukku best gift vaanganum.', 'near', 200),
-  c('library', '📖', 'Book pick', 'Book kadai illa library-la avangalukku oru book select pannunga. Yen nu sollunga.', 'near', 0),
-  c('photowalk', '📸', 'Photo walk', '30 nimisham nadanga. Ovvoru colour-la oru photo, mothama 5 colour.', 'near', 0),
-  c('swapcook', '👩‍🍳', 'Kitchen maathu', 'Eppovum samaikkaadhavanga samaikkanum. Innoruthar vaaya mattum use pannalam.', 'near', 200),
-  c('plant', '🪴', 'Namma chedi', 'Onnaa oru chedi vechu peru vainga. Yaaru thanni oothanum nu turn podunga.', 'near', 200),
-  c('stars', '✨', 'Maadi night', 'Maadi-la paai pottu 30 nimisham vaanam paarunga. Childhood story mattum.', 'near', 0),
+  c('newplace', '📍', 'New place', 'Go somewhere neither of you has been. A park, a temple, a beach, anything.', 'near', 0),
+  c('buslast', '🚌', 'Last stop', 'Take a town bus to the last stop. Have a tea there and come back.', 'near', 200),
+  c('sunrise', '🌅', 'Sunrise date', 'Wake up early one day and watch the sunrise together. Tea is a must.', 'near', 0),
+  c('phonefree', '📵', '2 hours, no phone', 'Both phones go in the bag. Talk, walk and play for 2 hours.', 'near', 0),
+  c('streetfood', '🌮', 'Street food hunt', '3 shops, one new item at each. Pick the winner.', 'near', 200),
+  c('boardgame', '🎲', 'Old school game', 'Carrom, pallanguzhi or UNO. The loser gives the next treat.', 'near', 0),
+  c('market', '🛍️', '₹100 gift', '₹100 each and 20 minutes. Find the best gift for the other.', 'near', 200),
+  c('library', '📖', 'Book pick', 'Pick a book for them at a book shop or library. Say why you chose it.', 'near', 0),
+  c('photowalk', '📸', 'Photo walk', 'Walk for 30 minutes. Take one photo for each colour, 5 colours in all.', 'near', 0),
+  c('swapcook', '👩‍🍳', 'Kitchen swap', 'The one who never cooks must cook. The other can only give directions.', 'near', 200),
+  c('plant', '🪴', 'Our plant', 'Plant something together and give it a name. Take turns to water it.', 'near', 200),
+  c('stars', '✨', 'Terrace night', 'Lie on a mat on the terrace and watch the sky for 30 minutes. Only childhood stories.', 'near', 0),
 
-  // "Kalyanam aanavanga" pack only: housework that turns into a date
-  { ...c('kitchenduo', '🧽', 'Paathiram duet', 'Oruthar kazhuvanum, oruthar thudaikkanum. Mudiyara varaikkum rendu perum paattu paadanum.', 'near', 0), pack: 'married' },
-  { ...c('laundryrace', '🧺', 'Thuni race', '10 nimishathula yaaru adhigama thuni madikaraanga? Thothavanga tea podanum.', 'near', 0), pack: 'married' },
-  { ...c('swapjobs', '🔄', 'Velai maathu', 'Innaiku oruthar velaiya innoruthar pannunga. Kadaisila yaaru velai kashtam nu pesunga.', 'near', 0), pack: 'married' },
-  { ...c('cupboard', '🗄️', 'Pazhaya almirah', 'Oru almirah-va onnaa clean pannunga. Kedaikara pazhaya porul ovvonnukkum oru kadhai.', 'near', 0), pack: 'married' },
-  { ...c('homecafe', '🕯️', 'Veetla cafe', 'Hall-a cafe maadhiri maathunga. Oruthar menu, oruthar samayal. Phone venaam.', 'near', 200), pack: 'married' }
+  // "Newly married" pack only: housework that turns into a date
+  { ...c('kitchenduo', '🧽', 'Dishes duet', 'One washes, one dries. Both must sing until it is done.', 'near', 0), pack: 'married' },
+  { ...c('laundryrace', '🧺', 'Laundry race', 'Who folds more clothes in 10 minutes? The loser makes tea.', 'near', 0), pack: 'married' },
+  { ...c('swapjobs', '🔄', 'Job swap', 'Do each other\'s housework today. At the end, say whose job is harder.', 'near', 0), pack: 'married' },
+  { ...c('cupboard', '🗄️', 'Old cupboard', 'Clean one cupboard together. Tell a story for every old thing you find.', 'near', 0), pack: 'married' },
+  { ...c('homecafe', '🕯️', 'Home cafe', 'Turn the hall into a cafe. One makes the menu, one cooks. No phones.', 'near', 200), pack: 'married' }
 ];
 
-export const DECK_PLACES = [{ value: 'far', label: 'Dooram 📞' }, { value: 'near', label: 'Pakkathula 📍' }];
-export const DECK_BUDGETS = [{ value: 0, label: '₹0' }, { value: 200, label: '₹200 varai' }];
+export const DECK_PLACES = [{ value: 'far', label: 'Far 📞' }, { value: 'near', label: 'Near 📍' }];
+export const DECK_BUDGETS = [{ value: 0, label: '₹0' }, { value: 200, label: 'Up to ₹200' }];
 
 export const cardById = (id) => DATE_CARDS.find((x) => x.id === id) || null;
 
@@ -73,7 +73,7 @@ export const deckPool = ({ place, budget, pack }) => DATE_CARDS.filter((x) => (!
 const rank = (id) => { let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; };
 
 // Three cards for the week (Monday date key). The pool is walked in order: no repeat until it runs out.
-// Cards that touch either person's "Idhu venaam" list are left out while at least three others remain.
+// Cards that touch either person's "Not for me" list are left out while at least three others remain.
 export function weekCards(week, settings, couple = null) {
   const all = deckPool(settings);
   const fits = couple ? all.filter((x) => ['partnerA', 'partnerB'].every((s) => !limitHit(limitsOf(couple, s), x.title, x.text))) : all;

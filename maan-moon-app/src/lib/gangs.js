@@ -15,21 +15,21 @@ export const STEP_MS = 10000;
 export const VOTE_MS = 24 * 3600000;
 
 export const GANG_DARES = [
-  ['📸', 'Oru pazhaya school / college photo anupunga. Yaaru semma-ah maaritaanga nu sollunga.'],
-  ['🎤', 'Ellaarum ore paattu, aalukku oru line. Voice note-la.'],
-  ['🍜', 'Indha vaaram oru pudhu saapadu. 10-ku mark kudunga.'],
-  ['📞', 'Romba naal pesaadha oru friend-ku call pannunga.'],
-  ['😂', 'Aalukku oru mokka joke. Yaarum sirikala-na thirumba.'],
-  ['🚶', '20 nimisham nadanga. Vazhila paatha oru azhagaana vishayam sollunga.'],
-  ['🎬', 'Namma gang-ku oru padam title vainga. Yaaru enna role?'],
-  ['📚', 'Oru naal reels illa. Yaaru mudichaanga?'],
-  ['💛', 'Gang-la oruthar pathi oru nalla vishayam sollunga.'],
-  ['🧹', 'Un room before / after photo. Best cleaning yaaru?'],
-  ['🎨', 'Kanna moodi pakkathula irukkavanga moonjiya varainga.'],
-  ['🌅', 'Oru naal sunrise paarunga. Proof photo venum.']
+  ['📸', 'Send an old school or college photo. Who changed the most?'],
+  ['🎤', 'Everyone sings the same song, one line each. In voice notes.'],
+  ['🍜', 'Try a new food this week. Give it marks out of 10.'],
+  ['📞', 'Call a friend you have not talked to in a long time.'],
+  ['😂', 'One bad joke each. If no one laughs, tell another.'],
+  ['🚶', 'Walk for 20 minutes. Tell the gang one beautiful thing you saw.'],
+  ['🎬', 'Give our gang a movie title. Who plays which role?'],
+  ['📚', 'One full day without reels. Who made it?'],
+  ['💛', 'Say one nice thing about someone in the gang.'],
+  ['🧹', 'Send a before and after photo of your room. Whose is cleanest?'],
+  ['🎨', 'Close your eyes and draw the face of the person next to you.'],
+  ['🌅', 'Watch the sunrise one day. Photo proof needed.']
 ];
-export const GANG_STEPS = ['Kuthu 2-step', 'Robot walk', 'Slow motion entry', 'Mass hero walk', 'Kaal thattu, kai thattu', 'Kozhi dance', 'Thavil adi step', 'Umbrella dance'];
-export const GANG_THANDANAI = ['Ellaarukkum tea vaangu', 'Mokka joke 3 sollu', '1 naal gang admin nu koopidanum', 'Oru paattu paadu', 'Oru meme pannu, un moonjiyoda', 'Adutha plan-a nee dhaan organise pannanum'];
+export const GANG_STEPS = ['Kuthu 2-step', 'Robot walk', 'Slow motion entry', 'Mass hero walk', 'Tap feet, clap hands', 'Chicken dance', 'Drum beat step', 'Umbrella dance'];
+export const GANG_THANDANAI = ['Get tea for everyone', 'Tell 3 bad jokes', 'Call everyone boss for a day', 'Sing a song', 'Make a meme with your own face', 'Plan the next meet-up'];
 
 export const weekNow = () => weekOf(localDay());
 const at = (list, n) => list[n % list.length];
@@ -43,7 +43,7 @@ const clean = (v, max) => String(v || '').trim().slice(0, max);
 async function change(id, fn) {
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref(id));
-    if (!snap.exists()) throw new Error('Gang room illa.');
+    if (!snap.exists()) throw new Error('This gang room is gone.');
     const patch = fn(snap.data());
     if (!patch) return false;
     tx.update(ref(id), { ...patch, updatedAt: Date.now() });
@@ -54,14 +54,14 @@ async function change(id, fn) {
 // ---------- membership ----------
 export async function createGang(uid, myName, { name, emoji }) {
   const title = clean(name, 24);
-  if (!title) throw new Error('Gang-ku oru peru vainga.');
+  if (!title) throw new Error('Give the gang a name.');
   const now = Date.now();
   const made = await addDoc(collection(db, 'gangs'), { name: title, emoji: clean(emoji, 8) || '🫶', owner: uid, members: [uid], invited: [], names: { [uid]: clean(myName, 24) }, rules: [], cases: [], dares: {}, createdAt: now, updatedAt: now });
   return made.id;
 }
 export const inviteToGang = (id, friendUid) => change(id, (g) => {
   if (g.members.includes(friendUid) || g.invited.includes(friendUid)) return null;
-  if (g.members.length + g.invited.length >= GANG_MAX) throw new Error(`Gang-la ${GANG_MAX} per dhaan.`);
+  if (g.members.length + g.invited.length >= GANG_MAX) throw new Error(`A gang can have only ${GANG_MAX} people.`);
   return { invited: [...g.invited, friendUid] };
 });
 export const joinGang = (id, uid, myName) => change(id, (g) => (g.invited.includes(uid) ? { invited: g.invited.filter((u) => u !== uid), members: [...g.members, uid], names: { ...g.names, [uid]: clean(myName, 24) } } : null));
@@ -98,10 +98,10 @@ export function watchGangs(uid, onData) {
 export const addGangRule = (id, uid, text) => change(id, (g) => (clean(text, 80) && g.rules.length < 12 ? { rules: [...g.rules, { id: createId('r'), text: clean(text, 80), by: uid }] } : null));
 export const deleteGangRule = (id, ruleId) => change(id, (g) => ({ rules: g.rules.filter((r) => r.id !== ruleId) }));
 
-// A case on someone in the gang: everyone else votes on the thandanai for a day. The person can say "Idhu venaam".
+// A case on someone in the gang: everyone else votes on the thandanai for a day. The person can say "Not for me".
 export const openGangCase = (id, uid, about, what) => change(id, (g) => {
   if (!clean(what, 80) || about === uid || !g.members.includes(about)) return null;
-  if (g.members.length < GANG_MIN) throw new Error(`Vote-ku ${GANG_MIN} per venum.`);
+  if (g.members.length < GANG_MIN) throw new Error(`You need ${GANG_MIN} people to vote.`);
   const start = hashText(what + Date.now()) % GANG_THANDANAI.length;
   const options = [0, 1, 2].map((k) => at(GANG_THANDANAI, start + k));
   return { cases: [{ id: createId('k'), by: uid, about, what: clean(what, 80), options, votes: {}, endsAt: Date.now() + VOTE_MS, off: false, done: false }, ...g.cases].slice(0, 15) };
@@ -130,7 +130,7 @@ const onWeek = (id, week, fn) => change(id, (g) => {
 });
 export const doneGangDare = (id, uid, week) => onWeek(id, week, (w) => ({ done: { ...w.done, [uid]: Date.now() } }));
 export async function postStep(id, uid, week, data) {
-  if (!data || data.length > MAX_MEDIA_CHARS) throw new Error('Video romba perusu. Thirumba try pannunga.');
+  if (!data || data.length > MAX_MEDIA_CHARS) throw new Error('The video is too big. Try again.');
   await setDoc(stepRef(id, week, uid), { uid, week, data, createdAt: Date.now() });
   await onWeek(id, week, (w) => ({ steps: { ...w.steps, [uid]: Date.now() } }));
 }

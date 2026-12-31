@@ -9,7 +9,7 @@ export function drawRecap({ title, rows, streak }) {
   g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
   const font = (size, weight = 800) => { g.font = `${weight} ${size}px "Manrope Variable", Manrope, system-ui, sans-serif`; };
   g.textAlign = 'center'; g.fillStyle = '#2b2340';
-  font(64); g.fillText('Namma maasam', 540, 230);
+  font(64); g.fillText('Our month', 540, 230);
   font(46, 700); g.fillStyle = accent; g.fillText(title, 540, 305);
   const shown = rows.slice(0, 6);
   shown.forEach((r, i) => {
@@ -22,8 +22,8 @@ export function drawRecap({ title, rows, streak }) {
     g.fillStyle = '#2b2340'; font(40, 700); g.fillText(r.label, 320 + w, y + 104, 620 - w);
   });
   g.textAlign = 'center';
-  if (streak) { font(48); g.fillStyle = '#2b2340'; g.fillText(`🔥 ${streak} naal streak`, 540, 1700); }
+  if (streak) { font(48); g.fillStyle = '#2b2340'; g.fillText(`🔥 ${streak} day streak`, 540, 1700); }
   font(40, 700); g.fillStyle = '#6b6380'; g.fillText('maamOo', 540, 1810);
   return canvas;
 }
-export const recapBlob = (canvas) => new Promise((resolve, reject) => { canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Picture ready aagala.'))), 'image/png'); });
+export const recapBlob = (canvas) => new Promise((resolve, reject) => { canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not make the picture.'))), 'image/png'); });

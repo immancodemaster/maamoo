@@ -89,14 +89,14 @@ export function MoonGlyph({ phase = 0, size = 56 }) {
 export function MoonCard({ delay = 0, onOpen }) {
   const { couple, me, partner } = useMaamoo();
   const moon = moonState(couple.moon, localDay());
-  const label = moon.count === 0 ? 'Amavasai 🌑' : moon.full ? 'Full moon! 🌕' : `${moon.count} day${moon.count === 1 ? '' : 's'}`;
+  const label = moon.count === 0 ? 'New moon 🌑' : moon.full ? 'Full moon! 🌕' : `${moon.count} day${moon.count === 1 ? '' : 's'}`;
   const hint = moon.doneToday
     ? `Done today. Snap again tomorrow.`
     : moon.postedToday[me]
       ? `Waiting for ${nameOf(couple, partner)}'s snap`
       : moon.postedToday[partner]
         ? `${nameOf(couple, partner)} snapped. Your turn.`
-        : moon.count ? 'Both snap today. Maasathukku 2 naal miss aanaalum moon pogaadhu.' : 'Both snap daily to grow the moon. 30 days = full moon.';
+        : moon.count ? 'Both snap today. You can miss 2 days a month and keep the moon.' : 'Both snap daily to grow the moon. 30 days = full moon.';
   const Tag = onOpen ? 'button' : 'section';
   return (
     <Tag className="glass glass-ink moon-card pop-in" style={{ animationDelay: `${delay}s` }} onClick={onOpen} aria-label={onOpen ? 'Open snaps' : undefined}>
@@ -355,14 +355,14 @@ export function VoiceRecorder({ open, onClose, onSend }) {
       <p className="center"><NpptTag /></p>
       {error ? <p className="error small">{error}</p> : null}
       <div className="seg" role="radiogroup" aria-label="Voice type">
-        <button type="button" role="radio" aria-checked={mode === 'song'} className={mode === 'song' ? 'on' : ''} disabled={phase === 'rec' || phase === 'making'} onClick={() => pickMode('song')}>🎶 Paatu</button>
+        <button type="button" role="radio" aria-checked={mode === 'song'} className={mode === 'song' ? 'on' : ''} disabled={phase === 'rec' || phase === 'making'} onClick={() => pickMode('song')}>🎶 Song</button>
         <button type="button" role="radio" aria-checked={mode === 'plain'} className={mode === 'plain' ? 'on' : ''} disabled={phase === 'rec' || phase === 'making'} onClick={() => pickMode('plain')}>🗣️ Plain voice</button>
       </div>
       <div className="voice-stage">
         {phase === 'rec' ? <><span className="rec-dot anim-beat">● REC</span><strong className="voice-count">{left3}</strong><span className="small">Speak now…</span></>
           : phase === 'making' || phase === 'sending' ? <><Music size={28} className="anim-beat" /><span className="small">{phase === 'sending' ? 'Sending…' : mode === 'song' ? 'Making the song…' : 'Getting ready…'}</span></>
-            : phase === 'review' && clip ? <><VoicePlayer src={clip.url} />{mode === 'song' ? <span className="small muted">Tune: {clip.name}</span> : <span className="small muted">Un voice, apdiye</span>}</>
-              : <><Mic size={30} /><span className="small">3 sec ethavadhu pesu. {mode === 'song' ? 'Adha paatu maathiri paadi anupuven 🎶' : 'Apdiye anupuven.'}</span></>}
+            : phase === 'review' && clip ? <><VoicePlayer src={clip.url} />{mode === 'song' ? <span className="small muted">Tune: {clip.name}</span> : <span className="small muted">Your voice, as it is</span>}</>
+              : <><Mic size={30} /><span className="small">Say anything for 3 sec. {mode === 'song' ? 'We turn it into a song 🎶' : 'We send it as it is.'}</span></>}
       </div>
       {phase === 'review' && clip ? (
         <div className="row">
@@ -387,8 +387,8 @@ function FilterReveal({ result, onClose, onBeg }) {
       <div className="cam-frame"><img className="snap-media" src={data} alt="" draggable={false} onContextMenu={blockEvent} /></div>
       <p className="small center">Your photo got the "{filter.name}" filter 😂 This is what they will get. You can't delete it.</p>
       <div className="row">
-        <Button variant="ghost" className="grow" onClick={onClose}>Sari, irukattum 😂</Button>
-        <Button className="grow" disabled={begging} onClick={async () => { setBegging(true); await onBeg(); setBegging(false); onClose(); }}>🙏 Enkitta kenji</Button>
+        <Button variant="ghost" className="grow" onClick={onClose}>Fine, keep it 😂</Button>
+        <Button className="grow" disabled={begging} onClick={async () => { setBegging(true); await onBeg(); setBegging(false); onClose(); }}>🙏 Beg them to delete</Button>
       </div>
     </Sheet>
   );
@@ -509,7 +509,7 @@ export default function Snaps({ onBack }) {
     return ok;
   }
 
-  const beg = (s) => run(async () => { await begDelete(couple.id, s.id); await actions.begDelete(s.filter?.name || ''); }, { ok: `${nameOf(couple, partner)} kitta kenjiyachu 🙏` });
+  const beg = (s) => run(async () => { await begDelete(couple.id, s.id); await actions.begDelete(s.filter?.name || ''); }, { ok: `You begged ${nameOf(couple, partner)} 🙏` });
   const removeSnap = (s) => {
     if (!window.confirm(s.begged ? 'They are begging… delete it? 😌' : 'Delete this snap?')) return;
     run(async () => { await deleteSnap(couple.id, s.id); await actions.snapDeleted(); }, { ok: 'Snap deleted' });
@@ -588,8 +588,8 @@ export default function Snaps({ onBack }) {
                   <span className="row tight muted tiny">
                     {s.kept ? null : <><Clock size={12} /> {left(s.expiresAt - now)}</>}
                     {canDelete(s, me, now) ? <button className="icon-btn danger" aria-label="Delete snap" onClick={() => removeSnap(s)}><Trash2 size={14} /></button> : null}
-                    {mine && !s.begged ? <button className="beg-btn" onClick={() => beg(s)}>🙏 Enkitta kenji</button> : null}
-                    {mine && s.begged ? <span className="tiny">🙏 Kenjiyachu</span> : null}
+                    {mine && !s.begged ? <button className="beg-btn" onClick={() => beg(s)}>🙏 Beg them to delete</button> : null}
+                    {mine && s.begged ? <span className="tiny">🙏 Begged</span> : null}
                   </span>
                 </div>
               </Glass>

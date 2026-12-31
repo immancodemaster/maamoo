@@ -11,7 +11,7 @@ export function DownloadRoom({ couple, variant = 'ghost' }) {
   const run = useRunner();
   const [busy, setBusy] = useState(false);
   const save = async () => { setBusy(true); await run(() => exportRoom(couple), { ok: 'Room file ready' }); setBusy(false); };
-  return <Button variant={variant} disabled={busy} onClick={save}><Download size={16} /> {busy ? 'Ready aagudhu…' : 'Download our room'}</Button>;
+  return <Button variant={variant} disabled={busy} onClick={save}><Download size={16} /> {busy ? 'Getting ready…' : 'Download our room'}</Button>;
 }
 
 // After Unpair: nothing can be added, both can still download, and it opens again only if both want it.
@@ -29,27 +29,27 @@ export default function ClosedRoom({ couple }) {
     <div className="auth-screen" data-theme={couple.profiles[me]?.theme}>
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
-        <h1 className="hero-title">Room close aayiduchu</h1>
-        <p className="muted">{over ? 'Old room delete aagudhu…' : `Ellaam ${dayText(deleteAt)} varaikum safe-ah irukkum. Apram rendu perukkum delete aagidum.`}</p>
+        <h1 className="hero-title">This room is closed</h1>
+        <p className="muted">{over ? 'Deleting the old room…' : `Everything is safe until ${dayText(deleteAt)}. After that it is deleted for both of you.`}</p>
       </div>
       {over ? null : (
         <>
           <Glass className="pair-card" delay={0.05}>
-            <h2>Nyabagangala eduthuko</h2>
-            <p className="muted small">Stories, heart potta snaps, Passport, dreams ellaam ore file-la varum.</p>
+            <h2>Keep your memories</h2>
+            <p className="muted small">Stories, saved snaps, Passport and dreams, all in one file.</p>
             <DownloadRoom couple={couple} variant="primary" />
           </Glass>
           <Glass className="pair-card" delay={0.1}>
-            <h2>Room-a thirumba thirakkalaama?</h2>
-            <p className="muted small">{back[partner] ? `${nameOf(couple, partner)} thirakkalaam nu sollirukkaanga. Neengalum OK sonna thirandhudum.` : back[me] ? `Neenga OK sollitinga. ${nameOf(couple, partner)} OK sonna mattum thirakkum.` : 'Rendu perum OK sonna mattum thirakkum.'}</p>
+            <h2>Open the room again?</h2>
+            <p className="muted small">{back[partner] ? `${nameOf(couple, partner)} wants to open it again. It opens if you say OK too.` : back[me] ? `You said OK. It opens when ${nameOf(couple, partner)} says OK too.` : 'It opens only if you both say OK.'}</p>
             {back[me]
-              ? <Button variant="ghost" onClick={() => run(() => askReopen(uid, couple, false))}>OK-va thirumba edu</Button>
-              : <Button variant="ghost" onClick={() => run(async () => { await askReopen(uid, couple); })}><DoorOpen size={16} /> Thirakkalaam</Button>}
+              ? <Button variant="ghost" onClick={() => run(() => askReopen(uid, couple, false))}>Take back my OK</Button>
+              : <Button variant="ghost" onClick={() => run(async () => { await askReopen(uid, couple); })}><DoorOpen size={16} /> Open it again</Button>}
           </Glass>
           <Glass className="pair-card" delay={0.15}>
-            <h2>Pudhu room</h2>
-            <p className="muted small">Indha room {dayText(deleteAt)} varaikum start screen-la irukkum.</p>
-            <Button variant="ghost" onClick={() => run(() => leaveClosedRoom(uid, couple))}><Sparkles size={16} /> Pudhusa start pannu</Button>
+            <h2>New room</h2>
+            <p className="muted small">This room stays on the start screen until {dayText(deleteAt)}.</p>
+            <Button variant="ghost" onClick={() => run(() => leaveClosedRoom(uid, couple))}><Sparkles size={16} /> Start fresh</Button>
           </Glass>
         </>
       )}

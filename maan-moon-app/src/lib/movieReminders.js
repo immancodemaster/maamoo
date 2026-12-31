@@ -10,8 +10,8 @@ export function remindersFor(movies, now = Date.now(), type = 'movie') {
   return movies.filter((m) => m.status === 'accepted' && m.startAt && !(m.play && m.play.at <= now)).flatMap((m) => {
     const id = (hashString(m.id) % 1000000000) * 2;
     return [
-      { id, at: m.startAt - (quest ? 60 : 10) * 60000, title: quest ? 'Date Quest 🗺️' : 'Movie Night 🍿', body: `"${m.title}" innum ${quest ? '1 mani nerathula' : '10 nimishathula'} start` },
-      { id: id + 1, at: m.startAt, title: quest ? 'Date time! 🗺️' : 'Movie Night start! 🎬', body: quest ? `"${m.title}" neram vandhaachu` : `"${m.title}" ippo start aaguthu. Ulla vaanga!` }
+      { id, at: m.startAt - (quest ? 60 : 10) * 60000, title: quest ? 'Date Quest 🗺️' : 'Movie Night 🍿', body: `"${m.title}" starts in ${quest ? '1 hour' : '10 minutes'}` },
+      { id: id + 1, at: m.startAt, title: quest ? 'Date time! 🗺️' : 'Movie Night start! 🎬', body: quest ? `It is time for "${m.title}"` : `"${m.title}" starts now. Come in!` }
     ];
   }).filter((r) => r.at > now + 5000);
 }

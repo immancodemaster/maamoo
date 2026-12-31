@@ -4,12 +4,12 @@ import { packInfo } from './questionPacks.js';
 
 // Thanks days (Wednesday and Sunday): say thanks for one small thing instead of a question.
 export const THANKS_PROMPTS = [
-  'Indha vaaram unakkaga senja oru chinna vishayathukku thanks sollu 💛',
-  'Unna sirikka vecha oru moment-ku thanks sollu.',
-  'Nee sollama purinjikitta oru vishayathukku thanks sollu.',
-  'Kashta naal-la support panna oru time-ku thanks sollu.',
-  'Ennoda oru habit-a porutthukittadhukku thanks sollu 😄',
-  'Recent-ah sonna oru nalla vaarthaikku thanks sollu.'
+  'Say thanks for one small thing they did for you this week 💛',
+  'Say thanks for a moment that made you laugh.',
+  'Say thanks for something they understood without you saying it.',
+  'Say thanks for a time they stood by you on a hard day.',
+  'Say thanks for a habit of yours they put up with 😄',
+  'Say thanks for something nice they said lately.'
 ];
 
 export const dayIndex = (day) => {

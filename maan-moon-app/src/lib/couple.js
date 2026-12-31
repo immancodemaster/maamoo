@@ -265,7 +265,7 @@ function activity(c, text, actor) {
   return { ...c, activities: [{ id: createId('a'), text, actor, createdAt: Date.now() }, ...c.activities].slice(0, 30) };
 }
 
-// 'declined' = "Idhu venaam": the receiver said no. No penalty for either side.
+// 'declined' = "Not for me": the receiver said no. No penalty for either side.
 const FINAL_PROPOSAL = ['accepted', 'denied', 'declined'];
 const isActive = (item) => !['completed', 'removed_by_bonus', 'declined'].includes(item.status);
 export const isActivePunishment = isActive;
@@ -295,7 +295,7 @@ export function finalizeCouple(next) {
   return trim({ ...next, stats: bumpStreak(next.stats) });
 }
 
-const NO_NET = 'Net illa. Net vandhadhum thirumba try pannunga.';
+const NO_NET = 'No internet. Try again when you are back online.';
 // Firestore's own words for "could not reach the server".
 const netProblem = (error) => error?.code === 'unavailable' || /connection failed|client is offline/i.test(error?.message || '');
 
@@ -342,10 +342,10 @@ export function makeActions(coupleId, me, store = null) {
     return tick(next, 'game');
   };
 
-  // Stops a case that touches something on the partner's "Idhu venaam" list.
+  // Stops a case that touches something on the partner's "Not for me" list.
   const checkLimits = (c, item) => {
     const hit = limitHit(limitsOf(c, partner), item.crimeName, item.rule, item.punishment);
-    if (hit) throw new Error(`${nameOf(c, partner)}-ku idhu venaam: ${hit}. Vera onnu podunga.`);
+    if (hit) throw new Error(`${nameOf(c, partner)} said no to this: ${hit}. Try another one.`);
   };
 
   // The quest for this week's agreed date; made the first time someone plans it or taps ready.
@@ -367,7 +367,7 @@ export function makeActions(coupleId, me, store = null) {
       next = { ...next, weekly: { ...next.weekly, [q.week]: { picks: { partnerA: card.id, partnerB: card.id }, ...cur, partnerA: cur.partnerA || at, partnerB: cur.partnerB || at } } };
       next = addXp(addXp(next, me, XP.weekly), partner, XP.weekly);
     }
-    return activity(next, `"${card.title}" onnaa mudichaachu 🎉`, me);
+    return activity(next, `"${card.title}" done together 🎉`, me);
   };
 
   return {
@@ -382,7 +382,7 @@ export function makeActions(coupleId, me, store = null) {
       if (Boolean(c.shareBond[me]) === on) return c;
       const next = { ...c, shareBond: { ...c.shareBond, [me]: on } };
       if (!on || c.shareBond[partner]) return next;
-      return notice(next, { title: 'Friends-ku kaatalaama? 🫶', message: `${nameOf(c, me)} OK sollitaanga. Neengalum OK sonna mattum dhaan friends paapaanga. Venaam-naalum paravala.`, target: partner, type: 'friends' });
+      return notice(next, { title: 'Show it to friends? 🫶', message: `${nameOf(c, me)} said OK. Friends see it only if you say OK too. It is fine to say no.`, target: partner, type: 'friends' });
     }),
 
     // Last seen off: nobody sees mine, and I don't see theirs.
@@ -415,7 +415,7 @@ export function makeActions(coupleId, me, store = null) {
       let next = { ...c, proposals: [proposal, ...c.proposals] };
       next = addXp(next, me, XP.propose);
       next = notice(next, { title: 'New case ⚖️', message: `${nameOf(c, me)} filed a case on you: "${proposal.crimeName}"`, target: partner, type: 'proposal' });
-      return activity(next, `${nameOf(c, me)} case pottaanga: "${proposal.crimeName}"`, me);
+      return activity(next, `${nameOf(c, me)} filed a case: "${proposal.crimeName}"`, me);
     }),
 
     acceptProposal: (proposalId, editedPunishment) => m((c) => {
@@ -439,12 +439,12 @@ export function makeActions(coupleId, me, store = null) {
       return activity(next, `${nameOf(c, me)} accepted "${p.crimeName}"`, me);
     }),
 
-    // "Idhu venaam": say no to a new case without a game, a reason or a penalty.
+    // "Not for me": say no to a new case without a game, a reason or a penalty.
     declineProposal: (proposalId) => m((c) => {
       const p = c.proposals.find((x) => x.id === proposalId);
       if (!p || p.proposedFor !== me || !['pending', 'receiver_won'].includes(p.status)) return c;
       const next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'declined', declinedAt: Date.now() } : x)) };
-      return notice(next, { title: 'Idhu venaam 🙏', message: `"${p.crimeName}" ${nameOf(c, me)}-ku comfortable illa. Vera onnu try pannunga.`, target: partner, type: 'proposal' });
+      return notice(next, { title: 'Not for me 🙏', message: `${nameOf(c, me)} is not comfortable with "${p.crimeName}". Try another one.`, target: partner, type: 'proposal' });
     }),
 
     denyProposal: (proposalId) => m((c) => {
@@ -500,7 +500,7 @@ export function makeActions(coupleId, me, store = null) {
 
     deleteRule: (owner, ruleId) => m((c) => {
       const rule = c.crimeLists[owner]?.find((r) => r.id === ruleId);
-      // The one who made it, or the one who has to follow it ("Idhu venaam" after accepting).
+      // The one who made it, or the one who has to follow it ("Not for me" after accepting).
       if (!rule || (rule.createdBy !== me && owner !== me)) return c;
       return activity({ ...c, crimeLists: { ...c.crimeLists, [owner]: c.crimeLists[owner].filter((r) => r.id !== ruleId) } }, `${nameOf(c, me)} deleted the rule "${rule.crimeName}"`, me);
     }),
@@ -546,15 +546,15 @@ export function makeActions(coupleId, me, store = null) {
       let next = { ...c, carts: { ...c.carts, [me]: [] }, loggedCrimes: [...logs, ...c.loggedCrimes] };
       next = addXp(next, me, XP.cart);
       next = notice(next, { title: 'Cases filed ⚖️', message: `${nameOf(c, me)} filed ${logs.length} case(s) on you`, target: partner, type: 'crime' });
-      return activity(next, `${nameOf(c, me)} ${logs.length} case pottaanga`, me);
+      return activity(next, `${nameOf(c, me)} filed ${logs.length} case${logs.length === 1 ? '' : 's'}`, me);
     }),
 
-    // "Idhu venaam" on a thandanai already given: it just closes, no escape pass needed.
+    // "Not for me" on a thandanai already given: it just closes, no escape pass needed.
     declinePunishment: (logId) => m((c) => {
       const log = c.loggedCrimes.find((l) => l.id === logId);
       if (!log || log.against !== me || !['pending', 'meet_pending'].includes(log.status)) return c;
       const next = { ...c, loggedCrimes: c.loggedCrimes.map((l) => (l.id === logId ? { ...l, status: 'declined', declinedAt: Date.now() } : l)) };
-      return notice(next, { title: 'Idhu venaam 🙏', message: `"${log.punishment}" ${nameOf(c, me)}-ku comfortable illa. Vera onnu try pannunga.`, target: log.loggedBy, type: 'punishment' });
+      return notice(next, { title: 'Not for me 🙏', message: `${nameOf(c, me)} is not comfortable with "${log.punishment}". Try another one.`, target: log.loggedBy, type: 'punishment' });
     }),
 
     setLimits: (limits) => m((c) => ({ ...c, limits: { ...c.limits, [me]: cleanLimits(limits) } })),
@@ -654,7 +654,7 @@ export function makeActions(coupleId, me, store = null) {
 
     setQuestionPack: (pack) => m((c) => (isPack(pack) && pack !== packFor(c) ? { ...c, qPack: pack } : c)),
 
-    // Pudhu Date deck: both pick one of three cards, do it, and each marks it done.
+    // New date deck: both pick one of three cards, do it, and each marks it done.
     setDeck: (patch) => m((c) => {
       const deck = { ...c.deck };
       if (DECK_PLACES.some((x) => x.value === patch.place)) deck.place = patch.place;
@@ -670,9 +670,9 @@ export function makeActions(coupleId, me, store = null) {
       const card = cards.find((x) => x.id === cardId);
       const next = { ...c, weekly: { ...c.weekly, [week]: { ...(cur.picks ? cur : {}), cards: cards.map((x) => x.id), picks: { ...picks, [me]: cardId } } } };
       if (picks[partner] === cardId) {
-        return notice(next, { title: 'Date fix aachu! 🎉', message: `Indha vaaram: ${card.emoji} ${card.title}`, target: partner, type: 'date' });
+        return notice(next, { title: 'Date set! 🎉', message: `This week: ${card.emoji} ${card.title}`, target: partner, type: 'date' });
       }
-      return notice(next, { title: 'Pudhu Date 🃏', message: `${nameOf(c, me)} "${card.title}" pick pannaanga. Neenga?`, target: partner, type: 'date' });
+      return notice(next, { title: 'New date 🃏', message: `${nameOf(c, me)} picked "${card.title}". Your turn!`, target: partner, type: 'date' });
     }),
 
     markDateDone: () => m((c) => {
@@ -681,7 +681,7 @@ export function makeActions(coupleId, me, store = null) {
       const { chosen } = deckState(c, week, packFor(c));
       if (!chosen || cur[me]) return c;
       let next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, [me]: Date.now() } } };
-      if (!cur[partner]) return activity(next, `${nameOf(c, me)}: "${chosen.title}" mudichaachu`, me);
+      if (!cur[partner]) return activity(next, `${nameOf(c, me)} finished "${chosen.title}"`, me);
       const q = c.quest?.week === week ? c.quest : { id: createId('q'), week, cardId: chosen.id };
       next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, [me]: null } } };
       return finishDate(next, q, chosen);
@@ -690,24 +690,24 @@ export function makeActions(coupleId, me, store = null) {
     // Date Quest --------------------------------------------------------------
     planQuest: ({ day, time }) => m((c) => {
       const at = planTime({ day, time });
-      if (!at || at < Date.now() - 5 * 60000) throw new Error('Inime vara oru neram podunga.');
+      if (!at || at < Date.now() - 5 * 60000) throw new Error('Pick a time that is still to come.');
       const q = questFor(c);
       if (!q || q.step) return c;
       const card = cardById(q.cardId);
       return notice({ ...c, quest: { ...q, plan: { day, time, by: me, ok: false } } },
-        { title: 'Date plan 📅', message: `${nameOf(c, me)}: ${card.emoji} ${card.title}. Indha neram OK-va?`, target: partner, type: 'quest' });
+        { title: 'Date plan 📅', message: `${nameOf(c, me)}: ${card.emoji} ${card.title}. Is this time OK?`, target: partner, type: 'quest' });
     }),
     okQuestPlan: () => m((c) => {
       const q = c.quest;
       if (!q?.plan || q.step || q.plan.ok || q.plan.by === me) return c;
-      return notice({ ...c, quest: { ...q, plan: { ...q.plan, ok: true } } }, { title: 'Date fix 📅', message: `${nameOf(c, me)} OK sollitaanga`, target: partner, type: 'quest' });
+      return notice({ ...c, quest: { ...q, plan: { ...q.plan, ok: true } } }, { title: 'Date set 📅', message: `${nameOf(c, me)} said OK`, target: partner, type: 'quest' });
     }),
     // Both tap ready within 30 minutes and step 1 opens on both phones.
     readyQuest: () => m((c) => {
       const q = questFor(c);
       if (!q || q.step || isReady(q, me)) return c;
       const ready = { ...q.ready, [me]: Date.now() };
-      if (!isReady(q, partner)) return notice({ ...c, quest: { ...q, ready } }, { title: 'Date Quest 🗺️', message: `${nameOf(c, me)} ready! Neengalum ready tap pannunga`, target: partner, type: 'quest' });
+      if (!isReady(q, partner)) return notice({ ...c, quest: { ...q, ready } }, { title: 'Date Quest 🗺️', message: `${nameOf(c, me)} is ready! Tap ready too`, target: partner, type: 'quest' });
       const one = makeWord(c);
       return { ...c, quest: { ...q, ready, step: 1, startedAt: Date.now(), words: { partnerA: one, partnerB: makeWord(c, one.options) }, solved: {}, secrets: makeSecrets(c), proof: {}, end: {} } };
     }),
@@ -736,15 +736,15 @@ export function makeActions(coupleId, me, store = null) {
       if (!q || q.end[me] || !q.secrets[partner].options.includes(guess)) return c;
       const end = { ...q.end, [me]: { guess, line: String(line).trim().slice(0, MAX_LINE) } };
       const done = { ...q, end, place: q.place || String(place).trim().slice(0, MAX_PLACE) };
-      if (!end[partner]) return notice({ ...c, quest: done }, { title: 'Date Quest 🗺️', message: `${nameOf(c, me)} mudichaachu. Un turn!`, target: partner, type: 'quest' });
-      return notice(finishDate(c, done, cardById(q.cardId)), { title: 'Passport stamp! 🛂', message: `"${cardById(q.cardId).title}" stamp vandhaachu`, target: partner, type: 'quest' });
+      if (!end[partner]) return notice({ ...c, quest: done }, { title: 'Date Quest 🗺️', message: `${nameOf(c, me)} is done. Your turn!`, target: partner, type: 'quest' });
+      return notice(finishDate(c, done, cardById(q.cardId)), { title: 'Passport stamp! 🛂', message: `You got the "${cardById(q.cardId).title}" stamp`, target: partner, type: 'quest' });
     }),
     // Either person can stop any time: no penalty, and the week's cards open again.
     stopQuest: (id) => m((c) => {
       if (c.quest?.id !== id) return c;
       const cur = c.weekly[c.quest.week] || {};
       const weekly = cur.partnerA || cur.partnerB ? c.weekly : { ...c.weekly, [c.quest.week]: { ...cur, picks: {} } };
-      return notice({ ...c, quest: null, weekly }, { title: 'Quest stop 👍', message: `${nameOf(c, me)} indha quest venaam nu sonnaanga. Vera card pick pannalaam.`, target: partner, type: 'quest' });
+      return notice({ ...c, quest: null, weekly }, { title: 'Quest stopped 👍', message: `${nameOf(c, me)} stopped this quest. You can pick another card.`, target: partner, type: 'quest' });
     }),
     stampMediaGone: (stampId, slot) => m((c) => {
       if (!c.passport.some((s) => s.id === stampId && s.media?.[slot])) return c;
@@ -828,7 +828,7 @@ export function makeActions(coupleId, me, store = null) {
 
     // "Enkitta kenji": ask the partner to delete a snap (only they can).
     begDelete: (filterName) => m((c) => notice(c, {
-      title: `${nameOf(c, me)} kenjuraanga 🙏`,
+      title: `${nameOf(c, me)} is begging you 🙏`,
       message: filterName ? `Begging you to delete the "${filterName}" snap` : 'Begging you to delete that snap',
       target: partner, type: 'snap'
     })),

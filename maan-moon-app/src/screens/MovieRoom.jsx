@@ -228,7 +228,7 @@ export default function MovieRoom({ movie, onBack }) {
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
     try { await stageRef.current.requestFullscreen(); await window.screen.orientation?.lock?.('landscape'); } catch { /* not supported here */ }
   };
-  const react = (emoji) => addNote(couple.id, movie.id, me, uid, { kind: 'reaction', text: emoji, t: target.started ? target.pos : null }).catch(() => toast('Anupa mudiyala.', 'error'));
+  const react = (emoji) => addNote(couple.id, movie.id, me, uid, { kind: 'reaction', text: emoji, t: target.started ? target.pos : null }).catch(() => toast('Could not send.', 'error'));
 
   const over = target.started && target.playing && target.pos >= (duration ? duration + 5 : LONG_FILM_S);
   const resumeAt = Math.max(mine?.pos || 0, theirs?.pos || 0);
@@ -274,8 +274,8 @@ export default function MovieRoom({ movie, onBack }) {
             {movie.mode === 'ott' ? (
               <div className={`movie-screen movie-clock ${askMe ? 'alert' : ''}`} aria-live="assertive">
                 {askMe
-                  ? <><strong>{target.playing ? '▶ Press play' : '⏸ Press pause'}</strong><span className="big">{formatTime(target.pos)}</span><Button variant="dark" onClick={() => setDoneSeq(view.seq)}>Panniten</Button></>
-                  : <><span className="big">{target.started ? formatTime(target.pos) : target.startsIn != null ? formatTime(Math.ceil(target.startsIn)) : '🍿'}</span><span className="small">{target.started ? 'OTT la indha neram irukanum' : 'Open the movie in your OTT app at 0:00'}</span></>}
+                  ? <><strong>{target.playing ? '▶ Press play' : '⏸ Press pause'}</strong><span className="big">{formatTime(target.pos)}</span><Button variant="dark" onClick={() => setDoneSeq(view.seq)}>Done</Button></>
+                  : <><span className="big">{target.started ? formatTime(target.pos) : target.startsIn != null ? formatTime(Math.ceil(target.startsIn)) : '🍿'}</span><span className="small">{target.started ? 'Your OTT app should be at this time' : 'Open the movie in your OTT app at 0:00'}</span></>}
               </div>
             ) : null}
 
@@ -287,10 +287,10 @@ export default function MovieRoom({ movie, onBack }) {
                   {duration ? <Scrubber pos={target.pos} duration={duration} onSeek={(pos) => command({ pos })} /> : null}
                   <div className="movie-controls">
                     <button aria-label="Speed" onClick={() => setSheet('rate')}><Gauge size={18} /><span className="tiny">{target.rate}x</span></button>
-                    <button aria-label="10 second pinnadi" onClick={() => jump(-10)}><RotateCcw size={20} /></button>
+                    <button aria-label="Back 10 seconds" onClick={() => jump(-10)}><RotateCcw size={20} /></button>
                     <button className="main" aria-label={target.playing ? 'Pause' : 'Play'} onClick={() => command({ playing: !target.playing })}>{target.playing ? <Pause size={24} /> : <Play size={24} />}</button>
-                    <button aria-label="10 second munnadi" onClick={() => jump(10)}><RotateCw size={20} /></button>
-                    {movie.mode === 'ott' ? <button aria-label="Time ku po" onClick={() => setSheet('goto')}><span className="tiny">0:00</span></button>
+                    <button aria-label="Forward 10 seconds" onClick={() => jump(10)}><RotateCw size={20} /></button>
+                    {movie.mode === 'ott' ? <button aria-label="Go to a time" onClick={() => setSheet('goto')}><span className="tiny">0:00</span></button>
                       : <button aria-label="Full screen" onClick={fullscreen}><Maximize size={18} /></button>}
                   </div>
                 </>
@@ -339,7 +339,7 @@ function Scrubber({ pos, duration, onSeek }) {
   return (
     <div className="row tight tiny">
       <span>{formatTime(value)}</span>
-      <input className="movie-scrub" type="range" aria-label="Padam position" aria-valuetext={formatTime(value)} min={0} max={Math.floor(duration)} step={1} value={Math.floor(value)}
+      <input className="movie-scrub" type="range" aria-label="Movie position" aria-valuetext={formatTime(value)} min={0} max={Math.floor(duration)} step={1} value={Math.floor(value)}
         onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={drop} onPointerCancel={() => setDrag(null)} onKeyUp={drop} onBlur={drop} />
       <span>{formatTime(duration)}</span>
     </div>
@@ -353,7 +353,7 @@ function GoTo({ onClose, onGo }) {
     <Sheet open onClose={onClose} title="Go to time">
       <p className="muted small">Type the time shown in your OTT app (12:45 or 1:02:30). It changes for both.</p>
       <input value={text} placeholder="12:45" onChange={(e) => setText(e.target.value)} />
-      <Button disabled={pos == null} onClick={() => { onGo(pos); onClose(); }}>Po</Button>
+      <Button disabled={pos == null} onClick={() => { onGo(pos); onClose(); }}>Go</Button>
     </Sheet>
   );
 }

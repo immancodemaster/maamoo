@@ -17,7 +17,7 @@ export default function PingStrip() {
     <div className="ping-strip small">
       {fresh(theirs) && !theirs.reply ? (
         <>
-          <span>{name} unna ninaichaanga 💭 · {timeAgo(theirs.at)}</span>
+          <span>{name} thought of you 💭 · {timeAgo(theirs.at)}</span>
           {REPLIES.map((e) => (
             <button key={e} className="emoji" aria-label={`Reply ${e}`} onClick={() => run(() => actions.replyPing(e), { ok: `Sent ${e}` })}>{e}</button>
           ))}

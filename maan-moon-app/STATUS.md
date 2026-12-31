@@ -109,6 +109,12 @@ Fixed today:
 
 ## Changelog
 
+### 2026-12-31 — simple English text (branch `feat/simple-english`)
+- App text rule: simple English everywhere. Kept on purpose: Naatamai, Thandanai, Pallanguzhi, NPPT, a few stickers and game words, and the Tanglish/Tamil pick-up styles people choose.
+- Settings > Language (was Chat style): questions and date cards stay English unless a language is picked; the AI rewrites them.
+- `functions/push.js` and `functions/chatPush.js` changed ("New message"): needs a functions deploy.
+- versionCode 13. Small icon buttons are at least 44 px wide.
+
 ### 2026-12-31 — Chat, profile, 24h stories, instant photos (branch `feat/chat`, on top of `feat/safety` and `feat/push-v10`)
 - New **Chat** tab (the shared diary, once the Stories tab, is now More → Diary). Code: `src/lib/chat.js`, `moments.js`, `profile.js`, `useSocial.js`; screens `Chat`, `ChatRoom`, `Moments`, `Profile`; styles in `src/chat.css`.
 - Chat: ticks, typing, reply, reactions, edit (15 min), delete, star, pin, forward, search, mute, clear, colours, disappearing messages, stickers, voice (1 min), photos, 1-time photos. Own ideas: time-lock message, "Konjam neram kudu" 15-min pause, "Case podu" from a message.

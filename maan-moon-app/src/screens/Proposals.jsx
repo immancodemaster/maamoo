@@ -15,7 +15,7 @@ const STATUS = {
   receiver_won: { label: 'Receiver won', tone: 'rose' },
   accepted: { label: 'Accepted', tone: 'mint' },
   denied: { label: 'Denied', tone: '' },
-  declined: { label: 'Idhu venaam', tone: '' }
+  declined: { label: 'Not for me', tone: '' }
 };
 
 export default function Proposals() {
@@ -28,7 +28,7 @@ export default function Proposals() {
 
   return (
     <div className="screen">
-      <PageHeader title="Cases ⚖️" subtitle={`Between you and ${nameOf(couple, partner)}`} right={<Button onClick={() => setComposeOpen(true)} className="sm"><Plus size={16} /> Case போடு</Button>} />
+      <PageHeader title="Cases ⚖️" subtitle={`Between you and ${nameOf(couple, partner)}`} right={<Button onClick={() => setComposeOpen(true)} className="sm"><Plus size={16} /> File a case</Button>} />
       <Segmented value={view} onChange={setView} options={[
         { value: 'forme', label: 'For me', badge: waiting },
         { value: 'sent', label: 'Sent' },
@@ -37,11 +37,11 @@ export default function Proposals() {
       {view === 'rules' ? <RuleBook /> : (
         <div className="stack">
           {(view === 'forme' ? forMe : sent).length === 0
-            ? <EmptyState emoji={view === 'forme' ? '😇' : '📝'} title={view === 'forme' ? 'No cases on you' : 'No cases yet'} text={view === 'forme' ? 'All clear 😇' : 'If they break a rule, file a case with a cute thandanai.'} action={view === 'sent' ? <Button onClick={() => setComposeOpen(true)}><Plus size={16} /> Case போடு</Button> : null} />
+            ? <EmptyState emoji={view === 'forme' ? '😇' : '📝'} title={view === 'forme' ? 'No cases on you' : 'No cases yet'} text={view === 'forme' ? 'All clear 😇' : 'If they break a rule, file a case with a cute thandanai.'} action={view === 'sent' ? <Button onClick={() => setComposeOpen(true)}><Plus size={16} /> File a case</Button> : null} />
             : (view === 'forme' ? forMe : sent).map((p, i) => <ProposalCard key={p.id} proposal={p} delay={i * 0.04} />)}
         </div>
       )}
-      <Sheet open={composeOpen} onClose={() => setComposeOpen(false)} title={`${nameOf(couple, partner)} mela Case போடு`}>
+      <Sheet open={composeOpen} onClose={() => setComposeOpen(false)} title={`File a case on ${nameOf(couple, partner)}`}>
         <ComposeProposal onDone={() => { setComposeOpen(false); setView('sent'); }} />
       </Sheet>
     </div>
@@ -75,14 +75,14 @@ export function ComposeProposal({ onDone, initial }) {
     }
     if (!text || limitHit(avoid, text)) text = readyPunishment(aiMode, avoid, form.punishment) || '';
     if (text) setForm((f) => ({ ...f, punishment: text }));
-    else toast('Indha list-ku ready-made illa. Neenga type pannunga.', 'error');
+    else toast('No ready-made ones left for this list. Type your own.', 'error');
     setAiBusy(false);
   }
 
   async function submit(e) {
     e.preventDefault();
     const ok = await run(() => actions.propose({
-      crimeName: form.crimeName.trim().slice(0, 60), rule: (form.rule.trim() || `Inime idhu koodaadhu: ${form.crimeName.trim()}`).slice(0, 200),
+      crimeName: form.crimeName.trim().slice(0, 60), rule: (form.rule.trim() || `Not allowed from now on: ${form.crimeName.trim()}`).slice(0, 200),
       punishment: form.punishment.trim().slice(0, 200), punishmentType: form.punishmentType, severity: form.severity
     }), { ok: 'Proposal sent', xp: 5 });
     if (ok) { drafts.delete(draftKey); onDone?.(); }
@@ -95,11 +95,11 @@ export function ComposeProposal({ onDone, initial }) {
           <button type="button" key={t.crimeName} className={`chip ${picked === t ? 'active' : ''}`} aria-pressed={picked === t} onClick={() => setForm((f) => ({ ...f, ...t }))}>{t.crimeName}</button>
         ))}
       </div>
-      <Field label="Enna pannaanga?"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Mela onnu tap pannunga, illa type pannunga" required /></Field>
+      <Field label="What did they do?"><input value={form.crimeName} onChange={set('crimeName')} maxLength={60} placeholder="Tap one above, or type here" required /></Field>
       <Field label="Thandanai">
         <textarea value={form.punishment} onChange={set('punishment')} maxLength={200} rows={2} placeholder="Send one sweet voice note" required />
       </Field>
-      <Button type="button" variant="ghost" onClick={suggest} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Thinking…' : 'Vera thandanai'}</Button>
+      <Button type="button" variant="ghost" onClick={suggest} disabled={aiBusy}><Wand2 size={16} className={aiBusy ? 'anim-spin' : ''} /> {aiBusy ? 'Thinking…' : 'Another thandanai'}</Button>
       <button type="button" className="link" aria-expanded={more} onClick={() => setMore((v) => !v)}>More options <ChevronDown size={16} className={more ? 'flip' : ''} /></button>
       {more ? (
         <div className="stack">
@@ -119,9 +119,9 @@ export function ComposeProposal({ onDone, initial }) {
           </div>
         </div>
       ) : null}
-      {limitLabels(avoid).length ? <p className="muted small">{nameOf(couple, partner)}-ku venaam: {limitLabels(avoid).join(' · ')}</p> : null}
-      {hit ? <p className="error" role="alert">Idhu avanga venaam list-la irukku: {hit}. Vera onnu podunga.</p> : null}
-      <Button type="submit" disabled={Boolean(hit)}><Sparkles size={16} /> Case போடு · +5 XP</Button>
+      {limitLabels(avoid).length ? <p className="muted small">{nameOf(couple, partner)} said no to: {limitLabels(avoid).join(' · ')}</p> : null}
+      {hit ? <p className="error" role="alert">This is on their "Not for me" list: {hit}. Try another one.</p> : null}
+      <Button type="submit" disabled={Boolean(hit)}><Sparkles size={16} /> File a case · +5 XP</Button>
     </form>
   );
 }
@@ -155,24 +155,24 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
 
       {isReceiver && p.status === 'pending' ? (
         <div className="row">
-          <Button className="grow" busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept</Button>
+          <Button className="grow" busyText="Sending…" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. It is in your thandanai list', xp: 20, celebrate: true })}>Accept</Button>
           <Button variant="dark" className="grow" onClick={() => setChooser(true)}>Play to escape</Button>
         </div>
       ) : null}
       {isReceiver && p.status === 'pending' ? (
         <div className="row tight center-row">
-          <button className="link" onClick={() => run(() => actions.declineProposal(p.id), { ok: 'Sari, idhu venaam 👍' })}>Idhu venaam</button>
-          <InfoTip title="Idhu venaam">Comfortable illa na, kaaranam solla thevai illa. XP, escape pass edhuvum kuraiyaadhu.</InfoTip>
+          <button className="link" onClick={() => run(() => actions.declineProposal(p.id), { ok: 'Okay, we skipped it 👍' })}>Not for me</button>
+          <InfoTip title="Not for me">Not comfortable? You don't have to say why. You lose no XP and no escape pass.</InfoTip>
         </div>
       ) : null}
 
       {isReceiver && p.status === 'receiver_won' ? (
         <div className="win-box">
           <strong>🏆 You won! Choose the twist:</strong>
-          <Field label="Thandanai maathu"><input value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={200} /></Field>
+          <Field label="Change the thandanai"><input value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={200} /></Field>
           <div className="row wrap">
-            <Button className="grow" busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. Thandanai list-la irukku', xp: 20, celebrate: true })}>Accept original</Button>
-            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} busyText="Anuppudhu…" onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Maathi accept panniteenga. Thandanai list-la irukku', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
+            <Button className="grow" busyText="Sending…" onClick={() => run(() => actions.acceptProposal(p.id), { ok: 'Accepted. It is in your thandanai list', xp: 20, celebrate: true })}>Accept original</Button>
+            <Button variant="ghost" className="grow" disabled={!edit.trim() || edit.trim() === p.punishment} busyText="Sending…" onClick={() => run(() => actions.acceptProposal(p.id, edit), { ok: 'Changed and accepted. It is in your thandanai list', xp: 20, celebrate: true })}><Edit3 size={15} /> Accept edited</Button>
             <Button variant="danger" className="grow" onClick={() => run(() => actions.denyProposal(p.id), { ok: 'Denied with dramatic dignity' })}>Deny</Button>
           </div>
         </div>
@@ -203,7 +203,7 @@ function RuleBook() {
               {couple.crimeLists[slot].map((r) => (
                 <li key={r.id}>
                   <div className="grow"><strong>{r.crimeName}</strong><p className="muted small">{r.rule}</p><p className="small">⚖️ {r.punishment}</p></div>
-                  {slot === me && r.createdBy !== me ? <button className="link" aria-label={`Idhu venaam: ${r.crimeName}`} onClick={() => run(() => actions.deleteRule(slot, r.id), { ok: 'Rule eduthaachu 👍' })}>Venaam</button> : null}
+                  {slot === me && r.createdBy !== me ? <button className="link" aria-label={`Remove rule: ${r.crimeName}`} onClick={() => run(() => actions.deleteRule(slot, r.id), { ok: 'Rule removed 👍' })}>Remove</button> : null}
                   {r.createdBy === me ? <button className="icon-btn danger" aria-label={`Delete rule ${r.crimeName}`} onClick={() => run(() => actions.deleteRule(slot, r.id), { ok: 'Rule deleted' })}><Trash2 size={16} /></button> : null}
                 </li>
               ))}

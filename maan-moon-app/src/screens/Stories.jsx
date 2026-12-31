@@ -19,7 +19,7 @@ export default function Stories({ onBack }) {
 
   async function post(e) {
     e.preventDefault();
-    const ok = await run(async () => { await postStory(couple.id, { author: me, authorUid: uid, mood, text }); await actions.rewardStory(); }, { ok: 'Diary-la save aachu 📖', xp: 5 });
+    const ok = await run(async () => { await postStory(couple.id, { author: me, authorUid: uid, mood, text }); await actions.rewardStory(); }, { ok: 'Saved in your diary 📖', xp: 5 });
     if (ok) setText('');
   }
 
@@ -35,7 +35,7 @@ export default function Stories({ onBack }) {
           <Button type="submit" disabled={!text.trim()}><Send size={16} /> Post · +5 XP</Button>
         </form>
       </Glass>
-      {stories === null ? <p className="muted center">Loading…</p> : stories.length === 0 ? <EmptyState emoji="📖" title="Diary kaaliya irukku" text="Write the first page of your diary." /> : (
+      {stories === null ? <p className="muted center">Loading…</p> : stories.length === 0 ? <EmptyState emoji="📖" title="Your diary is empty" text="Write the first page of your diary." /> : (
         <div className="stack">
           {stories.map((s, i) => (
             <Glass key={s.id} className="card story" delay={Math.min(i, 8) * 0.04}>

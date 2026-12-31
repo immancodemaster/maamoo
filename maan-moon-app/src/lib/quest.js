@@ -13,29 +13,29 @@ export const MAX_LINE = 140;
 export const MAX_PLACE = 40;
 
 export const QUEST_WORDS = [
-  'Auto', 'Filter coffee', 'Kuthu dance', 'Biryani', 'Mottai maadi', 'Alarm', 'Traffic police', 'Cricket umpire', 'Dosa', 'Elephant',
+  'Auto', 'Filter coffee', 'Kuthu dance', 'Biryani', 'Terrace', 'Alarm', 'Traffic police', 'Cricket umpire', 'Dosa', 'Elephant',
   'Lift', 'Monkey', 'Bus conductor', 'Wedding stage', 'Swimming', 'Helmet', 'Rain', 'Ice cream', 'Gym', 'Ghost',
-  'Parotta master', 'Selfie', 'Temple bell', 'Kite', 'Tailor', 'Panju mittai', 'Exam hall', 'Barber', 'Jallikattu', 'Train',
-  'Guitar', 'Pani puri', 'Washing machine', 'Superstar', 'Yoga', 'Mosquito', 'Pottu', 'Umbrella', 'Goalkeeper', 'Coconut tree'
+  'Parotta master', 'Selfie', 'Temple bell', 'Kite', 'Tailor', 'Cotton candy', 'Exam hall', 'Barber', 'Jallikattu', 'Train',
+  'Guitar', 'Pani puri', 'Washing machine', 'Superstar', 'Yoga', 'Mosquito', 'Bindi', 'Umbrella', 'Goalkeeper', 'Coconut tree'
 ];
 
 // Small and kind on purpose: nothing about touch, looks, money or filming someone secretly.
 export const QUEST_SECRETS = [
-  { id: 'laugh3', text: 'Avangala 3 thadava sirikka vei' },
-  { id: 'wordnalla', text: '"Super" nu 5 thadava sollu, avanga kandupidikka koodaadhu' },
-  { id: 'compliment', text: '2 compliment sollu, normal-a pesura maadhiri' },
-  { id: 'hum', text: 'Ore paatta 3 thadava hum pannu' },
-  { id: 'question', text: 'Avanga chinna vayasu pathi 2 question kelu' },
-  { id: 'thanks', text: 'Avanga senja chinna vishayathukku 3 thadava thanks sollu' },
-  { id: 'copy', text: 'Avanga pesura style-a konja neram copy pannu' },
-  { id: 'tree', text: 'Oru maram illa poo pathi periya story sollu' },
-  { id: 'agree', text: 'Avanga solra adutha 3 vishayathukkum "correct" nu sollu' },
-  { id: 'slow', text: 'Romba slow-a 1 nimisham pesu' },
-  { id: 'future', text: 'Next year pathi oru plan sollu' },
-  { id: 'animal', text: 'Oru animal peru 4 thadava use pannu' },
-  { id: 'memory', text: 'Namma pazhaya memory onnu nyabagam paduthu' },
-  { id: 'hero', text: 'Oru padam dialogue-a serious-a sollu' },
-  { id: 'choose', text: 'Rendu thadava avanga choice-a mudhalla kelu' }
+  { id: 'laugh3', text: 'Make them laugh 3 times' },
+  { id: 'wordnalla', text: 'Say "super" 5 times without them noticing' },
+  { id: 'compliment', text: 'Give 2 compliments, like it is normal talk' },
+  { id: 'hum', text: 'Hum the same song 3 times' },
+  { id: 'question', text: 'Ask 2 questions about their childhood' },
+  { id: 'thanks', text: 'Say thanks 3 times for small things they do' },
+  { id: 'copy', text: 'Copy how they talk for a little while' },
+  { id: 'tree', text: 'Tell a long story about a tree or a flower' },
+  { id: 'agree', text: 'Say "correct" to the next 3 things they say' },
+  { id: 'slow', text: 'Talk very slowly for 1 minute' },
+  { id: 'future', text: 'Tell them a plan for next year' },
+  { id: 'animal', text: 'Use an animal name 4 times' },
+  { id: 'memory', text: 'Bring up an old memory of you two' },
+  { id: 'hero', text: 'Say a movie line in a serious way' },
+  { id: 'choose', text: 'Ask what they want first, 2 times' }
 ];
 export const secretById = (id) => QUEST_SECRETS.find((x) => x.id === id) || null;
 

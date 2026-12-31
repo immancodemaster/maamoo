@@ -121,9 +121,9 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .btn { border: 0; min-height: 46px; padding: 0 18px; border-radius: 15px; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .15s, filter .2s, opacity .2s; }
 .btn:active { transform: scale(.95); }
 .btn:disabled:not([aria-busy]) { background: rgba(43, 35, 64, .1); color: #675f7d; border-color: transparent; box-shadow: none; cursor: not-allowed; transform: none; }
-.btn[aria-busy] { cursor: progress; transform: none; } /* keeps its colour, so "Anuppudhu…" stays readable on dark cards */
+.btn[aria-busy] { cursor: progress; transform: none; } /* keeps its colour, so "Sending…" stays readable on dark cards */
 .btn svg { flex: none; }
-.btn.sm { min-height: 44px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
+.btn.sm { min-height: 44px; min-width: 44px; padding: 0 12px; font-size: 13px; border-radius: 12px; }
 .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 8px 20px var(--accent-glow); }
 .btn-dark { background: var(--ink); color: #fff; }
 .btn-ghost { background: rgba(255, 255, 255, .6); color: var(--ink); border: 1px solid rgba(43, 35, 64, .12); }
@@ -533,7 +533,7 @@ a.btn { text-decoration: none; }
 .info-tip { border: 0; background: none; color: inherit; opacity: .8; padding: 14px; margin: -14px; display: inline-flex; align-items: center; vertical-align: middle; cursor: pointer; }
 .info-body { line-height: 1.5; padding-bottom: 8px; }
 
-/* ---------- question packs, date deck, "Idhu venaam" ---------- */
+/* ---------- question packs, date deck, "Not for me" ---------- */
 .pack-chip { align-self: flex-start; min-height: 44px; }
 .template.picked { border: 2px solid var(--ink); }
 .center-row { justify-content: center; }
@@ -584,7 +584,7 @@ a.btn { text-decoration: none; }
 .or-line { display: flex; align-items: center; gap: 10px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: rgba(43, 35, 64, .14); }
 
-/* Namma neram, Veedu, recap, Pallanguzhi */
+/* Our time, Our home, recap, Pallanguzhi */
 .qa { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-bottom: 1px solid rgba(43, 35, 64, .08); }
 .block { display: block; }
 .struck { text-decoration: line-through; opacity: .6; }

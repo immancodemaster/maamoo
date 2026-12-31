@@ -105,17 +105,17 @@ export function Settings({ onBack }) {
       <LimitsCard delay={0.065} />
 
       <Glass className="card" delay={0.07}>
-        <h2 className="section-title">💬 Chat style</h2>
-        <p className="row tight small muted">How the app talks to you <InfoTip title="Chat style">Used by the AI and the daily card. Auto picks from your phone's language and time zone: {labelOf(guessChatStyle())}.</InfoTip></p>
-        <select value={chatStyle} onChange={(e) => setChatStyle(e.target.value)} aria-label="Chat style">
+        <h2 className="section-title">💬 Language</h2>
+        <p className="row tight small muted">For questions, date cards and Naatamai <InfoTip title="Language">The app is in simple English. Pick another language and the questions, date cards and Naatamai use it. On Auto, only Naatamai and the AI change, from your phone's settings: {labelOf(guessChatStyle())}.</InfoTip></p>
+        <select value={chatStyle} onChange={(e) => setChatStyle(e.target.value)} aria-label="Language">
           {CHAT_STYLES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <Button disabled={chatStyle === (profile.chatStyle || 'auto')} onClick={() => run(() => actions.updateMyProfile({ chatStyle }), { ok: 'Chat style saved' })}>Save</Button>
+        <Button disabled={chatStyle === (profile.chatStyle || 'auto')} onClick={() => run(() => actions.updateMyProfile({ chatStyle }), { ok: 'Language saved' })}>Save</Button>
       </Glass>
 
       <Glass className="card" delay={0.075}>
         <h2 className="section-title">Privacy</h2>
-        <label className="check"><input type="checkbox" checked={Boolean(couple.hideSeen[me])} onChange={(e) => { const on = e.target.checked; run(() => actions.setHideSeen(on), { ok: on ? 'Last seen off' : 'Last seen on' }); }} /><span>Last seen, online maraikkavum. Neengalum avangaladha paaka mudiyaadhu.</span></label>
+        <label className="check"><input type="checkbox" checked={Boolean(couple.hideSeen[me])} onChange={(e) => { const on = e.target.checked; run(() => actions.setHideSeen(on), { ok: on ? 'Last seen off' : 'Last seen on' }); }} /><span>Hide my last seen and online. You won&apos;t see theirs either.</span></label>
         <AppLockCard />
       </Glass>
 
@@ -149,20 +149,20 @@ export function Settings({ onBack }) {
 
       <Glass className="card" delay={0.2}>
         <h2 className="section-title">Leave maamOo</h2>
-        <p className="muted small">Unpair panna room udane close aagum. 7 naal kalichu dhaan delete aagum.</p>
+        <p className="muted small">If you unpair, the room closes right away. It is deleted after 7 days.</p>
         <DownloadRoom couple={couple} />
         <Button variant="danger-ghost" onClick={() => setDanger('unpair')}><UserX size={16} /> Unpair</Button>
         <Button variant="danger-ghost" onClick={() => setDanger('delete')}><Trash2 size={16} /> Delete my account</Button>
       </Glass>
       <p className="muted tiny center">maamOo v{import.meta.env.VITE_APP_VERSION || '2.0.0'} · made with too much cringe</p>
 
-      <Sheet open={Boolean(danger)} onClose={() => { setDanger(null); setPassword(''); }} title={danger === 'delete' ? 'Delete account?' : 'Unpair pannalaama?'}>
+      <Sheet open={Boolean(danger)} onClose={() => { setDanger(null); setPassword(''); }} title={danger === 'delete' ? 'Delete account?' : 'Unpair?'}>
         <div className="stack">
           <p>{danger === 'delete'
             ? 'This permanently deletes your login, your profile, your friends list and your shared room (stories, rules, dreams, games) for both of you. This cannot be undone.'
-            : `${nameOf(couple, partner)} kooda irukka room udane close aagum, rendu perukkum. 7 naal varaikum rendu perum download pannalaam. Rendu perum OK sonna thirumba thirakkalaam. Apram ellaam delete aagidum.`}</p>
+            : `Your room with ${nameOf(couple, partner)} closes right away for both of you. For 7 days you can both download it, or open it again if you both say OK. After that everything is deleted.`}</p>
           {danger === 'delete' && usesPassword(authUser) ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : null}
-          <Button variant="danger" disabled={busy || (danger === 'delete' && usesPassword(authUser) && password.length < 6)} onClick={doDanger}>{busy ? 'Wait…' : danger === 'delete' ? 'Yes, delete permanently' : 'Aama, unpair pannu'}</Button>
+          <Button variant="danger" disabled={busy || (danger === 'delete' && usesPassword(authUser) && password.length < 6)} onClick={doDanger}>{busy ? 'Wait…' : danger === 'delete' ? 'Yes, delete permanently' : 'Yes, unpair'}</Button>
         </div>
       </Sheet>
     </div>

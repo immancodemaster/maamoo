@@ -5,7 +5,7 @@ import { chatStylePrompt } from './chatStyles.js';
 
 const AI_URL = import.meta.env.VITE_AI_URL || 'https://maamoo-ai.maamoo.workers.dev';
 const AI_OFF = 'Naatamai is resting. AI is not available right now, try again later.';
-const AI_BUSY = 'Naatamai ku puriyala, konjam kazhichu try pannunga.';
+const AI_BUSY = 'Naatamai did not get that. Try again in a little while.';
 let blockedUntil = 0; // once the free day is used up, wait before asking again
 
 async function ask(prompt) {
@@ -28,7 +28,7 @@ async function ask(prompt) {
   }
   if (status === 200 && body?.text) return body.text.trim();
   console.error('[maamOo AI]', status, body?.error);
-  if (body?.error === 'slow_down') throw new Error('Konjam porunga, oru nimisham kazhichu try pannunga.');
+  if (body?.error === 'slow_down') throw new Error('Please wait. Try again in a minute.');
   if (body?.error === 'daily_limit') { blockedUntil = Date.now() + 10 * 60000; throw new Error(AI_OFF); }
   throw new Error(AI_BUSY);
 }
@@ -68,11 +68,11 @@ Reply ONLY with JSON (no markdown):
 
 const PICKUP_MODES = {
   cute: 'sweet and adorable', flirty: 'playfully flirty but clean', savage: 'confidently savage with a loving twist',
-  filmy: 'dramatic Tamil-cinema style dialogue in Tanglish', tanglish: 'in Tanglish, playful and modern', tamil: 'in Tamil script, romantic'
+  filmy: 'dramatic movie-hero style dialogue', tanglish: 'in Tanglish, playful and modern', tamil: 'in Tamil script, romantic'
 };
 
-// Modes that already name a language (filmy, tanglish, tamil) keep it; the others follow the chat style.
-const LANGUAGE_MODES = ['filmy', 'tanglish', 'tamil'];
+// Modes that already name a language (tanglish, tamil) keep it; the others follow the chat style.
+const LANGUAGE_MODES = ['tanglish', 'tamil'];
 
 export function suggestPickup(mode, from, to, style) {
   const lang = LANGUAGE_MODES.includes(mode) ? '' : ` ${chatStylePrompt(style) || ''}`;
@@ -83,7 +83,7 @@ const PUNISH_MODES = {
   funny: 'hilariously embarrassing but harmless', romantic: 'a sweet romantic task', savage: 'playfully dramatic', soft: 'a tiny easy cute task'
 };
 
-// avoid = the receiver's "Idhu venaam" list, as plain words.
+// avoid = the receiver's "Not for me" list, as plain words.
 export function suggestPunishment(crimeName, rule, mode, style, avoid = []) {
   const skip = avoid.length ? ` Never involve these topics, the person said no to them: ${avoid.join('; ')}.` : '';
   const lang = chatStylePrompt(style) ? ` ${chatStylePrompt(style)}` : ` ${languageHint(`${crimeName} ${rule}`)}`;
@@ -91,13 +91,13 @@ export function suggestPunishment(crimeName, rule, mode, style, avoid = []) {
 }
 
 // Fixed app text (daily card, date deck) in the person's chat style.
-// Tanglish is how it's written, so Tanglish and Auto keep the original. Cached per phone.
+// It is written in simple English, so English and Auto keep the original. Cached per phone.
 export async function localizeText(text, style) {
   const target = chatStylePrompt(style);
-  if (!text || !target || style === 'tanglish') return text;
-  const key = `maamoo.l10n.${style}.${text}`;
+  if (!text || !target || style === 'english') return text;
+  const key = `maamoo.l10n2.${style}.${text}`;
   try { const hit = localStorage.getItem(key); if (hit) return hit; } catch { /* storage off */ }
-  const out = (await ask(`Rewrite this short Tanglish line from a couples app so it keeps the same meaning, emoji and playful tone. ${target} Reply with only the rewritten line, no quotes.\n\n${text}`)).trim().slice(0, 300);
+  const out = (await ask(`Rewrite this short English line from a couples app so it keeps the same meaning, emoji and playful tone. ${target} Reply with only the rewritten line, no quotes.\n\n${text}`)).trim().slice(0, 300);
   try { localStorage.setItem(key, out); } catch { /* storage off */ }
   return out || text;
 }

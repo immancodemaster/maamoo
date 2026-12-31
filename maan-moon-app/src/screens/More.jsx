@@ -13,19 +13,19 @@ export default function More() {
     { id: 'punishments', label: 'Thandanai', sub: 'Punishments, reviews, escape pass', icon: ShoppingCart, tone: 'lilac', badge: count('crime') + count('punishment') + count('bonus') },
     { id: 'pickup', label: 'Pick-up lines', sub: 'Make them blush, win escape passes', icon: MessageCircleHeart, tone: '', badge: count('pickup') },
     { id: 'naatamai', label: 'Naatamai', sub: 'AI panchayat for fights', icon: Gavel, tone: 'butter', badge: count('naatamai') },
-    { id: 'together', label: 'Namma neram', sub: 'Vaara pechu, nalla news, idhe naal', icon: Hourglass, tone: 'rose', badge: count('together') },
-    { id: 'veedu', label: 'Namma veedu', sub: 'Innaiku eppadi, velai, maasa plan', icon: House, tone: '' },
+    { id: 'together', label: 'Our time', sub: 'Weekly talk, good news, old memories', icon: Hourglass, tone: 'rose', badge: count('together') },
+    { id: 'veedu', label: 'Our home', sub: 'Your day, housework, monthly plan', icon: House, tone: '' },
     { id: 'dreams', label: 'ASEL corner', sub: 'Future dreams, just you two', icon: Moon, tone: 'mint', badge: count('asel') }
   ];
   const rows = [
-    { id: 'profile', label: 'Un profile', sub: 'Photo, bio', icon: UserRound },
-    { id: 'stories', label: 'Diary', sub: 'Namma shared diary', icon: BookHeart, badge: count('story') },
-    { id: 'passport', label: 'Namma Passport', sub: `${couple.passport.length} date stamp${couple.passport.length === 1 ? '' : 's'}`, icon: BadgeCheck },
-    { id: 'recap', label: 'Maasa recap', sub: 'Indha maasam enna panninom', icon: BarChart3 },
+    { id: 'profile', label: 'My profile', sub: 'Photo, bio', icon: UserRound },
+    { id: 'stories', label: 'Diary', sub: 'Your shared diary', icon: BookHeart, badge: count('story') },
+    { id: 'passport', label: 'Our Passport', sub: `${couple.passport.length} date stamp${couple.passport.length === 1 ? '' : 's'}`, icon: BadgeCheck },
+    { id: 'recap', label: 'Monthly recap', sub: 'What we did this month', icon: BarChart3 },
     { id: 'friends', label: 'Friends gang', sub: 'Add friends, compare levels, poke', icon: Users, badge: gangNews },
     { id: 'gang', label: 'Gang room', sub: '3 to 8 friends: rules, vote, dare', icon: UsersRound, badge: gangs?.asked.length },
     { id: 'notifications', label: 'Notifications', sub: `${unread.length} unread`, icon: Bell, badge: unread.length },
-    { id: 'settings', label: 'Settings', sub: 'Profile, relationship, love note', icon: Cog }
+    { id: 'settings', label: 'Settings', sub: 'Profile, language, love note', icon: Cog }
   ];
 
   return (

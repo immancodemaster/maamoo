@@ -1,7 +1,7 @@
 // Phone notification for one new chat message. No Firebase imports, so it is easy to test.
 import { cut, QUIET, sendTo } from './push.js';
 
-export const HIDDEN = 'Pudhu message 💬';
+export const HIDDEN = 'New message 💬';
 
 // The words show on the lock screen only if the receiver chose that, and never for a 1-time photo or a locked message.
 export function previewFor(message, showText) {

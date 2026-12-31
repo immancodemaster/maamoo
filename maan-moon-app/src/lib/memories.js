@@ -1,4 +1,4 @@
-// Old diary entries and kept snaps for "Idhe naal". Read once when the page opens.
+// Old diary entries and kept snaps for "On this day". Read once when the page opens.
 import { collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { localDay } from './couple.js';

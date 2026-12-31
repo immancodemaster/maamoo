@@ -4,7 +4,7 @@ const MAX_PER_CHANGE = 3;
 const DEAD = 'messaging/registration-token-not-registered';
 
 // For someone with the app lock on: no names, no words.
-export const QUIET = { title: 'maamOo', body: 'Pudhu message' };
+export const QUIET = { title: 'maamOo', body: 'New message' };
 export const cut = (text, max) => { const s = String(text || ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 
 export function pushesFor(before, after) {

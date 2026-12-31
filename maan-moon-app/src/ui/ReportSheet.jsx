@@ -15,19 +15,19 @@ export default function ReportSheet({ person, onClose, onBlocked }) {
     const ok = await run(async () => {
       await reportFriend(authUser.uid, { about: person.uid, name: person.name, where: person.where, reason, note, messages: person.messages });
       if (block) await blockFriend(authUser.uid, person.uid, person.name);
-    }, { ok: block ? 'Report + block aachu' : 'Report anupiyaachu' });
+    }, { ok: block ? 'Reported and blocked' : 'Report sent' });
     setBusy(false);
     if (ok) { if (block) onBlocked?.(); onClose(); }
   };
   return (
     <Sheet open onClose={onClose} title={`Report ${person.name}`}>
-      <p className="muted small">Idhu namma team-ku mattum pogum. {person.name}-ku theriyaadhu.</p>
+      <p className="muted small">This goes only to our team. {person.name} will not know.</p>
       <div className="chip-wrap">{REPORT_REASONS.map((r) => <button key={r.value} type="button" className={`chip ${reason === r.value ? 'active' : ''}`} aria-pressed={reason === r.value} onClick={() => setReason(r.value)}>{r.label}</button>)}</div>
-      <Field label="Enna nadandhuchu?" hint="optional"><textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-      {person.messages?.length ? <p className="muted small">{person.messages.length} message report kooda pogum.</p> : null}
-      <label className="check"><input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} /><span>Block-um pannu</span></label>
-      <p className="muted tiny">Bayama irundha 112 (emergency), 181 (women helpline), illa 1930 (cyber crime) call pannunga.</p>
-      <Button variant="danger" disabled={!reason || busy} onClick={send}>{busy ? 'Anupudhu…' : 'Report anupu'}</Button>
+      <Field label="What happened?" hint="optional"><textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+      {person.messages?.length ? <p className="muted small">Messages sent with this report: {person.messages.length}.</p> : null}
+      <label className="check"><input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} /><span>Block them too</span></label>
+      <p className="muted tiny">If you feel unsafe, call 112 (emergency), 181 (women helpline) or 1930 (cyber crime).</p>
+      <Button variant="danger" disabled={!reason || busy} onClick={send}>{busy ? 'Sending…' : 'Send report'}</Button>
     </Sheet>
   );
 }

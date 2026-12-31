@@ -5,7 +5,8 @@ const mix = (lang, place) =>
 const script = (lang) => `Write in ${lang} script, casual and warm, the way young people text each other. Keep it short.`;
 
 export const CHAT_STYLES = [
-  { id: 'auto', label: '✨ Auto (follow how I type)', prompt: null },
+  { id: 'auto', label: '✨ Auto (English)', prompt: null },
+  { id: 'english', label: 'English', prompt: 'Write in simple, casual English: short, warm, a little playful, easy words only, never cringe or outdated.' },
   { id: 'tanglish', label: 'Tanglish (Tamil + English)', prompt: mix('Tamil', 'Tamil Nadu') },
   { id: 'hinglish', label: 'Hinglish (Hindi + English)', prompt: mix('Hindi', 'North India') },
   { id: 'manglish', label: 'Manglish (Malayalam + English)', prompt: mix('Malayalam', 'Kerala') },
@@ -18,7 +19,6 @@ export const CHAT_STYLES = [
   { id: 'singlish', label: 'Singlish (Singapore)', prompt: 'Write in Singlish, the casual English young Singaporeans text in, with natural particles like lah, leh, lor. Short and warm, nothing crude.' },
   { id: 'spanglish', label: 'Spanglish (Spanish + English)', prompt: mix('Spanish', 'the US and Latin America') },
   { id: 'arabizi', label: 'Arabizi (Arabic in English letters)', prompt: 'Write in Arabizi: Arabic written in English letters and numbers (like 3, 7, 2) mixed with English, the way young Arabs text. Short and warm, nothing crude.' },
-  { id: 'english', label: 'Casual English', prompt: 'Write in casual English, the way native-speaking young people text: relaxed, short, a little playful, common slang only, never cringe or outdated.' },
   { id: 'tamil', label: 'தமிழ் (Tamil script)', prompt: script('Tamil') },
   { id: 'hindi', label: 'हिन्दी (Hindi script)', prompt: script('Hindi (Devanagari)') },
   { id: 'malayalam', label: 'മലയാളം (Malayalam script)', prompt: script('Malayalam') },
@@ -58,5 +58,8 @@ export function effectiveChatStyle(profile) {
   const picked = profile?.chatStyle;
   return picked && picked !== 'auto' ? picked : guessChatStyle();
 }
+
+// Fixed cards (daily question, date deck) stay in simple English unless the person picked a language.
+export const cardStyle = (profile) => (profile?.chatStyle && profile.chatStyle !== 'auto' ? profile.chatStyle : 'english');
 
 export const labelOf = (id) => CHAT_STYLES.find((s) => s.id === id)?.label || CHAT_STYLES[0].label;

@@ -4,7 +4,7 @@ import { Button, DeerMoon } from '../ui/kit.jsx';
 // Three steps only: rule → case → thandanai. Everything else (games, XP, escape pass) shows up as they use it.
 const STEPS = [
   { emoji: '📜', title: '1 · Set a rule', text: 'A fun rule for you two. Eg: "No sleeping without a good night."' },
-  { emoji: '⚖️', title: '2 · Rule broken? Case போடு', text: 'File a case in one tap. They can accept it, or win a game to escape.' },
+  { emoji: '⚖️', title: '2 · Rule broken? File a case', text: 'File a case in one tap. They can accept it, or win a game to escape.' },
   { emoji: '🎁', title: '3 · Cute thandanai', text: '3 voice notes, a selfie, a treat… Win games or pick-up lines to earn escape passes.' }
 ];
 

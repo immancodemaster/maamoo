@@ -1,4 +1,4 @@
-// Question packs, the weekly date deck and the "Idhu venaam" list. Pure logic, no emulator.
+// Question packs, the weekly date deck and the "Not for me" list. Pure logic, no emulator.
 import { describe, expect, it } from 'vitest';
 import { emptyCouple, localDay, makeActions, nameOf, normalizeCouple, shiftDay, weekOf } from '../src/lib/couple.js';
 import { promptFor } from '../src/lib/dailyQuestions.js';
@@ -85,12 +85,12 @@ describe('date deck', () => {
   });
 });
 
-describe('Idhu venaam', () => {
+describe('Not for me', () => {
   it('matches whole words, in English letters and Tamil', () => {
     const l = cleanLimits({ topics: ['ex', 'family'], custom: ['பல்லி', ' snake ', 'x'] });
     expect(l.custom).toEqual(['பல்லி', 'snake']);
     expect(limitHit(l, 'Write an exam')).toBe(null);
-    expect(limitHit(l, 'Text your ex')).toContain('Pazhaya');
+    expect(limitHit(l, 'Text your ex')).toContain('Old relationships');
     expect(limitHit(l, '', null, 'AMMA kitta sollu!')).toContain('Family');
     expect(limitHit(l, 'பல்லி photo')).toContain('பல்லி');
     expect(limitHit(l, 'பல்லிகள்')).toBe(null);
@@ -100,9 +100,9 @@ describe('Idhu venaam', () => {
     const bad = { crimeName: 'Late', rule: 'Be on time', punishment: 'Send a selfie' };
     await A.addToCart(bad);
     await B.setLimits({ topics: ['photo'], custom: [] });
-    await expect(A.propose(bad)).rejects.toThrow('venaam');
-    await expect(A.addToCart(bad)).rejects.toThrow('venaam');
-    await expect(A.submitCart()).rejects.toThrow('venaam');
+    await expect(A.propose(bad)).rejects.toThrow('said no to this');
+    await expect(A.addToCart(bad)).rejects.toThrow('said no to this');
+    await expect(A.submitCart()).rejects.toThrow('said no to this');
     expect(await B.propose(bad)).toBe(true); // Kutty has no list
     expect(ref.c.loggedCrimes).toHaveLength(0);
   });

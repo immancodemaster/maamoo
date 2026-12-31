@@ -31,7 +31,7 @@ it('friends only, join by yourself, votes, dares, step videos after yours, leave
   await as(B);
   await denied(() => addGangRule(id, B.uid, 'x')); // invited, not in yet
   await joinGang(id, B.uid, B.nickname);
-  await expect(openGangCase(id, B.uid, A.uid, 'late')).rejects.toThrow('3 per');
+  await expect(openGangCase(id, B.uid, A.uid, 'late')).rejects.toThrow('3 people');
   await as(C);
   await joinGang(id, C.uid, C.nickname);
   expect((await gang()).names[C.uid]).toBe('Chitra');

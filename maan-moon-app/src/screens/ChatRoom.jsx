@@ -22,9 +22,9 @@ const clock = (ts) => new Date(ts).toLocaleTimeString([], { hour: 'numeric', min
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const dayName = (ts) => {
   const day = (t) => new Date(t).toDateString();
-  if (day(ts) === day(Date.now())) return 'Innaiku';
-  if (day(ts) === day(Date.now() - 86400000)) return 'Nethu';
-  if (day(ts) === day(Date.now() + 86400000)) return 'Naalaiku';
+  if (day(ts) === day(Date.now())) return 'Today';
+  if (day(ts) === day(Date.now() - 86400000)) return 'Yesterday';
+  if (day(ts) === day(Date.now() + 86400000)) return 'Tomorrow';
   return new Date(ts).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
 };
 const when = (ts) => `${dayName(ts)} ${clock(ts)}`;
@@ -58,10 +58,10 @@ export default function ChatRoom({ person, onClose }) {
   useEffect(() => {
     if (exists) { setReady(true); return undefined; }
     let live = true;
-    ensureChat({ kind, ref, members: membersKey.split(',') }).then(() => { if (live) setReady(true); }).catch(() => { if (live) setFailed('Chat open aagala. Net check pannitu thirumba vaanga.'); });
+    ensureChat({ kind, ref, members: membersKey.split(',') }).then(() => { if (live) setReady(true); }).catch(() => { if (live) setFailed('Could not open the chat. Check your internet and come back.'); });
     return () => { live = false; };
   }, [exists, kind, ref, membersKey]);
-  useEffect(() => (ready ? watchMessages(chatId, query === null ? max : 400, setRaw, () => setFailed('Messages varala. Thirumba open pannunga.')) : undefined), [ready, chatId, max, query === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => (ready ? watchMessages(chatId, query === null ? max : 400, setRaw, () => setFailed('Messages did not load. Open the chat again.')) : undefined), [ready, chatId, max, query === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const messages = useMemo(() => visibleMessages(raw || [], chat, uid, now), [raw, chat, uid, now]);
   const found = query?.trim() ? messages.filter((m) => !m.deleted && m.kind !== 'sticker' && m.text.toLowerCase().includes(query.trim().toLowerCase())) : messages;
@@ -95,7 +95,7 @@ export default function ChatRoom({ person, onClose }) {
   const seenHidden = Boolean(couple.hideSeen?.partnerA || couple.hideSeen?.partnerB);
   const status = isTyping ? 'typing…' : isPartner && !seenHidden ? presenceText(couple.presence?.[couple.slots.partnerA === other ? 'partnerA' : 'partnerB']) : '';
   const cool = chat?.cool && chat.cool.until > now ? chat.cool : null;
-  const nameFor = useCallback((id) => (id === uid ? 'Nee' : person.name), [uid, person.name]);
+  const nameFor = useCallback((id) => (id === uid ? 'You' : person.name), [uid, person.name]);
 
   const send = useCallback((msg) => {
     if (!chat) return Promise.resolve(false);
@@ -121,7 +121,7 @@ export default function ChatRoom({ person, onClose }) {
   }
   const jumpTo = (id) => {
     const el = document.getElementById(`msg-${id}`);
-    if (!el) { toast('Adhu romba mela irukku. "Pazhaya messages" tap pannunga.'); return; }
+    if (!el) { toast('That one is far up. Tap "Older messages".'); return; }
     el.scrollIntoView({ block: 'center' });
     el.classList.add('flash');
     window.setTimeout(() => el.classList.remove('flash'), 1200);
@@ -149,7 +149,7 @@ export default function ChatRoom({ person, onClose }) {
         <button type="button" className="icon-btn" aria-label="Chat options" disabled={!chat} onClick={() => setPanel('more')}><MoreVertical size={20} /></button>
       </header>
       {query !== null ? (
-        <div className="chat-strip"><Search size={16} /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Indha chat-la thedu" aria-label="Search" /><button type="button" className="icon-btn" aria-label="Close search" data-back onClick={() => setQuery(null)}><X size={18} /></button></div>
+        <div className="chat-strip"><Search size={16} /><input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this chat" aria-label="Search" /><button type="button" className="icon-btn" aria-label="Close search" data-back onClick={() => setQuery(null)}><X size={18} /></button></div>
       ) : chat?.pin ? (
         <div className="chat-strip"><Pin size={16} /><button type="button" className="grow strip-text" onClick={() => jumpTo(chat.pin.id)}>{chat.pin.text}</button><button type="button" className="icon-btn" aria-label="Unpin" onClick={() => run(() => pinMessage(chatId, null))}><X size={18} /></button></div>
       ) : null}
@@ -157,20 +157,20 @@ export default function ChatRoom({ person, onClose }) {
       {/* column-reverse: opens at the newest message and stays there without any scrolling code */}
       <div className="chat-scroll" ref={listRef} onScroll={(e) => setFar(e.currentTarget.scrollTop < -300)}>
         <ul className="chat-lines">
-          {raw && query === null && raw.length >= max ? <li className="center"><Button variant="ghost" className="sm" onClick={() => setMax((n) => n + PAGE)}>Pazhaya messages</Button></li> : null}
-          {chat?.disappear ? <li className="chat-day"><span><Timer size={12} /> Messages {DISAPPEAR.find((d) => d.value === chat.disappear)?.label}-la poidum</span></li> : null}
+          {raw && query === null && raw.length >= max ? <li className="center"><Button variant="ghost" className="sm" onClick={() => setMax((n) => n + PAGE)}>Older messages</Button></li> : null}
+          {chat?.disappear ? <li className="chat-day"><span><Timer size={12} /> Messages disappear after {DISAPPEAR.find((d) => d.value === chat.disappear)?.label}</span></li> : null}
           {rows}
         </ul>
         {failed ? <p className="error center">{failed}</p> : raw === null ? <p className="muted center">Loading…</p>
-          : found.length === 0 ? <EmptyState emoji={query?.trim() ? '🔍' : '👋'} title={query?.trim() ? 'Onnum kedaikala' : `${person.name}-ku mudhal message anupunga`} /> : null}
+          : found.length === 0 ? <EmptyState emoji={query?.trim() ? '🔍' : '👋'} title={query?.trim() ? 'Nothing found' : `Send ${person.name} your first message`} /> : null}
       </div>
       {far ? <button type="button" className="chat-down icon-btn" aria-label="Newest message" onClick={() => listRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}><ArrowDown size={18} /></button> : null}
 
       {cool ? (
         <div className="cool-bar" role="status">
           <HandHeart size={22} />
-          <span className="grow small"><strong>{cool.by === uid ? 'Nee konjam neram kettiruka' : `${person.name}-ku konjam neram venum`}</strong><br />{mmss((cool.until - now) / 1000)} apram pesalaam. Sandai illa, oru pause dhaan.</span>
-          {cool.by === uid ? <Button className="sm" onClick={() => run(() => endCool(chatId), { ok: 'Vaanga pesalaam 🤝' })}>Ippo OK</Button> : null}
+          <span className="grow small"><strong>{cool.by === uid ? 'You asked for some time' : `${person.name} needs some time`}</strong><br />Talk again in {mmss((cool.until - now) / 1000)}. It is not a fight, only a pause.</span>
+          {cool.by === uid ? <Button className="sm" onClick={() => run(() => endCool(chatId), { ok: "Let's talk 🤝" })}>I'm OK now</Button> : null}
         </div>
       ) : (
         <Composer key={editing?.id || 'new'} disabled={!chat} initial={editing?.text || ''} editing={editing} replyTo={replyTo} nameFor={nameFor}
@@ -183,49 +183,49 @@ export default function ChatRoom({ person, onClose }) {
           onReact={(e) => act(() => react(chatId, menu, uid, e))}
           onReply={() => { setReplyTo(menu); setEditing(null); setMenu(null); }}
           onEdit={() => { setEditing(menu); setReplyTo(null); setMenu(null); }}
-          onCopy={() => { navigator.clipboard?.writeText(menu.text).then(() => toast('Copy aachu')).catch(() => toast('Copy aagala', 'error')); setMenu(null); }}
-          onStar={() => act(() => star(chatId, menu, uid), { ok: menu.stars?.[uid] ? 'Star eduthaachu' : 'Star potaachu ⭐' })}
-          onPin={() => act(() => pinMessage(chatId, chat.pin?.id === menu.id ? null : menu), { ok: chat.pin?.id === menu.id ? 'Unpin aachu' : 'Pin aachu 📌' })}
+          onCopy={() => { navigator.clipboard?.writeText(menu.text).then(() => toast('Copied')).catch(() => toast('Could not copy', 'error')); setMenu(null); }}
+          onStar={() => act(() => star(chatId, menu, uid), { ok: menu.stars?.[uid] ? 'Star removed' : 'Starred ⭐' })}
+          onPin={() => act(() => pinMessage(chatId, chat.pin?.id === menu.id ? null : menu), { ok: chat.pin?.id === menu.id ? 'Unpinned' : 'Pinned 📌' })}
           onForward={() => { setPanel({ forward: menu }); setMenu(null); }}
           onCase={() => { setCaseFor(menu); setMenu(null); }}
-          onHide={() => act(() => hideForMe(chatId, menu, uid), { ok: 'Unakku mattum delete aachu' })}
-          onDelete={() => act(() => deleteForAll(chat, menu), { ok: 'Rendu perukkum delete aachu' })} /> : null}
+          onHide={() => act(() => hideForMe(chatId, menu, uid), { ok: 'Deleted for you' })}
+          onDelete={() => act(() => deleteForAll(chat, menu), { ok: 'Deleted for both' })} /> : null}
       </Sheet>
 
       <Sheet open={panel === 'more'} onClose={() => setPanel(null)} title={person.name}>
         <div className="menu-list">
-          <MenuRow icon={Search} label="Thedu" onClick={() => { setQuery(''); setPanel(null); }} />
-          <MenuRow icon={Star} label="Star potta messages" onClick={() => { setPanel('starred'); run(async () => setMarked(await starred(chatId, uid))); }} />
-          <MenuRow icon={Timer} label="Thaana pogura messages" sub={DISAPPEAR.find((d) => d.value === (chat?.disappear || 0))?.label} onClick={() => setPanel('disappear')} />
+          <MenuRow icon={Search} label="Search" onClick={() => { setQuery(''); setPanel(null); }} />
+          <MenuRow icon={Star} label="Starred messages" onClick={() => { setPanel('starred'); run(async () => setMarked(await starred(chatId, uid))); }} />
+          <MenuRow icon={Timer} label="Disappearing messages" sub={DISAPPEAR.find((d) => d.value === (chat?.disappear || 0))?.label} onClick={() => setPanel('disappear')} />
           <MenuRow icon={Palette} label="Chat colour" onClick={() => setPanel('theme')} />
-          <MenuRow icon={chat?.muted?.[uid] ? Bell : BellOff} label={chat?.muted?.[uid] ? 'Unmute' : 'Mute'} sub="Phone notification" onClick={() => { setPanel(null); run(() => setMuted(chatId, uid, !chat?.muted?.[uid]), { ok: chat?.muted?.[uid] ? 'Unmute aachu' : 'Mute aachu' }); }} />
-          <MenuRow icon={Eraser} label="Chat clear pannu" sub="Unakku mattum" onClick={() => setPanel('clear')} />
+          <MenuRow icon={chat?.muted?.[uid] ? Bell : BellOff} label={chat?.muted?.[uid] ? 'Unmute' : 'Mute'} sub="Phone notification" onClick={() => { setPanel(null); run(() => setMuted(chatId, uid, !chat?.muted?.[uid]), { ok: chat?.muted?.[uid] ? 'Unmuted' : 'Muted' }); }} />
+          <MenuRow icon={Eraser} label="Clear chat" sub="Only for you" onClick={() => setPanel('clear')} />
           {isPartner ? null : <MenuRow icon={Ban} label="Block / Report" onClick={() => setPanel('report')} />}
         </div>
       </Sheet>
-      <Sheet open={panel === 'clear'} onClose={() => setPanel(null)} title="Chat clear pannalaama?">
-        <p>Un phone-la ella message-um pogum. {person.name}-ku irukkum.</p>
-        <Button variant="danger" onClick={() => { setPanel(null); run(() => clearChat(chatId, uid), { ok: 'Clear aachu' }); }}>Clear pannu</Button>
+      <Sheet open={panel === 'clear'} onClose={() => setPanel(null)} title="Clear this chat?">
+        <p>All messages go from your side. {person.name} still has them.</p>
+        <Button variant="danger" onClick={() => { setPanel(null); run(() => clearChat(chatId, uid), { ok: 'Cleared' }); }}>Clear</Button>
       </Sheet>
-      <Sheet open={panel === 'disappear'} onClose={() => setPanel(null)} title="Thaana pogura messages">
-        <p className="muted small">Inimel anupura messages-ku mattum. Rendu perukkum serum.</p>
-        <div className="chip-wrap">{DISAPPEAR.map((d) => <button key={d.value} type="button" className={`chip ${(chat?.disappear || 0) === d.value ? 'active' : ''}`} aria-pressed={(chat?.disappear || 0) === d.value} onClick={() => { setPanel(null); run(() => setDisappear(chatId, d.value), { ok: 'Maathiyaachu' }); }}>{d.label}</button>)}</div>
+      <Sheet open={panel === 'disappear'} onClose={() => setPanel(null)} title="Disappearing messages">
+        <p className="muted small">Only for messages sent from now on. It works for both of you.</p>
+        <div className="chip-wrap">{DISAPPEAR.map((d) => <button key={d.value} type="button" className={`chip ${(chat?.disappear || 0) === d.value ? 'active' : ''}`} aria-pressed={(chat?.disappear || 0) === d.value} onClick={() => { setPanel(null); run(() => setDisappear(chatId, d.value), { ok: 'Changed' }); }}>{d.label}</button>)}</div>
       </Sheet>
       <Sheet open={panel === 'theme'} onClose={() => setPanel(null)} title="Chat colour">
-        <p className="muted small">Rendu perukkum idhe colour theriyum.</p>
+        <p className="muted small">You both see the same colour.</p>
         <div className="row wrap">{THEMES.map((t) => <button key={t} type="button" className={`swatch big bg-chat-${t} ${(chat?.theme || 'plain') === t ? 'on' : ''}`} aria-label={t} aria-pressed={(chat?.theme || 'plain') === t} onClick={() => run(() => setTheme(chatId, t))} />)}</div>
       </Sheet>
-      <Sheet open={panel === 'starred'} onClose={() => setPanel(null)} title="Star potta messages">
-        {marked.length ? marked.map((m) => <div key={m.id} className="friend-row"><span className="grow"><strong className="small">{nameFor(m.from)}</strong><p>{previewOf(m)}</p></span><span className="muted tiny">{when(m.at)}</span></div>) : <p className="muted">Message-a tap panni star podalaam.</p>}
+      <Sheet open={panel === 'starred'} onClose={() => setPanel(null)} title="Starred messages">
+        {marked.length ? marked.map((m) => <div key={m.id} className="friend-row"><span className="grow"><strong className="small">{nameFor(m.from)}</strong><p>{previewOf(m)}</p></span><span className="muted tiny">{when(m.at)}</span></div>) : <p className="muted">Tap a message to star it.</p>}
       </Sheet>
-      <Sheet open={panel === 'add'} onClose={() => setPanel(null)} title="Enna anupa?">
+      <Sheet open={panel === 'add'} onClose={() => setPanel(null)} title="What do you want to send?">
         <div className="add-grid">
           <AddTile icon={Camera} label="Photo" onClick={() => setPanel('photo')} />
           <AddTile icon={Eye} label="1-time photo" onClick={() => setPanel('once')} />
           <AddTile icon={Smile} label="Sticker" onClick={() => setPanel('stickers')} />
           <AddTile icon={Hourglass} label="Time-lock" onClick={() => setPanel('lock')} />
-          {isPartner ? <AddTile icon={Gavel} label="Case podu" onClick={() => { setPanel(null); setCaseFor({ text: '' }); }} /> : null}
-          {isPartner ? <AddTile icon={HandHeart} label="Konjam neram kudu" onClick={() => { setPanel(null); run(() => startCool(chatId, uid), { ok: '15 nimisham pause' }); }} /> : null}
+          {isPartner ? <AddTile icon={Gavel} label="File a case" onClick={() => { setPanel(null); setCaseFor({ text: '' }); }} /> : null}
+          {isPartner ? <AddTile icon={HandHeart} label="Ask for some time" onClick={() => { setPanel(null); run(() => startCool(chatId, uid), { ok: '15 minute pause' }); }} /> : null}
         </div>
       </Sheet>
       <Sheet open={panel === 'stickers'} onClose={() => setPanel(null)} title="Stickers">
@@ -233,7 +233,7 @@ export default function ChatRoom({ person, onClose }) {
       </Sheet>
       {panel === 'lock' ? <LockSheet name={person.name} onClose={() => setPanel(null)} onSend={(text, unlockAt) => send({ text, unlockAt })} /> : null}
       <CameraSheet mode={panel === 'photo' || panel === 'once' ? panel : null} name={person.name} onClose={() => setPanel(null)} onSend={(data, text, once) => send({ kind: 'photo', data, text, once })} />
-      <Sheet open={Boolean(caseFor)} onClose={() => setCaseFor(null)} title={`${person.name} mela Case podu`}>
+      <Sheet open={Boolean(caseFor)} onClose={() => setCaseFor(null)} title={`File a case on ${person.name}`}>
         {caseFor ? <ComposeProposal initial={caseFor.text ? { crimeName: `"${caseFor.text.replace(/\s+/g, ' ').slice(0, 40)}" nu message` } : undefined} onDone={() => setCaseFor(null)} /> : null}
       </Sheet>
       {panel?.forward ? <ForwardSheet m={panel.forward} chatId={chatId} onClose={() => setPanel(null)} onDone={(id) => { setPanel(null); if (id !== chatId) openChat(id); }} people={social.people} uid={uid} /> : null}
@@ -252,20 +252,20 @@ const AddTile = ({ icon: Icon, label, onClick }) => <button type="button" classN
 function MessageMenu({ m, uid, pinned, isPartner, now, onReact, onReply, onEdit, onCopy, onStar, onPin, onForward, onCase, onHide, onDelete }) {
   const mine = m.from === uid;
   const words = m.kind === 'text' && !m.unlockAt;
-  if (m.deleted) return <div className="menu-list"><MenuRow icon={EyeOff} label="Enakku mattum delete" onClick={onHide} /></div>;
+  if (m.deleted) return <div className="menu-list"><MenuRow icon={EyeOff} label="Delete for me" onClick={onHide} /></div>;
   return (
     <>
       <div className="react-row">{REACTIONS.map((e) => <button key={e} type="button" className={m.reactions?.[uid] === e ? 'on' : ''} aria-label={`React ${e}`} onClick={() => onReact(e)}>{e}</button>)}</div>
       <div className="menu-list">
         <MenuRow icon={CornerUpLeft} label="Reply" onClick={onReply} />
         {words ? <MenuRow icon={Copy} label="Copy" onClick={onCopy} /> : null}
-        {canEdit(m, uid, now) ? <MenuRow icon={Pencil} label="Edit" sub="15 nimisham varaikum" onClick={onEdit} /> : null}
-        <MenuRow icon={Star} label={m.stars?.[uid] ? 'Star edu' : 'Star podu'} onClick={onStar} />
+        {canEdit(m, uid, now) ? <MenuRow icon={Pencil} label="Edit" sub="Up to 15 minutes" onClick={onEdit} /> : null}
+        <MenuRow icon={Star} label={m.stars?.[uid] ? 'Remove star' : 'Star'} onClick={onStar} />
         <MenuRow icon={Pin} label={pinned ? 'Unpin' : 'Pin'} onClick={onPin} />
         {words || (m.kind === 'photo' && !m.once) ? <MenuRow icon={Forward} label="Forward" onClick={onForward} /> : null}
-        {isPartner && !mine && words ? <MenuRow icon={Gavel} label="Idhukku case podu ⚖️" onClick={onCase} /> : null}
-        <MenuRow icon={EyeOff} label="Enakku mattum delete" onClick={onHide} />
-        {mine ? <MenuRow icon={Trash2} label="Rendu perukkum delete" danger onClick={onDelete} /> : null}
+        {isPartner && !mine && words ? <MenuRow icon={Gavel} label="File a case on this ⚖️" onClick={onCase} /> : null}
+        <MenuRow icon={EyeOff} label="Delete for me" onClick={onHide} />
+        {mine ? <MenuRow icon={Trash2} label="Delete for both" danger onClick={onDelete} /> : null}
       </div>
     </>
   );
@@ -287,9 +287,9 @@ function Message({ m, chatId, mine, uid, now, read, nameFor, onMenu, onHeart, on
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onMenu(m); } }}
         onContextMenu={(e) => { e.preventDefault(); onMenu(m); }}>
         {m.forwarded && !m.deleted ? <small className="msg-tag"><Forward size={11} /> Forwarded</small> : null}
-        {m.story ? <small className="msg-tag">Story-ku reply</small> : null}
+        {m.story ? <small className="msg-tag">Reply to story</small> : null}
         {m.replyTo ? <button type="button" className="quote" onClick={(e) => { e.stopPropagation(); onJump(m.replyTo.id); }}><strong>{nameFor(m.replyTo.from)}</strong><span>{m.replyTo.text}</span></button> : null}
-        {m.deleted ? <em className="msg-gone"><Ban size={13} /> Message delete aachu</em>
+        {m.deleted ? <em className="msg-gone"><Ban size={13} /> Message deleted</em>
           : m.unlockAt ? <LockedText m={m} chatId={chatId} locked={locked} mine={mine} />
             : m.kind === 'photo' ? <PhotoBody m={m} chatId={chatId} mine={mine} onOpen={onPhoto} />
               : m.kind === 'voice' ? <VoiceBody m={m} chatId={chatId} />
@@ -324,8 +324,8 @@ function LockedText({ m, chatId, locked, mine }) {
   const { data, error } = useMedia(m, chatId, mine || !locked);
   return (
     <>
-      <small className="msg-tag"><Lock size={11} /> {locked ? `${when(m.unlockAt)}-ku open aagum` : 'Time-lock message'}</small>
-      <span className="msg-text">{data || (error ? 'Open aagala' : locked && !mine ? '⏳ Innum lock-la irukku' : '…')}</span>
+      <small className="msg-tag"><Lock size={11} /> {locked ? `Opens ${when(m.unlockAt)}` : 'Time-lock message'}</small>
+      <span className="msg-text">{data || (error ? 'Could not open' : locked && !mine ? '⏳ Still locked' : '…')}</span>
     </>
   );
 }
@@ -335,13 +335,13 @@ function PhotoBody({ m, chatId, mine, onOpen }) {
   if (m.once) {
     return (
       <button type="button" className="once" disabled={mine || Boolean(m.openedAt)} onClick={(e) => { e.stopPropagation(); onOpen(m); }}>
-        <span className="once-ic">1</span>{m.openedAt ? 'Paathaachu' : mine ? '1-time photo' : 'Tap panni paaru'}
+        <span className="once-ic">1</span>{m.openedAt ? 'Opened' : mine ? '1-time photo' : 'Tap to see'}
       </button>
     );
   }
   return (
     <>
-      {data ? <img className="msg-photo" src={data} alt={m.text || 'Photo'} onClick={(e) => { e.stopPropagation(); onOpen(m); }} /> : <span className={`msg-photo empty-photo ${error ? '' : 'shimmer'}`}>{error ? 'Photo open aagala' : ''}</span>}
+      {data ? <img className="msg-photo" src={data} alt={m.text || 'Photo'} onClick={(e) => { e.stopPropagation(); onOpen(m); }} /> : <span className={`msg-photo empty-photo ${error ? '' : 'shimmer'}`}>{error ? 'Could not open photo' : ''}</span>}
       {m.text ? <span className="msg-text">{m.text}</span> : null}
     </>
   );
@@ -360,7 +360,7 @@ function VoiceBody({ m, chatId }) {
       {data ? <audio ref={ref} src={data} preload="auto" onPlay={() => setOn(true)} onPause={() => setOn(false)} onEnded={() => { setOn(false); setPos(0); }} onTimeUpdate={(e) => setPos(e.currentTarget.currentTime)} /> : null}
       <button type="button" className="voice-play" disabled={!data} aria-label={on ? 'Pause' : 'Play'} onClick={toggle}>{on ? <Pause size={18} /> : <Play size={18} />}</button>
       <span className="voice-line" aria-hidden="true"><i style={{ width: `${Math.min(100, (pos / total) * 100)}%` }} /></span>
-      <span className="tiny">{error ? 'Open aagala' : mmss(on || pos ? pos : total)}</span>
+      <span className="tiny">{error ? 'Could not open' : mmss(on || pos ? pos : total)}</span>
       <button type="button" className="rate" aria-label="Speed" onClick={(e) => { e.stopPropagation(); const next = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1; setRate(next); if (ref.current) ref.current.playbackRate = next; }}>{rate}x</button>
     </span>
   );
@@ -422,7 +422,7 @@ function Composer({ disabled, initial, editing, replyTo, nameFor, onCancel, onSe
 function CameraSheet({ mode, name, onClose, onSend }) {
   const [text, setText] = useState('');
   return <PhotoCamera open={Boolean(mode)} onClose={onClose} title={mode === 'once' ? '1-time photo' : 'Photo'} onSend={async (data) => { const ok = await onSend(data, text, mode === 'once'); if (ok) setText(''); return ok; }}
-    extra={<div className="stack"><input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="Caption (optional)" aria-label="Caption" />{mode === 'once' ? <p className="muted tiny">{name} oru thadava dhaan paaka mudiyum.</p> : null}</div>} />;
+    extra={<div className="stack"><input value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="Caption (optional)" aria-label="Caption" />{mode === 'once' ? <p className="muted tiny">{name} can see it only once.</p> : null}</div>} />;
 }
 
 // Words that open only at a chosen time: birthday 12 o'clock, exam morning, "thoongi ezhundhu paaru".
@@ -437,15 +437,15 @@ function LockSheet({ name, onClose, onSend }) {
   const ok = text.trim() && ms > Date.now();
   return (
     <Sheet open onClose={onClose} title="Time-lock message ⏳">
-      <p className="muted small">Message iruku nu {name}-ku theriyum. Enna nu neenga sonna neram dhaan theriyum.</p>
+      <p className="muted small">{name} knows a message is waiting. They can read it only at the time you pick.</p>
       <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_TEXT} placeholder="Happy birthday…" aria-label="Message" />
       <div className="chip-wrap">
-        <button type="button" className="chip" onClick={() => preset(0, 22)}>Iravu 10</button>
-        <button type="button" className="chip" onClick={() => preset(1, 0)}>Iravu 12</button>
-        <button type="button" className="chip" onClick={() => preset(1, 7)}>Naalai kaalai 7</button>
+        <button type="button" className="chip" onClick={() => preset(0, 22)}>Tonight 10 PM</button>
+        <button type="button" className="chip" onClick={() => preset(1, 0)}>Midnight</button>
+        <button type="button" className="chip" onClick={() => preset(1, 7)}>Tomorrow 7 AM</button>
       </div>
-      <Field label="Eppo open aaganum?"><input type="datetime-local" value={at} min={min} onChange={(e) => setAt(e.target.value)} /></Field>
-      <Button disabled={!ok} onClick={async () => { if (await onSend(text, ms)) onClose(); }}><Lock size={16} /> Lock panni anupu</Button>
+      <Field label="When should it open?"><input type="datetime-local" value={at} min={min} onChange={(e) => setAt(e.target.value)} /></Field>
+      <Button disabled={!ok} onClick={async () => { if (await onSend(text, ms)) onClose(); }}><Lock size={16} /> Lock and send</Button>
     </Sheet>
   );
 }
@@ -457,9 +457,9 @@ function ForwardSheet({ m, chatId, people, uid, onClose, onDone }) {
     const id = await ensureChat(p);
     await sendMessage({ ...(p.chat || { disappear: 0 }), id, members: p.members }, uid, { kind: m.kind, text: m.text, data, forwarded: true });
     onDone(p.chatId);
-  }, { ok: 'Forward aachu' });
+  }, { ok: 'Forwarded' });
   return (
-    <Sheet open onClose={onClose} title="Yaarukku?">
+    <Sheet open onClose={onClose} title="Send to">
       <div className="menu-list">{people.map((p) => <button key={p.uid} type="button" className="menu-row" onClick={() => go(p)}><PersonAvatar photo={p.card?.photo} name={p.name} size={36} /><strong className="grow">{p.name}</strong></button>)}</div>
     </Sheet>
   );

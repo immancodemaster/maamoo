@@ -22,10 +22,10 @@ export function StoryComposer({ onClose }) {
   const who = (
     <Segmented value={audience} onChange={setAudience} options={[
       { value: 'friends', label: `Friends + ${nameOf(couple, partner)}` },
-      { value: 'partner', label: `${nameOf(couple, partner)} mattum` }
+      { value: 'partner', label: `Only ${nameOf(couple, partner)}` }
     ]} />
   );
-  const post = (kind, data = null) => run(() => postMoment(uid, { kind, text, data, bg, audience }), { ok: 'Story potaachu. 24 mani neram irukkum' });
+  const post = (kind, data = null) => run(() => postMoment(uid, { kind, text, data, bg, audience }), { ok: 'Story posted. It stays for 24 hours' });
   async function postText() {
     setBusy(true);
     const ok = await post('text');
@@ -43,14 +43,14 @@ export function StoryComposer({ onClose }) {
     );
   }
   return (
-    <Sheet open onClose={onClose} title="Story podu">
-      <Button variant="ghost" onClick={() => setCamera(true)}><Camera size={16} /> Photo podu</Button>
+    <Sheet open onClose={onClose} title="Add story">
+      <Button variant="ghost" onClick={() => setCamera(true)}><Camera size={16} /> Add photo</Button>
       <div className={`story-text-edit bg-${bg}`}>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_STORY_TEXT} rows={4} placeholder="Illa inga type pannu…" aria-label="Story" />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={MAX_STORY_TEXT} rows={4} placeholder="Or type here…" aria-label="Story" />
       </div>
       <div className="row tight">{STORY_BGS.map((b) => <button key={b} type="button" className={`swatch bg-${b} ${bg === b ? 'on' : ''}`} aria-label={`Colour ${b}`} aria-pressed={bg === b} onClick={() => setBg(b)} />)}</div>
-      <Field label="Yaar paakalaam?">{who}</Field>
-      <Button disabled={busy || !text.trim()} onClick={postText}>{busy ? 'Podudhu…' : 'Story podu'}</Button>
+      <Field label="Who can see it?">{who}</Field>
+      <Button disabled={busy || !text.trim()} onClick={postText}>{busy ? 'Posting…' : 'Add story'}</Button>
     </Sheet>
   );
 }
@@ -104,7 +104,7 @@ export function StoryViewer({ owner, onClose, onAdd }) {
       const id = await ensureChat(person);
       await sendMessage({ ...(person.chat || { disappear: 0 }), id, members: person.members }, uid, { text, story: { id: story.id, kind: story.kind } });
       if (emoji) await viewMoment(owner, story.id, uid, emoji).catch(() => {});
-    }, { ok: 'Anupiyaachu' });
+    }, { ok: 'Sent' });
     if (ok) { setReply(''); setTyping(false); }
   }
 
@@ -113,32 +113,32 @@ export function StoryViewer({ owner, onClose, onAdd }) {
       <div className="story-bars" aria-hidden="true">{list.map((s, k) => <i key={s.id} className={k < i ? 'done' : k === i ? `now ${paused ? 'hold' : ''}` : ''}><b key={`${s.id}${i}`} /></i>)}</div>
       <header className="story-top">
         <PersonAvatar photo={person.card?.photo} name={person.name} size={36} />
-        <span className="grow"><strong>{person.name}</strong><small>{timeAgo(story.at)}{story.audience === 'partner' ? ' · rendu perukku mattum' : ''}</small></span>
-        {own ? <button type="button" className="icon-btn" aria-label="Innoru story" onClick={onAdd}><Plus size={18} /></button> : null}
-        {own ? <button type="button" className="icon-btn" aria-label="Story delete pannu" onClick={async () => { if (await run(() => deleteMoment(uid, story.id), { ok: 'Story delete aachu' })) onClose(); }}><Trash2 size={18} /></button> : null}
+        <span className="grow"><strong>{person.name}</strong><small>{timeAgo(story.at)}{story.audience === 'partner' ? ' · just us two' : ''}</small></span>
+        {own ? <button type="button" className="icon-btn" aria-label="Add another story" onClick={onAdd}><Plus size={18} /></button> : null}
+        {own ? <button type="button" className="icon-btn" aria-label="Delete story" onClick={async () => { if (await run(() => deleteMoment(uid, story.id), { ok: 'Story deleted' })) onClose(); }}><Trash2 size={18} /></button> : null}
         <button type="button" className="icon-btn" aria-label="Close" data-back onClick={onClose}><X size={20} /></button>
       </header>
       <div className={`story-body ${covered ? 'covered' : ''}`} onContextMenu={(e) => e.preventDefault()}>
-        {!ready ? <p>Loading…</p> : content.gone ? <p>Indha story mudinjadhu.</p>
+        {!ready ? <p>Loading…</p> : content.gone ? <p>This story has ended.</p>
           : <>{content.data ? <img src={content.data} alt="" draggable={false} /> : null}{content.text ? <p className={content.data ? 'story-caption' : 'story-words'}>{content.text}</p> : null}</>}
         <button type="button" className="story-tap left" aria-label="Previous" onClick={() => setI(Math.max(0, i - 1))} />
         <button type="button" className="story-tap right" aria-label="Next" onClick={() => (i + 1 < list.length ? setI(i + 1) : onClose())} />
       </div>
       <footer className="story-foot">
         {own ? (
-          <button type="button" className="btn btn-glass-dark" onClick={() => setWho(true)}><Eye size={16} /> {views.length} per paathaanga</button>
+          <button type="button" className="btn btn-glass-dark" onClick={() => setWho(true)}><Eye size={16} /> {views.length} seen</button>
         ) : (
           <>
             <div className="story-emojis">{EMOJIS.map((e) => <button key={e} type="button" aria-label={`React ${e}`} onClick={() => answer(e, e)}>{e}</button>)}</div>
             <form className="composer" onSubmit={(e) => { e.preventDefault(); if (reply.trim()) answer(reply); }}>
-              <input value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} placeholder={`${person.name}-ku reply…`} aria-label="Reply" />
+              <input value={reply} onChange={(e) => setReply(e.target.value)} onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} maxLength={500} placeholder={`Reply to ${person.name}…`} aria-label="Reply" />
               <button type="submit" className="send" aria-label="Send" disabled={!reply.trim()}><Send size={18} /></button>
             </form>
           </>
         )}
       </footer>
-      <Sheet open={who} onClose={() => setWho(false)} title="Yaar paathaanga">
-        {views.length ? views.map((v) => { const p = nameFor(v.uid); return <div key={v.uid} className="friend-row"><PersonAvatar photo={p?.card?.photo} name={p?.name || '?'} size={36} /><strong className="grow">{p?.name || 'Friend'}</strong><span>{v.emoji || ''}</span><span className="muted small">{timeAgo(v.at)}</span></div>; }) : <p className="muted">Innum yaarum paakala.</p>}
+      <Sheet open={who} onClose={() => setWho(false)} title="Seen by">
+        {views.length ? views.map((v) => { const p = nameFor(v.uid); return <div key={v.uid} className="friend-row"><PersonAvatar photo={p?.card?.photo} name={p?.name || '?'} size={36} /><strong className="grow">{p?.name || 'Friend'}</strong><span>{v.emoji || ''}</span><span className="muted small">{timeAgo(v.at)}</span></div>; }) : <p className="muted">No one has seen it yet.</p>}
       </Sheet>
     </div>,
     document.body

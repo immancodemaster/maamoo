@@ -3,24 +3,24 @@
 // (middle of the frame, a little above centre). Pure pixel math on { data, width, height } so it can be tested.
 
 export const FILTERS = [
-  { id: 'bigeyes', name: 'Mutta kannu', emoji: '👀' },
-  { id: 'potato', name: 'Potato moonji', emoji: '🥔' },
+  { id: 'bigeyes', name: 'Egg eyes', emoji: '👀' },
+  { id: 'potato', name: 'Potato face', emoji: '🥔' },
   { id: 'alien', name: 'Alien mama', emoji: '👽' },
-  { id: 'swirl', name: 'Kozhambu swirl', emoji: '🌀' },
-  { id: 'thatha', name: 'Thatha mode', emoji: '👴' },
-  { id: 'glitch', name: 'Glitch aagiduchu', emoji: '📺' },
-  { id: 'long', name: 'Neelama moonji', emoji: '🥒' },
-  { id: 'wide', name: 'Agalama moonji', emoji: '🍔' },
-  { id: 'wave', name: 'Alai alai', emoji: '🌊' },
-  { id: 'fisheye', name: 'Meen kannu', emoji: '🐟' },
-  { id: 'twins', name: 'Rendu per', emoji: '👯' },
+  { id: 'swirl', name: 'Curry swirl', emoji: '🌀' },
+  { id: 'thatha', name: 'Grandpa mode', emoji: '👴' },
+  { id: 'glitch', name: 'Glitch', emoji: '📺' },
+  { id: 'long', name: 'Long face', emoji: '🥒' },
+  { id: 'wide', name: 'Wide face', emoji: '🍔' },
+  { id: 'wave', name: 'Wavy', emoji: '🌊' },
+  { id: 'fisheye', name: 'Fish eye', emoji: '🐟' },
+  { id: 'twins', name: 'Twins', emoji: '👯' },
   { id: 'nokia', name: '2005 Nokia cam', emoji: '📱' },
   { id: 'thermal', name: 'Thermal camera', emoji: '🔥' },
   { id: 'deepfry', name: 'Deep fry', emoji: '🍳' },
   { id: 'zombie', name: 'Zombie', emoji: '🧟' },
-  { id: 'clones', name: 'Naalu per', emoji: '🪞' },
-  { id: 'nose', name: 'Periya mookku', emoji: '👃' },
-  { id: 'tiny', name: 'Kutti moonji', emoji: '🐜' }
+  { id: 'clones', name: 'Four of you', emoji: '🪞' },
+  { id: 'nose', name: 'Big nose', emoji: '👃' },
+  { id: 'tiny', name: 'Tiny face', emoji: '🐜' }
 ];
 
 export const filterById = (id) => FILTERS.find((f) => f.id === id) || null;
@@ -245,7 +245,7 @@ export async function surpriseFilter(dataUrl, { rand = Math.random, lastId = nul
   const img = await new Promise((resolve, reject) => {
     const i = new Image();
     i.onload = () => resolve(i);
-    i.onerror = () => reject(new Error('Photo open aagala.'));
+    i.onerror = () => reject(new Error('Could not open the photo.'));
     i.src = dataUrl;
   });
   const canvas = document.createElement('canvas');

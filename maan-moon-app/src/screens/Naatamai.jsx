@@ -53,8 +53,8 @@ export default function Naatamai({ onBack }) {
         ))}
         <div ref={endRef} />
       </Glass>
-      <Button variant="dark" onClick={judge} disabled={thinking}><Gavel size={16} className={thinking ? 'anim-wiggle' : ''} /> {thinking ? 'Naatamai yosikkuraar…' : 'Ask Naatamai to judge'}</Button>
-      <Button variant="ghost" onClick={() => setViewOpen(true)}>👀 3rd person view (7 nimisham)</Button>
+      <Button variant="dark" onClick={judge} disabled={thinking}><Gavel size={16} className={thinking ? 'anim-wiggle' : ''} /> {thinking ? 'Naatamai is thinking…' : 'Ask Naatamai to judge'}</Button>
+      <Button variant="ghost" onClick={() => setViewOpen(true)}>👀 3rd person view (7 minutes)</Button>
       <ThirdView open={viewOpen} onClose={() => setViewOpen(false)} />
       <form className="composer" onSubmit={send}>
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Your side…" aria-label="Message" />

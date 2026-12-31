@@ -4,7 +4,7 @@ import { isActivePunishment, nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, Coin, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
-const LABEL = { pending: ['Pending', 'rose'], claimed: ['Under review', 'butter'], meet_pending: ['When we meet', 'lilac'], completed: ['Done', 'mint'], removed_by_bonus: ['Escape pass used', 'mint'], declined: ['Idhu venaam', ''] };
+const LABEL = { pending: ['Pending', 'rose'], claimed: ['Under review', 'butter'], meet_pending: ['When we meet', 'lilac'], completed: ['Done', 'mint'], removed_by_bonus: ['Escape pass used', 'mint'], declined: ['Not for me', ''] };
 
 export default function Punishments({ onBack }) {
   const { couple, me, partner, intent } = useMaamoo();
@@ -48,7 +48,7 @@ function List({ items, empty }) {
           <Glass key={l.id} className={`card ${isActivePunishment(l) ? '' : 'faded'}`} delay={Math.min(i, 8) * 0.04}>
             <div className="row between"><Pill tone={tone}>{label}</Pill><span className="muted small">{isMine ? `by ${nameOf(couple, l.loggedBy)}` : `for ${nameOf(couple, l.against)}`} · {timeAgo(l.createdAt)}</span></div>
             <h3>{l.punishment}</h3>
-            <p className="muted small">Thappu: {l.crimeName} · {l.punishmentType === 'offline' ? 'when we meet' : 'online'}</p>
+            <p className="muted small">For: {l.crimeName} · {l.punishmentType === 'offline' ? 'when we meet' : 'online'}</p>
             {isMine && ['pending', 'meet_pending'].includes(l.status) ? (
               <div className="row">
                 <Button className="grow" onClick={() => run(() => actions.claimDone(l.id), { ok: 'Sent for review' })}><Check size={16} /> I did it</Button>
@@ -57,8 +57,8 @@ function List({ items, empty }) {
             ) : null}
             {isMine && ['pending', 'meet_pending'].includes(l.status) ? (
               <div className="row tight center-row">
-                <button className="link" onClick={() => run(() => actions.declinePunishment(l.id), { ok: 'Sari, idhu venaam 👍' })}>Idhu venaam</button>
-                <InfoTip title="Idhu venaam">Comfortable illa na, kaaranam solla thevai illa. Escape pass kuraiyaadhu.</InfoTip>
+                <button className="link" onClick={() => run(() => actions.declinePunishment(l.id), { ok: 'Okay, we skipped it 👍' })}>Not for me</button>
+                <InfoTip title="Not for me">Not comfortable? You don't have to say why. You lose no escape pass.</InfoTip>
               </div>
             ) : null}
             {!isMine && l.status === 'claimed' ? (
@@ -104,7 +104,7 @@ function Cart() {
             ))}
           </ul>
         )}
-        <Button disabled={!cart.length} onClick={() => run(() => actions.submitCart(), { ok: 'Case pottaachu ⚖️', xp: 5 })}><Send size={16} /> {nameOf(couple, partner)} mela Case போடு {cart.length ? `(${cart.length})` : ''}</Button>
+        <Button disabled={!cart.length} onClick={() => run(() => actions.submitCart(), { ok: 'Case filed ⚖️', xp: 5 })}><Send size={16} /> File on {nameOf(couple, partner)} {cart.length ? `(${cart.length})` : ''}</Button>
       </Glass>
       <Sheet open={custom} onClose={() => setCustom(false)} title="New case">
         <form className="stack" onSubmit={(e) => {
@@ -113,7 +113,7 @@ function Cart() {
           run(() => actions.addToCart({ crimeName: String(d.get('crimeName')).slice(0, 60), punishment: String(d.get('punishment')).slice(0, 200), punishmentType: d.get('type') }), { ok: 'Added to cart 🛒' });
           setCustom(false);
         }}>
-          <Field label="Thappu"><input name="crimeName" required maxLength={60} placeholder="Didn't share fries" /></Field>
+          <Field label="What did they do?"><input name="crimeName" required maxLength={60} placeholder="Didn't share fries" /></Field>
           <Field label="Thandanai"><input name="punishment" required maxLength={200} placeholder="Buy me fries. Large." /></Field>
           <Field label="Where"><select name="type"><option value="online">Online</option><option value="offline">When we meet</option></select></Field>
           <Button type="submit">Add to cart</Button>

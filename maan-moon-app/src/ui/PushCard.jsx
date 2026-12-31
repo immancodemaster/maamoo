@@ -22,14 +22,14 @@ export default function PushCard({ partnerName, home = false }) {
   const later = () => { try { localStorage.setItem(LATER, '1'); } catch { /* private mode */ } setHidden(true); };
   return (
     <Glass className="card">
-      <h2 className="section-title"><Bell size={18} /> Notification on pannalaama?</h2>
+      <h2 className="section-title"><Bell size={18} /> Turn on notifications?</h2>
       <p className="small muted">{state === 'denied'
-        ? 'Phone Settings > Apps > maamOo > Notifications-la on pannunga.'
-        : `${partnerName} case potta, game-ku kooptaa udane theriyum.`}</p>
+        ? 'Turn them on in phone Settings > Apps > maamOo > Notifications.'
+        : `Know right away when ${partnerName} files a case or asks for a game.`}</p>
       {state === 'denied' ? null : (
         <div className="row">
-          <Button className="grow" onClick={() => askPush().then(setState).catch(() => {})}>On pannu</Button>
-          {home ? <Button variant="ghost" onClick={later}>Apram</Button> : null}
+          <Button className="grow" onClick={() => askPush().then(setState).catch(() => {})}>Turn on</Button>
+          {home ? <Button variant="ghost" onClick={later}>Later</Button> : null}
         </div>
       )}
     </Glass>

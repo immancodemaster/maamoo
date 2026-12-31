@@ -275,7 +275,7 @@ function Room({ couple, base, demo = null }) {
         {demo ? (
           <div className="demo-banner pop-in">
             <span className="grow">🎮 <b>Demo room</b> · maamOo Bot is your partner</span>
-            <button className="demo-banner-btn" onClick={demo.exit}>{demo.guest ? 'Account create pannu' : <><Send size={14} /> Invite</>}</button>
+            <button className="demo-banner-btn" onClick={demo.exit}>{demo.guest ? 'Create an account' : <><Send size={14} /> Invite</>}</button>
           </div>
         ) : null}
         <div className="room-inner" key={sub ? `${sub}:${intent || ''}` : tab}>
@@ -324,7 +324,7 @@ function DemoLocked({ feature, onBack, onExit }) {
         <div className="demo-locked-icon"><Lock size={22} /></div>
         <h2>{name} is in the real room</h2>
         <p className="muted">Unlocks when your person joins. Try Cases, Games and Pick-up lines now.</p>
-        <Button onClick={onExit}><Send size={16} /> {authUser?.email ? 'Invite your person' : 'Account create pannu'}</Button>
+        <Button onClick={onExit}><Send size={16} /> {authUser?.email ? 'Invite your person' : 'Create an account'}</Button>
       </Glass>
     </>
   );

@@ -31,14 +31,14 @@ export default function Chat() {
 
   return (
     <div className="screen">
-      <PageHeader title="Chat" subtitle="Neengalum unga gang-um" right={(
-        <button type="button" className="me-btn" aria-label="Un profile" onClick={() => go('profile')}><PersonAvatar photo={myCard?.photo} name={nameOf(couple, me)} tone="ink" size={44} /></button>
+      <PageHeader title="Chat" subtitle="You and your people" right={(
+        <button type="button" className="me-btn" aria-label="My profile" onClick={() => go('profile')}><PersonAvatar photo={myCard?.photo} name={nameOf(couple, me)} tone="ink" size={44} /></button>
       )} />
 
       <div className="story-row" aria-label="Stories">
         <button type="button" className="story-face" onClick={() => (mine.length ? setWatching(uid) : setAdding(true))}>
           <PersonAvatar photo={myCard?.photo} name={nameOf(couple, me)} tone="ink" size={58} ring={mine.length ? 'seen' : 'none'} />
-          <span>Un story</span>
+          <span>Your story</span>
         </button>
         {withStories.map((p) => (
           <button type="button" key={p.uid} className="story-face" onClick={() => setWatching(p.uid)} aria-label={`${p.name} story`}>
@@ -48,24 +48,24 @@ export default function Chat() {
         ))}
       </div>
       <div className="row">
-        <Button variant="ghost" className="grow" onClick={() => setAdding(true)}><Plus size={16} /> Story podu</Button>
+        <Button variant="ghost" className="grow" onClick={() => setAdding(true)}><Plus size={16} /> Add story</Button>
         <Button className="grow" onClick={() => setInstant(true)}><Zap size={16} /> Instant photo</Button>
       </div>
 
       {partner ? (
         <>
-          <h2 className="section-title">Namma rendu per</h2>
+          <h2 className="section-title">Just us two</h2>
           <Glass className="chat-list" tone="lilac" delay={0.05}><ChatRow person={partner} uid={uid} now={now} onOpen={openChat} /></Glass>
         </>
       ) : null}
 
       <div className="row between">
         <h2 className="section-title">Friends</h2>
-        <Button variant="ghost" className="sm" onClick={() => go('friends')}><UserPlus size={15} /> Friend add pannu</Button>
+        <Button variant="ghost" className="sm" onClick={() => go('friends')}><UserPlus size={15} /> Add friend</Button>
       </div>
       {friends.length ? (
         <Glass className="chat-list" delay={0.1}>{friends.map((p) => <ChatRow key={p.uid} person={p} uid={uid} now={now} onOpen={openChat} />)}</Glass>
-      ) : <EmptyState emoji="🫶" title="Innum friends illa" text="Friend code kuduthu add pannunga. Accept panna udane inga chat varum." />}
+      ) : <EmptyState emoji="🫶" title="No friends yet" text="Add them with a friend code. Once they accept, the chat shows up here." />}
 
       {adding ? <StoryComposer onClose={() => setAdding(false)} /> : null}
       <Instant open={instant} onClose={() => setInstant(false)} />
@@ -83,7 +83,7 @@ function ChatRow({ person, uid, now, onOpen }) {
       <span className="grow">
         <span className="row between"><strong>{person.name}</strong>{last ? <span className="muted tiny">{shortTime(last.at, now)}</span> : null}</span>
         <span className="row between">
-          <span className={`chat-last small ${unread ? '' : 'muted'}`}>{last ? `${last.from === uid ? 'Nee: ' : ''}${last.text}` : 'Oru "hi" sollunga 👋'}</span>
+          <span className={`chat-last small ${unread ? '' : 'muted'}`}>{last ? `${last.from === uid ? 'You: ' : ''}${last.text}` : 'Say hi 👋'}</span>
           {person.chat?.muted?.[uid] ? <BellOff size={14} className="muted" aria-label="Muted" /> : null}
           {unread ? <b className="seg-badge" aria-label={`${unread} unread`}>{unread > 99 ? '99+' : unread}</b> : null}
         </span>
@@ -109,19 +109,19 @@ function Instant({ open, onClose }) {
           await sendMessage({ ...(p.chat || { disappear: 0 }), id, members: p.members }, uid, { kind: 'photo', data, text, once: true });
         } catch (error) { console.warn('instant', error); failed.push(p); }
       }
-      if (failed.length) { setTo(failed.map((p) => p.uid)); throw new Error(`${failed.map((p) => p.name).join(', ')}-ku pogala. Thirumba try pannunga.`); }
-    }, { ok: 'Anupiyaachu ⚡' });
+      if (failed.length) { setTo(failed.map((p) => p.uid)); throw new Error(`Could not send to ${failed.map((p) => p.name).join(', ')}. Try again.`); }
+    }, { ok: 'Sent ⚡' });
     if (ok) { setTo([]); setText(''); }
     return ok;
   }
   return (
     <PhotoCamera open={open} onClose={onClose} onSend={send} title="Instant photo ⚡" canSend={to.length > 0} extra={(
       <div className="stack">
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={120} placeholder="Edhavadhu ezhudhu (optional)" aria-label="Caption" />
-        <div className="chip-wrap" aria-label="Yaarukku">
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={120} placeholder="Write something (optional)" aria-label="Caption" />
+        <div className="chip-wrap" aria-label="Send to">
           {people.map((p) => <button key={p.uid} type="button" className={`chip ${to.includes(p.uid) ? 'active' : ''}`} aria-pressed={to.includes(p.uid)} onClick={() => toggle(p.uid)}>{p.name}</button>)}
         </div>
-        <p className="muted tiny">Avanga oru thadava dhaan paaka mudiyum.</p>
+        <p className="muted tiny">They can see it only once.</p>
       </div>
     )} />
   );

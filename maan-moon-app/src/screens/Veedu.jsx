@@ -15,7 +15,7 @@ function AddLine({ placeholder, onAdd }) {
   );
 }
 
-// "Namma veedu": for people who live together. One tap a day, who does what, and this month's plan.
+// "Our home": for people who live together. One tap a day, who does what, and this month's plan.
 export default function Veedu({ onBack }) {
   const { couple, me, partner, actions } = useMaamoo();
   const run = useRunner();
@@ -31,29 +31,29 @@ export default function Veedu({ onBack }) {
   const ideas = CHORES.filter((c) => !chores.some((x) => x.name === c));
   return (
     <div className="screen">
-      <PageHeader title="Namma veedu" subtitle="Onnaa irukkavangalukku" onBack={onBack} />
+      <PageHeader title="Our home" subtitle="For people who live together" onBack={onBack} />
       <Glass className="card">
-        <h2 className="section-title">Innaiku eppadi?</h2>
-        <div className="cheer-row mood-row">{DAY_MOODS.map((m) => <button key={m.value} type="button" className={mine?.value === m.value ? 'on' : ''} aria-pressed={mine?.value === m.value} onClick={() => run(() => actions.setDayMood(m.value), { ok: `${m.emoji} sollaachu` })}><span>{m.emoji}</span><span className="tiny">{m.label}</span></button>)}</div>
-        <p className="muted small">{theirs ? `${them}: ${theirs.emoji} ${theirs.label}` : `${them} innum sollala`}</p>
+        <h2 className="section-title">How was today?</h2>
+        <div className="cheer-row mood-row">{DAY_MOODS.map((m) => <button key={m.value} type="button" className={mine?.value === m.value ? 'on' : ''} aria-pressed={mine?.value === m.value} onClick={() => run(() => actions.setDayMood(m.value), { ok: `${m.emoji} shared` })}><span>{m.emoji}</span><span className="tiny">{m.label}</span></button>)}</div>
+        <p className="muted small">{theirs ? `${them}: ${theirs.emoji} ${theirs.label}` : `${them} has not said yet`}</p>
       </Glass>
 
       <Glass className="card">
-        <h2 className="section-title">🧺 Veetu velai</h2>
-        <p className="muted small">Neenga eduthukalaam. Avanga mela poda mudiyaadhu. Tick ovvoru vaaramum pudhusa.</p>
+        <h2 className="section-title">🧺 Housework</h2>
+        <p className="muted small">You can take a job, but you can't give one to them. Ticks reset every week.</p>
         {chores.map((c) => {
           const done = c.done?.week === week;
           return (
             <div key={c.id} className="friend-row">
               <button className={`tick-btn ${done ? 'on' : ''}`} aria-label={`${c.name} done`} aria-pressed={done} disabled={done && c.done.by !== me} onClick={() => run(() => actions.doneChore(c.id))}>{done ? <Check size={16} /> : null}</button>
               <span className="grow"><strong className={done ? 'struck' : ''}>{c.name}</strong>{done ? <span className="muted small block">{nameOf(couple, c.done.by)} pannaanga</span> : null}</span>
-              {c.who === partner ? <Pill tone="rose">{them}</Pill> : <button className={`chip ${c.who === me ? 'active' : ''}`} onClick={() => run(() => actions.takeChore(c.id))}>{c.who === me ? 'Naan' : 'Naan pandren'}</button>}
+              {c.who === partner ? <Pill tone="rose">{them}</Pill> : <button className={`chip ${c.who === me ? 'active' : ''}`} onClick={() => run(() => actions.takeChore(c.id))}>{c.who === me ? 'Me' : 'I will do it'}</button>}
               <IconButton label={`Delete ${c.name}`} className="danger" onClick={() => run(() => actions.deleteChore(c.id))}><Trash2 size={14} /></IconButton>
             </div>
           );
         })}
         {ideas.length ? <div className="chip-wrap">{ideas.map((x) => <button key={x} className="chip" onClick={() => run(() => actions.addChore(x))}>+ {x}</button>)}</div> : null}
-        <AddLine placeholder="Vera velai" onAdd={(t) => run(() => actions.addChore(t))} />
+        <AddLine placeholder="Another job" onAdd={(t) => run(() => actions.addChore(t))} />
       </Glass>
 
       <Glass className="card">
@@ -64,8 +64,8 @@ export default function Veedu({ onBack }) {
             <span className={`grow ${x.done ? 'struck' : ''}`}>{x.text}</span>
             <IconButton label={`Delete ${x.text}`} className="danger" onClick={() => run(() => actions.deletePlan(x.id))}><Trash2 size={14} /></IconButton>
           </div>
-        )) : <p className="muted small">Selavu, oor, function, date… indha maasathukku enna plan?</p>}
-        <AddLine placeholder="Plan add pannu" onAdd={(t) => run(() => actions.addPlan(t))} />
+        )) : <p className="muted small">Spending, trips, events, dates… what is the plan this month?</p>}
+        <AddLine placeholder="Add a plan" onAdd={(t) => run(() => actions.addPlan(t))} />
       </Glass>
     </div>
   );

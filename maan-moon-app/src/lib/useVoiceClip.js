@@ -49,7 +49,7 @@ export function useVoiceClip(onReady, onError) {
         const ms = Date.now() - at;
         if (!j.keep || ms < 700) return;
         const data = await asDataUrl(new Blob(j.chunks, { type: (rec.mimeType || 'audio/webm').split(';')[0] })).catch(() => '');
-        if (!data || data.length > MAX_MEDIA) cb.current.onError(new Error('Voice save aagala. Konjam chinnadha try pannunga.'));
+        if (!data || data.length > MAX_MEDIA) cb.current.onError(new Error('Could not save the voice. Try a shorter one.'));
         else cb.current.onReady(data, Math.max(1, Math.round(ms / 1000)));
       };
       rec.start();

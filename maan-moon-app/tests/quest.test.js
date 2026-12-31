@@ -144,9 +144,9 @@ describe('date quest', () => {
     expect(ref.c.stats.partnerA.xp).toBe(ref.c.stats.partnerB.xp);
   });
 
-  it('respects both "Idhu venaam" lists', () => {
+  it('respects both "Not for me" lists', () => {
     const { ref } = room();
-    const c = { ...ref.c, limits: { partnerB: { topics: ['photo'], custom: ['biryani', 'padam'] } } };
+    const c = { ...ref.c, limits: { partnerB: { topics: ['photo'], custom: ['biryani', 'movie'] } } };
     expect(isPhotoOff(c)).toBe(true);
     expect(isPhotoOff(ref.c)).toBe(false);
     for (let i = 0; i < 60; i += 1) {

@@ -4,7 +4,7 @@ const KEY = 'maamoo.invite';
 const SITE = `https://${import.meta.env.VITE_FIREBASE_PROJECT_ID || 'maamoo-ad539'}.web.app`;
 
 export const inviteLink = (code) => `${SITE}/#join=${code}`;
-export const inviteText = (code, emoji = '💘') => `maamOo-la namakku oru private room open panniruken ${emoji}\n\n1. Indha link-ah open pannu: ${inviteLink(code)}\n2. Account create pannitu Join click pannu\n\nRoom code: ${code}`;
+export const inviteText = (code, emoji = '💘') => `I opened a private room for us on maamOo ${emoji}\n\n1. Open this link: ${inviteLink(code)}\n2. Create an account and tap Join\n\nRoom code: ${code}`;
 
 export function codeFromHash(hash) {
   const m = /^#join=([A-Za-z0-9]{6})$/.exec(String(hash || ''));

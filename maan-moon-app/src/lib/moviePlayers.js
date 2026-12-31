@@ -21,10 +21,10 @@ export function filePlayer(video, { onState = noop, onReady = noop, onError = no
   const tell = () => onState(p.state());
   const handlers = {
     loadedmetadata: () => {
-      if (!video.videoWidth) { onError('Indha file la video play aagala. MP4 (H.264) file try pannunga.'); return; }
+      if (!video.videoWidth) { onError('This file did not play. Try an MP4 (H.264) file.'); return; }
       p.ready = true; onReady();
     },
-    error: () => { p.ready = false; onError('Indha file open aagala. MP4 (H.264) file try pannunga.'); },
+    error: () => { p.ready = false; onError('This file did not open. Try an MP4 (H.264) file.'); },
     waiting: () => { waiting = true; tell(); },
     playing: () => { waiting = false; tell(); },
     pause: () => { waiting = false; if (!video.ended) tell(); },
@@ -39,7 +39,7 @@ let apiPromise = null;
 function loadYouTubeApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   apiPromise ||= new Promise((resolve, reject) => {
-    const fail = () => { apiPromise = null; reject(new Error('YouTube load aagala. Net check pannunga.')); };
+    const fail = () => { apiPromise = null; reject(new Error('YouTube did not load. Check your internet.')); };
     const timer = window.setTimeout(fail, 20000);
     window.onYouTubeIframeAPIReady = () => { window.clearTimeout(timer); resolve(window.YT); };
     const s = document.createElement('script');
@@ -51,12 +51,12 @@ function loadYouTubeApi() {
 }
 
 const YT_ERRORS = {
-  2: 'Indha YouTube link sari illa.',
-  5: 'Indha video inga play aagala.',
-  100: 'Video illa, illa private ah iruku. Private video app la play aagathu.',
-  101: 'Indha video va vera app la play panna owner allow pannala.',
-  150: 'Indha video va vera app la play panna owner allow pannala.',
-  153: 'YouTube indha app la player ah open panna vidala (error 153).'
+  2: 'This YouTube link is not right.',
+  5: 'This video can not play here.',
+  100: 'This video is gone or private. Private videos can not play in the app.',
+  101: 'The owner does not allow this video in other apps.',
+  150: 'The owner does not allow this video in other apps.',
+  153: 'YouTube did not let this app open the player (error 153).'
 };
 const YT_STATES = { '-1': 'idle', 0: 'ended', 1: 'playing', 2: 'paused', 3: 'buffering', 5: 'idle' };
 
@@ -86,7 +86,7 @@ export function youtubePlayer(holder, videoId, { onState = noop, onReady = noop,
       playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, fs: 0, origin: window.location.origin },
       events: {
         onReady: () => { if (!gone) { p.ready = true; onReady(); } },
-        onError: (e) => { if (!gone) onError(YT_ERRORS[e.data] || 'YouTube video play aagala.'); },
+        onError: (e) => { if (!gone) onError(YT_ERRORS[e.data] || 'The YouTube video did not play.'); },
         onAutoplayBlocked: () => { if (!gone) onBlocked(); },
         onStateChange: () => {
           if (gone) return;

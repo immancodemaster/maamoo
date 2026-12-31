@@ -89,7 +89,7 @@ export async function createInvite(coupleId, uid) {
 
 export async function joinWithCode(user, userDoc, rawCode, relation) {
   const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 6) throw new Error('Invite code 6 letters irukkanum.');
+  if (code.length !== 6) throw new Error('An invite code has 6 letters.');
   const profile = roomProfile(userDoc, relation);
   const invite = await getDoc(doc(db, 'invites', code));
   if (!invite.exists()) throw new Error('Code not found. Check with your partner.');

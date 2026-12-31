@@ -58,7 +58,7 @@ export function createDemoCouple(uid, userDoc) {
     }],
     loveNotes: {
       partnerA: null,
-      partnerB: { text: 'Hi! Naan maamOo Bot 🦌. Idhu demo room. Enakku Case போடுங்க, game aadunga, pick-up line anuppunga. Unga aal join pannina real room open aagum 💘', updatedAt: now, seen: false }
+      partnerB: { text: 'Hi! I am maamOo Bot 🦌. This is a demo room. File a case on me, play a game, send me a pick-up line. Your real room opens when your person joins 💘', updatedAt: now, seen: false }
     },
     notifications: [{ id: createId('n'), readBy: [], createdAt: now, title: 'New case ⚖️', message: `maamOo Bot filed a case on you: "${goodnight.crimeName}"`, target: 'partnerA', type: 'proposal' }],
     activities: [{ id: createId('a'), text: 'Demo room ready. maamOo Bot is your partner 🦌', actor: BOT, createdAt: now }]
@@ -107,11 +107,11 @@ export function nextBotStep(c) {
     return { delay, run: (a) => a.playCasualMove(session.id, botMove(session.game)) };
   }
 
-  // Vaara pechu, Nalla news and Namma pazhakkam: the bot joins in after the user.
+  // Weekly talk, good news and habits: the bot joins in after the user.
   const talk = c.talks.find((t) => t.answers.partnerA && !t.answers[BOT]);
-  if (talk) return { delay: think() + 1200, run: (a) => a.answerTalk(talk.id, { thanks: 'Ennoda pesinadhukku thanks 🦌', topic: 'Naan oru bot, aana case-la thothaa konjam feel aagudhu 😅', ask: 'Unga aal-a invite pannunga!' }) };
+  if (talk) return { delay: think() + 1200, run: (a) => a.answerTalk(talk.id, { thanks: 'Thanks for talking to me 🦌', topic: 'I am a bot, but losing a case still hurts a little 😅', ask: 'Invite your person!' }) };
   const news = c.news.find((n) => n.by !== BOT && !n.cheer);
-  if (news) return { delay: think() + 600, run: (a) => a.cheerNews(news.id, '🎉', 'Semma! Epdi nadandhuchu?') };
+  if (news) return { delay: think() + 600, run: (a) => a.cheerNews(news.id, '🎉', 'Great! How did it happen?') };
   const ritual = c.rituals.find((r) => r.done.partnerA && !ritualDone(r, BOT, r.done.partnerA));
   if (ritual) return { delay: think(), run: (a) => a.tickRitual(ritual.id) };
 
@@ -128,7 +128,7 @@ export function nextBotStep(c) {
   if (ping && !ping.reply) return { delay: think(), run: (a) => a.replyPing('🥰') };
 
   const today = c.dailyQ?.[localDay()];
-  if (today?.partnerA && !today[BOT]) return { delay: think(), run: (a) => a.answerDailyQuestion('Unga kooda oru long drive, filter coffee, nalla paattu 🚗☕ (demo answer)') };
+  if (today?.partnerA && !today[BOT]) return { delay: think(), run: (a) => a.answerDailyQuestion('A long drive with you, filter coffee and good songs 🚗☕ (demo answer)') };
 
   // Date Quest: the bot says yes, taps ready, guesses the word and finishes with the user.
   const q = openQuest(c);
@@ -139,7 +139,7 @@ export function nextBotStep(c) {
     }
     // Leaves time to read how the word step works.
     if (q.step === 1 && !q.solved[BOT]) return { delay: 6000, run: (a) => a.guessQuestWord(q.id, q.words.partnerA.word) };
-    if (q.step === 3 && !q.end[BOT]) return { delay: think(), run: (a) => a.endQuest(q.id, { guess: q.secrets.partnerA.options[0], line: 'Semma date 🦌' }) };
+    if (q.step === 3 && !q.end[BOT]) return { delay: think(), run: (a) => a.endQuest(q.id, { guess: q.secrets.partnerA.options[0], line: 'Great date 🦌' }) };
   }
 
   // Date deck: the bot likes whatever the user picks.

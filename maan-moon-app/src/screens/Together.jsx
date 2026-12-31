@@ -8,20 +8,20 @@ import { InfoTip } from '../ui/InfoTip.jsx';
 import { SnapMedia } from './Snaps.jsx';
 
 const PARTS = [
-  { value: 'talk', label: 'Pechu' },
-  { value: 'news', label: 'Nalla news' },
-  { value: 'rituals', label: 'Pazhakkam' },
-  { value: 'memory', label: 'Idhe naal' }
+  { value: 'talk', label: 'Talk' },
+  { value: 'news', label: 'Good news' },
+  { value: 'rituals', label: 'Habits' },
+  { value: 'memory', label: 'On this day' }
 ];
 
-// "Namma neram": the small weekly and daily things for two. Nothing here has a penalty.
+// "Our time": the small weekly and daily things for two. Nothing here has a penalty.
 export default function Together({ onBack }) {
   const { intent, actions } = useMaamoo();
   const [part, setPart] = useState(PARTS.some((p) => p.value === intent) ? intent : 'talk');
   useEffect(() => { actions.markNotificationsRead('together'); }, [actions]);
   return (
     <div className="screen">
-      <PageHeader title="Namma neram" subtitle="Ungalukkaga konjam neram. Penalty illa." onBack={onBack} />
+      <PageHeader title="Our time" subtitle="A little time for you two. No penalties." onBack={onBack} />
       <Segmented value={part} onChange={setPart} options={PARTS} />
       {part === 'talk' ? <><WeekTalk /><MovieTalks /></> : part === 'news' ? <News /> : part === 'rituals' ? <Rituals /> : <Memory />}
     </div>
@@ -59,29 +59,29 @@ function WeekTalk() {
   return (
     <Glass className="card">
       <div className="row between">
-        <h2 className="section-title">🫶 Vaara pechu <InfoTip title="Vaara pechu">Vaarathukku oru thadava, 15 nimisham. Rendu perum 3 card ezhudhunga. Rendu perum anupina apram dhaan padikka mudiyum. Idhu AI-ku pogaadhu.</InfoTip></h2>
+        <h2 className="section-title">🫶 Weekly talk <InfoTip title="Weekly talk">Once a week, 15 minutes. You both write 3 cards. You can read them only after you both send. This never goes to the AI.</InfoTip></h2>
         {talk && !done && left > 0 ? <Pill tone="lilac">⏳ {clock(left)}</Pill> : null}
       </div>
       {!talk ? (
         <>
-          <p className="muted small">15 nimisham, 3 card: oru nandri, oru vishayam, adutha vaarathukku oru aasai.</p>
-          <Button onClick={() => run(() => actions.startTalk(), { ok: 'Start! 15 nimisham' })}>Start pannalaam</Button>
+          <p className="muted small">15 minutes, 3 cards: one thank you, one thing on your mind, one wish for next week.</p>
+          <Button onClick={() => run(() => actions.startTalk(), { ok: 'Started! 15 minutes' })}>Start</Button>
         </>
       ) : done ? (
-        <><Answers talk={talk} /><p className="muted small">Ippo phone-a keezha vechutu idha pathi pesunga.</p></>
-      ) : mine ? <p className="muted">Unnodadhu anupiyaachu 🔒 {them} ezhudhina rendum theriyum.</p> : (
+        <><Answers talk={talk} /><p className="muted small">Now put the phone down and talk about it.</p></>
+      ) : mine ? <p className="muted">Yours is sent 🔒 You see both when {them} writes too.</p> : (
         <div className="stack">
-          {talk.answers[partner] ? <p className="small">{them} ezhudhitaanga. Neengalum ezhudhina paakalam.</p> : null}
+          {talk.answers[partner] ? <p className="small">{them} wrote theirs. Write yours to see it.</p> : null}
           {TALK_CARDS.map((k) => (
-            <Field key={k.id} label={`${k.emoji} ${k.title}`} hint="venaam-na vidu">
+            <Field key={k.id} label={`${k.emoji} ${k.title}`} hint="optional">
               <textarea rows={2} maxLength={300} placeholder={k.ask} value={cards[k.id] || ''} onChange={(e) => setDraft({ ...cards, [k.id]: e.target.value })} />
             </Field>
           ))}
-          <Button disabled={!Object.values(cards).some((v) => v?.trim())} onClick={async () => { if (await run(() => actions.answerTalk(talk.id, cards), { ok: 'Anupiyaachu 🔒' })) setDraft(''); }}>Anupu</Button>
+          <Button disabled={!Object.values(cards).some((v) => v?.trim())} onClick={async () => { if (await run(() => actions.answerTalk(talk.id, cards), { ok: 'Sent 🔒' })) setDraft(''); }}>Send</Button>
         </div>
       )}
       {old.length ? <div className="chip-wrap">{old.map((t) => <button key={t.id} className="chip" onClick={() => setOpen(t)}>{new Date(t.startedAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</button>)}</div> : null}
-      <Sheet open={Boolean(open)} onClose={() => setOpen(null)} title="Pazhaya pechu">{open ? <Answers talk={open} /> : null}</Sheet>
+      <Sheet open={Boolean(open)} onClose={() => setOpen(null)} title="Past talks">{open ? <Answers talk={open} /> : null}</Sheet>
     </Glass>
   );
 }
@@ -91,14 +91,14 @@ function Answers({ talk }) {
   return TALK_CARDS.map((k) => (
     <div key={k.id} className="qa">
       <strong className="small">{k.emoji} {k.title}</strong>
-      {[partner, me].map((s) => (talk.answers[s][k.id] ? <p key={s} className="small pre"><b>{s === me ? 'Nee' : nameOf(couple, s)}:</b> {talk.answers[s][k.id]}</p> : null))}
+      {[partner, me].map((s) => (talk.answers[s][k.id] ? <p key={s} className="small pre"><b>{s === me ? 'You' : nameOf(couple, s)}:</b> {talk.answers[s][k.id]}</p> : null))}
     </div>
   ));
 }
 
 function MovieTalks() {
   const { couple } = useMaamoo();
-  if (!couple.movieTalks.length) return <Glass className="card"><h2 className="section-title">🍿 Padam mudinja pechu</h2><p className="muted small">Movie Night mudinja apram 3 kelvi inga varum.</p></Glass>;
+  if (!couple.movieTalks.length) return <Glass className="card"><h2 className="section-title">🍿 Movie talk</h2><p className="muted small">After a Movie Night, 3 questions show up here.</p></Glass>;
   return couple.movieTalks.map((t) => <MovieTalk key={t.id} talk={t} />);
 }
 
@@ -115,14 +115,14 @@ export function MovieTalk({ talk }) {
       <div className="row between"><h2 className="section-title">🍿 {talk.title}</h2><span className="muted small">{timeAgo(talk.at)}</span></div>
       {done ? questions.map((q, i) => (
         <div key={q} className="qa"><strong className="small">{q}</strong>
-          {[partner, me].map((s) => (talk.answers[s].list[i] ? <p key={s} className="small pre"><b>{s === me ? 'Nee' : nameOf(couple, s)}:</b> {talk.answers[s].list[i]}</p> : null))}
+          {[partner, me].map((s) => (talk.answers[s].list[i] ? <p key={s} className="small pre"><b>{s === me ? 'You' : nameOf(couple, s)}:</b> {talk.answers[s].list[i]}</p> : null))}
         </div>
-      )) : mine ? <p className="muted small">Unnodadhu anupiyaachu 🔒 {nameOf(couple, partner)}-ku wait pannurom.</p> : (
+      )) : mine ? <p className="muted small">Yours is sent 🔒 Waiting for {nameOf(couple, partner)}.</p> : (
         <>
           {questions.map((q, i) => <Field key={q} label={q}><textarea rows={2} maxLength={300} value={list[i] || ''} onChange={(e) => setDraft(questions.map((_, k) => (k === i ? e.target.value : list[k] || '')))} /></Field>)}
           <div className="row">
-            <Button className="grow" disabled={!list.some((v) => v?.trim())} onClick={async () => { if (await run(() => actions.answerMovieTalk(talk.id, questions.map((_, i) => list[i] || '')), { ok: 'Anupiyaachu 🔒' })) setDraft(''); }}>Anupu</Button>
-            <Button variant="ghost" onClick={() => run(() => actions.skipMovieTalk(talk.id), { ok: 'Vittachu' })}>Venaam</Button>
+            <Button className="grow" disabled={!list.some((v) => v?.trim())} onClick={async () => { if (await run(() => actions.answerMovieTalk(talk.id, questions.map((_, i) => list[i] || '')), { ok: 'Sent 🔒' })) setDraft(''); }}>Send</Button>
+            <Button variant="ghost" onClick={() => run(() => actions.skipMovieTalk(talk.id), { ok: 'Skipped' })}>Skip</Button>
           </div>
         </>
       )}
@@ -141,31 +141,31 @@ function News() {
     <>
       {todo ? (
         <Glass className="card" tone="butter">
-          <h2 className="section-title">🎉 {them}-ku nalla news!</h2>
+          <h2 className="section-title">🎉 {them} has good news!</h2>
           <p className="daily-q-text pre">{todo.text}</p>
           <div className="chip-wrap">{NEWS_ASKS.map((q) => <button key={q} type="button" className={`chip ${note === q ? 'active' : ''}`} onClick={() => setNote(q)}>{q}</button>)}</div>
-          <input value={note} maxLength={300} aria-label="Your words" placeholder="Rendu vaarthai sollu…" onChange={(e) => setNote(e.target.value)} />
-          <div className="cheer-row">{CHEERS.map((e) => <button key={e} type="button" aria-label={`Celebrate with ${e}`} onClick={async () => { if (await run(() => actions.cheerNews(todo.id, e, note), { ok: 'Celebrate pannaachu!', xp: 5, celebrate: true })) setNote(''); }}>{e}</button>)}</div>
-          {couple.demo ? null : <Button variant="ghost" onClick={() => go('snaps', 'video')}><Video size={16} /> 2 sec video-la celebrate</Button>}
+          <input value={note} maxLength={300} aria-label="Your words" placeholder="Say a few words…" onChange={(e) => setNote(e.target.value)} />
+          <div className="cheer-row">{CHEERS.map((e) => <button key={e} type="button" aria-label={`Celebrate with ${e}`} onClick={async () => { if (await run(() => actions.cheerNews(todo.id, e, note), { ok: 'Celebrated!', xp: 5, celebrate: true })) setNote(''); }}>{e}</button>)}</div>
+          {couple.demo ? null : <Button variant="ghost" onClick={() => go('snaps', 'video')}><Video size={16} /> Celebrate with a 2 sec video</Button>}
         </Glass>
       ) : null}
       <Glass className="card">
-        <h2 className="section-title">Un nalla news sollu <InfoTip title="Nalla news">Chinnadha irundhaalum paravala. {them}-ku udane pogum, avanga celebrate pannuvaanga.</InfoTip></h2>
-        <textarea rows={2} value={text} maxLength={300} placeholder="Innaiku enna nalladhu nadandhuchu?" aria-label="Good news" onChange={(e) => setText(e.target.value)} />
-        <Button disabled={!text.trim()} onClick={async () => { if (await run(() => actions.shareNews(text), { ok: `${them}-ku sollaachu 🎉` })) setText(''); }}>Sollu</Button>
+        <h2 className="section-title">Share your good news <InfoTip title="Good news">Small things count too. {them} gets it right away and can celebrate with you.</InfoTip></h2>
+        <textarea rows={2} value={text} maxLength={300} placeholder="What good thing happened today?" aria-label="Good news" onChange={(e) => setText(e.target.value)} />
+        <Button disabled={!text.trim()} onClick={async () => { if (await run(() => actions.shareNews(text), { ok: `Told ${them} 🎉` })) setText(''); }}>Share</Button>
       </Glass>
       {couple.news.filter((n) => n !== todo).map((n) => (
         <Glass key={n.id} className="card">
           <div className="row between small"><strong>{nameOf(couple, n.by)}</strong><span className="row tight muted">{timeAgo(n.at)}{n.by === me ? <IconButton label="Delete news" className="danger" onClick={() => run(() => actions.deleteNews(n.id), { ok: 'Deleted' })}><Trash2 size={14} /></IconButton> : null}</span></div>
           <p className="pre">{n.text}</p>
-          {n.cheer ? <p className="small">{n.cheer.emoji} {nameOf(couple, n.by === me ? partner : me)}{n.cheer.text ? `: ${n.cheer.text}` : ''}</p> : <p className="muted small">{them} innum paakala</p>}
+          {n.cheer ? <p className="small">{n.cheer.emoji} {nameOf(couple, n.by === me ? partner : me)}{n.cheer.text ? `: ${n.cheer.text}` : ''}</p> : <p className="muted small">{them} has not seen it yet</p>}
         </Glass>
       ))}
     </>
   );
 }
 
-const RITUAL_IDEAS = [['☕', 'Kaalai coffee photo', 'day'], ['🌙', 'Thoongum munnadi 1 nalla vishayam', 'day'], ['🚶', 'Sunday walk', 'week'], ['📞', 'Friday night long call', 'week']];
+const RITUAL_IDEAS = [['☕', 'Morning coffee photo', 'day'], ['🌙', 'One good thing before sleep', 'day'], ['🚶', 'Sunday walk', 'week'], ['📞', 'Friday night long call', 'week']];
 
 function Rituals() {
   const { couple, me, partner, actions } = useMaamoo();
@@ -180,22 +180,22 @@ function Rituals() {
         const [mine, theirs] = [ritualDone(r, me, period), ritualDone(r, partner, period)];
         return (
           <Glass key={r.id} className="card">
-            <div className="row between"><strong>{r.emoji} {r.name}</strong><IconButton label={`Delete ${r.name}`} className="danger" onClick={() => { if (window.confirm(`"${r.name}" edukkalaama?`)) run(() => actions.deleteRitual(r.id), { ok: 'Eduthaachu' }); }}><Trash2 size={14} /></IconButton></div>
+            <div className="row between"><strong>{r.emoji} {r.name}</strong><IconButton label={`Delete ${r.name}`} className="danger" onClick={() => { if (window.confirm(`Remove "${r.name}"?`)) run(() => actions.deleteRitual(r.id), { ok: 'Removed' }); }}><Trash2 size={14} /></IconButton></div>
             <div className="row between">
-              <span className="muted small">{r.every === 'week' ? 'Vaaram oru thadava' : 'Dhinamum'} · rendu perum {r.count} thadava</span>
-              {mine && theirs ? <Pill tone="mint">Rendu perum ✅</Pill> : mine ? <Pill>{them} wait</Pill> : <Button className="sm" onClick={() => run(() => actions.tickRitual(r.id), { ok: theirs ? 'Rendu perum pannitinga! 🕯️' : 'Tick ✅', celebrate: theirs })}>{theirs ? `${them} pannitaanga. Naanum!` : 'Pannitten'}</Button>}
+              <span className="muted small">{r.every === 'week' ? 'Once a week' : 'Every day'} · both did it {r.count} times</span>
+              {mine && theirs ? <Pill tone="mint">Both ✅</Pill> : mine ? <Pill>Waiting for {them}</Pill> : <Button className="sm" onClick={() => run(() => actions.tickRitual(r.id), { ok: theirs ? 'You both did it! 🕯️' : 'Tick ✅', celebrate: theirs })}>{theirs ? `${them} did it. Me too!` : 'I did it'}</Button>}
             </div>
           </Glass>
         );
-      }) : <EmptyState emoji="🕯️" title="Namma pazhakkam" text="Rendu perukku mattum oru chinna pazhakkam. Miss aanaalum paravala." />}
-      <Button variant="ghost" onClick={() => setForm({ name: '', emoji: '🕯️', every: 'day' })}><Plus size={16} /> Pudhu pazhakkam</Button>
-      <Sheet open={Boolean(form)} onClose={() => setForm(null)} title="Pudhu pazhakkam">
+      }) : <EmptyState emoji="🕯️" title="Our habits" text="A small habit for just you two. It is fine to miss a day." />}
+      <Button variant="ghost" onClick={() => setForm({ name: '', emoji: '🕯️', every: 'day' })}><Plus size={16} /> New habit</Button>
+      <Sheet open={Boolean(form)} onClose={() => setForm(null)} title="New habit">
         {form ? (
           <div className="stack">
             <div className="chip-wrap">{RITUAL_IDEAS.map(([emoji, name, every]) => <button key={name} type="button" className="chip" onClick={() => setForm({ name, emoji, every })}>{emoji} {name}</button>)}</div>
-            <Field label="Peru"><input value={form.name} maxLength={40} placeholder="Neengale peru vainga" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-            <Segmented value={form.every} onChange={(every) => setForm({ ...form, every })} options={[{ value: 'day', label: 'Dhinamum' }, { value: 'week', label: 'Vaaram' }]} />
-            <Button disabled={!form.name.trim()} onClick={async () => { if (await run(() => actions.addRitual(form), { ok: 'Namma pazhakkam ready 🕯️' })) setForm(null); }}>Add</Button>
+            <Field label="Name"><input value={form.name} maxLength={40} placeholder="Give it a name" onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Segmented value={form.every} onChange={(every) => setForm({ ...form, every })} options={[{ value: 'day', label: 'Every day' }, { value: 'week', label: 'Every week' }]} />
+            <Button disabled={!form.name.trim()} onClick={async () => { if (await run(() => actions.addRitual(form), { ok: 'Your habit is ready 🕯️' })) setForm(null); }}>Add</Button>
           </div>
         ) : null}
       </Sheet>
@@ -212,23 +212,23 @@ function Memory() {
   const all = useMemo(() => [...(items || []), ...couple.passport.map((s) => ({ id: s.id, day: s.day, type: 'date', title: `${s.emoji} ${s.title}`, text: s.end?.[me]?.line || '' }))], [items, couple.passport, me]);
   const found = memoryFor(localDay(), all);
   if (items === null) return <p className="muted center">Loading…</p>;
-  if (!found) return <EmptyState emoji="📼" title="Innum pazhaya nyabagam illa" text="Diary, heart potta snap, date stamp ellaam 2 vaaram kalichu inga thirumba varum." />;
+  if (!found) return <EmptyState emoji="📼" title="No old memories yet" text="Diary pages, saved snaps and date stamps come back here after 2 weeks." />;
   const saved = couple.songs[found.id];
   return (
     <Glass className="card">
-      <div className="row between"><h2 className="section-title">📼 {found.same ? 'Idhe naal' : 'Oru pazhaya nyabagam'}</h2><span className="muted small">{new Date(`${found.day}T12:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
+      <div className="row between"><h2 className="section-title">📼 {found.same ? 'On this day' : 'An old memory'}</h2><span className="muted small">{new Date(`${found.day}T12:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span></div>
       {found.author ? <strong className="small">{nameOf(couple, found.author)}{found.mood ? ` · ${found.mood}` : ''}</strong> : null}
       {found.type === 'snap' ? <SnapMedia snap={found.snap} now={Date.now()} sound /> : found.title ? <strong>{found.title}</strong> : null}
       {found.text ? <p className="pre">{found.text}</p> : null}
       {saved ? (
         <div className="row between">
           <a className="small" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(saved.name)}`} target="_blank" rel="noreferrer">🎵 {saved.name}</a>
-          <Button variant="ghost" className="sm" onClick={() => run(() => actions.setMemorySong(found.id, ''), { ok: 'Paattu eduthaachu' })}>Maathu</Button>
+          <Button variant="ghost" className="sm" onClick={() => run(() => actions.setMemorySong(found.id, ''), { ok: 'Song removed' })}>Change</Button>
         </div>
       ) : (
         <div className="row">
-          <input className="grow" value={song} maxLength={80} placeholder="Idhukku endha paattu?" aria-label="Song" onChange={(e) => setSong(e.target.value)} />
-          <Button className="sm" disabled={!song.trim()} onClick={async () => { if (await run(() => actions.setMemorySong(found.id, song), { ok: 'Paattu sethaachu 🎵' })) setSong(''); }}>🎵 Add</Button>
+          <input className="grow" value={song} maxLength={80} placeholder="Which song fits this?" aria-label="Song" onChange={(e) => setSong(e.target.value)} />
+          <Button className="sm" disabled={!song.trim()} onClick={async () => { if (await run(() => actions.setMemorySong(found.id, song), { ok: 'Song added 🎵' })) setSong(''); }}>🎵 Add</Button>
         </div>
       )}
     </Glass>

@@ -3,7 +3,7 @@ import { Send } from 'lucide-react';
 import { localDay, nameOf, togetherStreak } from '../lib/couple.js';
 import { promptFor } from '../lib/dailyQuestions.js';
 import { packFor, packInfo, QUESTION_PACKS } from '../lib/questionPacks.js';
-import { effectiveChatStyle } from '../lib/chatStyles.js';
+import { cardStyle } from '../lib/chatStyles.js';
 import { Button, Glass, Pill, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
 import DateDeck from './DateDeck.jsx';
 
@@ -28,12 +28,12 @@ export default function DailyQuestion({ delay = 0 }) {
   const hint = streak.doneToday
     ? null
     : streak.savable
-      ? (streak.by === 'freeze' ? 'Nethu miss aachu. Innaiku rendu perum badhil sonna freeze-la streak nikkum 🧊' : 'Konja naal miss aachu. Paravala, leave-la streak nikkum 🏖️')
+      ? (streak.by === 'freeze' ? 'You missed yesterday. Both answer today and a freeze saves your streak 🧊' : 'You missed a few days. No problem, a leave saves your streak 🏖️')
       : streak.count
         ? `Both answer to make it 🔥 ${streak.count + 1}`
         : 'Both answer to start a streak 🔥';
 
-  const style = effectiveChatStyle(couple.profiles[me]);
+  const style = cardStyle(couple.profiles[me]);
   const promptText = useLocalized(prompt.text, style);
 
   async function submit(e) {
@@ -44,7 +44,7 @@ export default function DailyQuestion({ delay = 0 }) {
 
   const freezeText = streak.freezeLeft ? '🧊 1 freeze left this week' : '🧊 Freeze used this week';
   const leaveText = `🏖️ leave ${streak.leaveLeft}/2`;
-  const title = prompt.kind === 'thanks' ? '💛 Nandri day' : '💭 Question of the day';
+  const title = prompt.kind === 'thanks' ? '💛 Thank you day' : '💭 Question of the day';
 
   return (
     <Glass className="card daily-q" delay={delay}>
@@ -73,7 +73,7 @@ export default function DailyQuestion({ delay = 0 }) {
 
       <Sheet open={packOpen} onClose={() => setPackOpen(false)} title="Question pack">
         <div className="stack">
-          <p className="muted small">Rendu perukkum ore pack. {answers[me] || answers[partner] ? 'Innaiku question maaraadhu, naalaila irundhu pudhu pack.' : 'Maathina innaike pudhu question varum.'}</p>
+          <p className="muted small">You both share one pack. {answers[me] || answers[partner] ? 'The question for today stays. The new pack starts tomorrow.' : 'Change it and you get a new question today.'}</p>
           {QUESTION_PACKS.map((p) => (
             <button type="button" key={p.id} className={`template ${p.id === pack ? 'picked' : ''}`} aria-pressed={p.id === pack}
               onClick={async () => { await run(() => actions.setQuestionPack(p.id), { ok: `${p.emoji} ${p.label} pack` }); setPackOpen(false); }}>
@@ -89,7 +89,7 @@ export default function DailyQuestion({ delay = 0 }) {
 // This week's date deck, as its own card on Home.
 export function DateDeckCard() {
   const { couple, me } = useMaamoo();
-  return <Glass className="card daily-q"><DateDeck useLocalized={useLocalized} chatStyle={effectiveChatStyle(couple.profiles[me])} /></Glass>;
+  return <Glass className="card daily-q"><DateDeck useLocalized={useLocalized} chatStyle={cardStyle(couple.profiles[me])} /></Glass>;
 }
 
 // Show the line in the person's chat style; keep the original until (or if) that fails.

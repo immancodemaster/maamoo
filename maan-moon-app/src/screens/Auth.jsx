@@ -21,8 +21,8 @@ function friendlyAuthError(error) {
   if (code.includes('weak-password')) return 'Password needs at least 6 characters.';
   if (code.includes('invalid-email')) return 'Check the email address.';
   if (code.includes('too-many-requests')) return 'Too many tries. Wait a bit and try again.';
-  if (code.includes('operation-not-allowed')) return 'Google login innum on aagala. Email use pannunga.';
-  if (code.includes('popup-blocked')) return 'Browser Google window-a block pannudhu. Allow pannitu try pannunga.';
+  if (code.includes('operation-not-allowed')) return 'Google login is not on yet. Use your email.';
+  if (code.includes('popup-blocked')) return 'Your browser blocked the Google window. Allow it and try again.';
   if (code.includes('network')) return 'No internet. Check your connection.';
   return error?.message || 'Something went wrong.';
 }
@@ -67,7 +67,7 @@ export function AuthScreen() {
         <p className="tagline">Being cringe, personally.</p>
         <p className="muted auth-blurb">A private room for you and your special person. Set rules, file cases, give cute punishments.</p>
       </div>
-      {savedInvite() ? <p className="success center">💌 Unga invite code {savedInvite()} ready. Account create pannunga, apram Join.</p> : null}
+      {savedInvite() ? <p className="success center">💌 Your invite code {savedInvite()} is ready. Create an account, then tap Join.</p> : null}
       <Glass className="auth-card" delay={0.1}>
         {mode !== 'reset' ? (
           <Segmented value={mode} onChange={(v) => { setMode(v); setError(''); }} options={[{ value: 'signup', label: 'Create account' }, { value: 'login', label: 'Login' }]} />
@@ -75,8 +75,8 @@ export function AuthScreen() {
         {googleReady && mode !== 'reset' ? (
           <>
             <Button variant="ghost" disabled={busy} onClick={withGoogle}><GoogleMark /> Continue with Google</Button>
-            <p className="muted tiny center">Google-la vandhaalum, neenga 18+ nu solringa, <a href={import.meta.env.VITE_PRIVACY_URL || '/privacy.html'} target="_blank" rel="noreferrer">privacy policy</a>-ku OK solringa.</p>
-            <p className="or-line muted small"><span>illa email-la</span></p>
+            <p className="muted tiny center">By using Google you confirm you are 18+ and agree to the <a href={import.meta.env.VITE_PRIVACY_URL || '/privacy.html'} target="_blank" rel="noreferrer">privacy policy</a>.</p>
+            <p className="or-line muted small"><span>or use email</span></p>
           </>
         ) : null}
         <form className="stack" onSubmit={submit}>
@@ -178,7 +178,7 @@ export function RelationPicker({ value, onChange, name = 'them' }) {
         ))}
       </div>
       {type === 'custom' ? (
-        <input value={value.label || ''} maxLength={MAX_CUSTOM_RELATION} placeholder="Partner in crime, Chellakutty, Rival…" aria-label="Your own word"
+        <input value={value.label || ''} maxLength={MAX_CUSTOM_RELATION} placeholder="Partner in crime, Cousin, Rival…" aria-label="Your own word"
           onChange={(e) => onChange({ type: 'custom', label: e.target.value })} />
       ) : null}
     </div>
@@ -192,7 +192,7 @@ function TryDemoCard({ delay = 0.2, guest = false }) {
   return (
     <Glass className="pair-card demo-card" delay={delay}>
       <div className="pair-icon mint"><Gamepad2 size={22} /></div>
-      <h2>{guest ? 'Login illaama try pannu 🎮' : 'Try it solo 🎮'}</h2>
+      <h2>{guest ? 'Try without login 🎮' : 'Try it solo 🎮'}</h2>
       <p className="row tight muted">Play with maamOo Bot till your person joins. <InfoTip title="Demo room">In the demo, maamOo Bot is your partner. File cases, play games and send pick-up lines. When your person joins, your real room opens.</InfoTip></p>
       <Button variant="ghost" onClick={startDemo}>Try demo</Button>
     </Glass>
@@ -224,16 +224,16 @@ export function PairScreen({ roomGone }) {
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
         <h1 className="hero-title">Hi {userDoc.nickname}!</h1>
-        <p className="muted">{roomGone ? 'Your old room was deleted. Start a new one or join theirs.' : 'Lover, best friend, annan, thangachi, or someone you just can\'t name. Make a private room with your one special person.'}</p>
+        <p className="muted">{roomGone ? 'Your old room was deleted. Start a new one or join theirs.' : 'Lover, best friend, brother, sister, or someone you just can\'t name. Make a private room with your one special person.'}</p>
       </div>
       {held.filter((h) => h.deleteAt > Date.now()).map((h) => (
         <Glass key={h.id} className="pair-card">
-          <h2>Old room innum irukku</h2>
-          <p className="muted small">{new Date(h.deleteAt).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} varaikum download pannalaam.</p>
+          <h2>Your old room is still here</h2>
+          <p className="muted small">You can download it until {new Date(h.deleteAt).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}.</p>
           <Button variant="ghost" onClick={() => openHeldRoom(authUser.uid, h).catch((e) => toast(e.message, 'error'))}>Open</Button>
         </Glass>
       ))}
-      <Segmented value={way} onChange={setWay} options={[{ value: 'create', label: 'Pudhu room' }, { value: 'join', label: 'Code irukku' }]} />
+      <Segmented value={way} onChange={setWay} options={[{ value: 'create', label: 'New room' }, { value: 'join', label: 'I have a code' }]} />
       <Glass className="pair-card" delay={0.04}>
         <div className="pair-icon"><Sparkles size={22} /></div>
         <h2>Step 1 · Who are they to you?</h2>
@@ -285,7 +285,7 @@ export function DeleteAccountLink({ couple = null }) {
       <Sheet open={open} onClose={() => { setOpen(false); setPassword(''); }} title="Delete account?">
         <div className="stack">
           <p>This permanently deletes your login and profile{couple ? ' and this room' : ''}. This cannot be undone.</p>
-          {needsPassword ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : <p className="muted small">Google account thirumba kekkum.</p>}
+          {needsPassword ? <Field label="Confirm with your password"><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" /></Field> : <p className="muted small">Google will ask you to sign in again.</p>}
           <Button variant="danger" disabled={busy || (needsPassword && password.length < 6)} onClick={confirm}>{busy ? 'Deleting…' : 'Yes, delete permanently'}</Button>
         </div>
       </Sheet>
@@ -321,7 +321,7 @@ export function WaitingForPartner({ couple }) {
       <div className="auth-hero pop-in">
         <DeerMoon size={84} />
         <h1 className="hero-title">Waiting for your {rel ? rel.label.toLowerCase() : 'partner'}…</h1>
-        <p className="row tight muted">Share pannunga, link-um code-um pogum <InfoTip title="Invite">They open the link, create an account, pick what you are to them and tap Join. The code is filled in for them.</InfoTip></p>
+        <p className="row tight muted">Share it. The link and the code go together <InfoTip title="Invite">They open the link, create an account, pick what you are to them and tap Join. The code is filled in for them.</InfoTip></p>
       </div>
       <Glass className="code-card" delay={0.1}>
         <div className="code-display anim-beat-soft" aria-label={`Invite code ${code}`}>{code || '······'}</div>

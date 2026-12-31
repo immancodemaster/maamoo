@@ -100,12 +100,12 @@ export default function Friends({ onBack }) {
       </Glass>
 
       <Glass className="card" delay={0.1}>
-        <h2 className="section-title">{bond.emoji} "{bond.title}" nu friends-ku kaatalaama?</h2>
-        <p className="muted small">{share[me] && share[partner] ? `Friends paapaanga: ${bond.title}, unga partner peru.`
-          : share[me] ? `Neenga OK. ${nameOf(couple, partner)} OK sonna mattum friends paapaanga.`
-            : share[partner] ? `${nameOf(couple, partner)} OK sollitaanga. Neengalum OK sonna friends paapaanga.`
-              : 'Ippo yaarukkum theriyaadhu. Rendu perum OK sonna mattum kaatuvom.'}</p>
-        <label className="check"><input type="checkbox" checked={Boolean(share[me])} onChange={(e) => { const on = e.target.checked; run(() => actions.setShareBond(on), { ok: on ? 'OK sollitinga' : 'Maraichachu' }); }} /><span>Enakku OK</span></label>
+        <h2 className="section-title">{bond.emoji} Show "{bond.title}" to friends?</h2>
+        <p className="muted small">{share[me] && share[partner] ? `Friends can see: ${bond.title} and your partner's name.`
+          : share[me] ? `You said OK. Friends see it only if ${nameOf(couple, partner)} says OK too.`
+            : share[partner] ? `${nameOf(couple, partner)} said OK. Friends see it if you say OK too.`
+              : 'No one can see it now. We show it only if you both say OK.'}</p>
+        <label className="check"><input type="checkbox" checked={Boolean(share[me])} onChange={(e) => { const on = e.target.checked; run(() => actions.setShareBond(on), { ok: on ? 'You said OK' : 'Hidden' }); }} /><span>I'm OK with it</span></label>
       </Glass>
 
       {incoming.length || outgoing.length ? (
@@ -168,17 +168,17 @@ export default function Friends({ onBack }) {
       {blocks.length ? (
         <Glass className="card" delay={0.2}>
           <h2 className="section-title"><Ban size={18} /> Blocked</h2>
-          {blocks.map((b) => <div key={b.uid} className="friend-row"><strong className="grow">{b.name || 'Someone'}</strong><Button className="sm" variant="ghost" onClick={() => run(() => unblockFriend(uid, b.uid), { ok: 'Unblock aachu' })}>Unblock</Button></div>)}
+          {blocks.map((b) => <div key={b.uid} className="friend-row"><strong className="grow">{b.name || 'Someone'}</strong><Button className="sm" variant="ghost" onClick={() => run(() => unblockFriend(uid, b.uid), { ok: 'Unblocked' })}>Unblock</Button></div>)}
         </Glass>
       ) : null}
 
       <Sheet open={Boolean(menu)} onClose={() => setMenu(null)} title={menu?.name || ''}>
         {menu ? (
           <div className="stack">
-            <Button variant="ghost" onClick={() => { run(() => removeFriend(menu.id), { ok: 'Remove aachu' }); setMenu(null); }}><UserMinus size={16} /> Remove from friends</Button>
-            <Button variant="ghost" onClick={() => { run(() => blockFriend(uid, menu.uid, menu.name), { ok: `${menu.name} block aachu` }); setMenu(null); }}><Ban size={16} /> Block</Button>
+            <Button variant="ghost" onClick={() => { run(() => removeFriend(menu.id), { ok: 'Removed' }); setMenu(null); }}><UserMinus size={16} /> Remove from friends</Button>
+            <Button variant="ghost" onClick={() => { run(() => blockFriend(uid, menu.uid, menu.name), { ok: `${menu.name} is blocked` }); setMenu(null); }}><Ban size={16} /> Block</Button>
             <Button variant="danger-ghost" onClick={() => { setReport({ uid: menu.uid, name: menu.name, where: 'friends' }); setMenu(null); }}><Flag size={16} /> Report</Button>
-            <p className="muted small">Block panna avanga unga card-a paaka mudiyaadhu, thirumba request anupavum mudiyaadhu. Avangalukku theriyaadhu.</p>
+            <p className="muted small">If you block them, they can't see your card or send a new request. They will not be told.</p>
           </div>
         ) : null}
       </Sheet>

@@ -3,8 +3,8 @@
 export const RELATIONS = [
   { value: 'lover', label: 'Lover', emoji: '💘', hint: 'My person, my love' },
   { value: 'bestie', label: 'Best friend', emoji: '🤝', hint: 'Partner in crime' },
-  { value: 'elder', label: 'Annan / Akka', emoji: '🫶', hint: 'Elder sibling vibes' },
-  { value: 'younger', label: 'Thambi / Thangachi', emoji: '🧸', hint: 'Younger sibling vibes' },
+  { value: 'elder', label: 'Elder brother / sister', emoji: '🫶', hint: 'Elder sibling vibes' },
+  { value: 'younger', label: 'Younger brother / sister', emoji: '🧸', hint: 'Younger sibling vibes' },
   { value: 'special', label: 'Special person', emoji: '✨', hint: "Can't name it. Just special" },
   { value: 'unknown', label: 'Unknown', emoji: '🌀', hint: 'Still figuring it out' },
   { value: 'custom', label: 'Custom', emoji: '✍️', hint: 'Type your own word' }
