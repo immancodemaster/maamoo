@@ -1,10 +1,11 @@
+import PushCard from '../ui/PushCard.jsx';
 import { useEffect, useState } from 'react';
 import { Bell, Download, Heart, LogOut, Trash2, UserX } from 'lucide-react';
 import { closeRoom, deleteMyAccount, importLegacyRoom, logOut, saveUserProfile } from '../lib/account.js';
 import { usesPassword } from '../lib/googleLogin.js';
 import { AppLockCard } from '../ui/AppLock.jsx';
 import { DownloadRoom } from './ClosedRoom.jsx';
-import { nameOf } from '../lib/couple.js';
+import { nameOf, otherSlot } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { cleanRelation } from '../lib/relations.js';
 import { RelationPicker, ThemePicker } from './Auth.jsx';
@@ -13,7 +14,7 @@ import { LimitsCard } from './Limits.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
 // Where a notification leads when tapped.
-const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest', friends: 'friends', together: 'together' };
+export const OPENS = { proposal: 'proposals', game: 'games', story: 'stories', crime: 'punishments', punishment: 'punishments', bonus: 'punishments', pickup: 'pickup', naatamai: 'naatamai', asel: 'dreams', snap: 'snaps', movie: 'movies', dailyq: 'home', ping: 'home', note: 'home', date: 'home', quest: 'quest', friends: 'friends', together: 'together' };
 
 export function Notifications({ onBack }) {
   const { couple, me, actions, go } = useMaamoo();
@@ -23,6 +24,7 @@ export function Notifications({ onBack }) {
   return (
     <div className="screen">
       <PageHeader title="Notifications" subtitle={`${unread} unread`} onBack={onBack} right={unread ? <Button variant="ghost" className="sm" onClick={() => run(() => actions.markNotificationsRead())}>Mark all read</Button> : null} />
+      <PushCard partnerName={nameOf(couple, otherSlot(me))} />
       {list.length === 0 ? <EmptyState emoji="🔔" title="All quiet" /> : (
         <Glass className="card" delay={0.04}>
           <ul className="notif-list">

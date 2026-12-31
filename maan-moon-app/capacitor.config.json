@@ -23,6 +23,9 @@
         "apple": false,
         "twitter": false
       }
+    },
+    "PushNotifications": {
+      "presentationOptions": []
     }
   }
 }

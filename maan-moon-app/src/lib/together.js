@@ -187,7 +187,7 @@ export function togetherActions({ m, me, partner, notice, addXp, nameOf, createI
       const clean = text(value, 80);
       const month = monthKey();
       const items = c.home.plan?.month === month ? c.home.plan.items : (c.home.plan?.items || []).filter((x) => !x.done); // unfinished ones move on
-      if (!clean || items.length >= LIMITS.plans) return c;
+      if (!clean || items.length >= LIMITS.plans || items.some((x) => x.text === clean)) return c;
       return home(c, { plan: { month, items: [...items, { id: createId('i'), text: clean, by: me, done: false }] } });
     }),
     togglePlan: (id) => m((c) => home(c, { plan: { ...c.home.plan, items: c.home.plan.items.map((x) => (x.id === id ? { ...x, done: !x.done } : x)) } })),

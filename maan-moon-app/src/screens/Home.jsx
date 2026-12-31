@@ -14,6 +14,7 @@ import PingStrip from './PingStrip.jsx';
 import { MovieHomeCard } from './Movies.jsx';
 import { DareCard, MoonCard } from './Snaps.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
+import PushCard from '../ui/PushCard.jsx';
 
 const WEEK = 7 * 86400000;
 
@@ -115,6 +116,7 @@ export default function Home() {
         </div>
       </section>
 
+      {couple.demo ? null : <PushCard home partnerName={nameOf(couple, partner)} />}
       <h2 className="section-title">Innaiku idhu pannunga</h2>
       {main === 'case' ? (
         <div className={`glass glass-ink tile-wide proposal-hero pop-in ${shakeId === proposal.id ? 'anim-shake' : ''}`} style={{ animationDelay: '.08s' }}>

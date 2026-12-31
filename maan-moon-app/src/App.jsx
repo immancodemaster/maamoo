@@ -18,11 +18,12 @@ import Punishments from './screens/Punishments.jsx';
 import Pickup from './screens/Pickup.jsx';
 import Naatamai from './screens/Naatamai.jsx';
 import Dreams from './screens/Dreams.jsx';
-import { Notifications, Settings } from './screens/Settings.jsx';
+import { Notifications, OPENS, Settings } from './screens/Settings.jsx';
 import Friends, { pokesSeenAt } from './screens/Friends.jsx';
 import Tour from './screens/Tour.jsx';
 import Movies, { MovieBanner } from './screens/Movies.jsx';
 import { syncReminders } from './lib/movieReminders.js';
+import { startPush } from './lib/push.js';
 import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import DateQuest, { Passport } from './screens/DateQuest.jsx';
@@ -151,6 +152,9 @@ function Room({ couple, base, demo = null }) {
     else { setSub(null); setTab(target); }
     scrollRef.current?.scrollTo({ top: 0 });
   }, []);
+
+  // phone notifications: a tap opens the page it is about
+  useEffect(() => (demo ? undefined : startPush(uid, (type) => go(OPENS[type] || 'home'))), [uid, demo, go]);
 
   // Movie Night: invites and plans, plus the phone reminders for them
   const [movies, setMovies] = useState([]);
