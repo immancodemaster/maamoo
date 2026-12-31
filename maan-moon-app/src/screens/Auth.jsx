@@ -16,8 +16,8 @@ export const THEMES = [
 
 function friendlyAuthError(error) {
   const code = error?.code || '';
-  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'Wrong email or password.';
-  if (code.includes('email-already-in-use')) return 'This email already has an account. Log in.';
+  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return googleReady ? 'Wrong email or password. If you used Google before, tap Continue with Google.' : 'Wrong email or password.';
+  if (code.includes('email-already-in-use')) return googleReady ? 'This email already has an account. Log in, or tap Continue with Google.' : 'This email already has an account. Log in.';
   if (code.includes('weak-password')) return 'Password needs at least 6 characters.';
   if (code.includes('invalid-email')) return 'Check the email address.';
   if (code.includes('too-many-requests')) return 'Too many tries. Wait a bit and try again.';

@@ -21,7 +21,7 @@ let nativeReady = null;
 async function nativeCredential() {
   const { SocialLogin } = await import('@capgo/capacitor-social-login');
   nativeReady ||= SocialLogin.initialize({ google: { webClientId: googleClientId } });
-  await nativeReady;
+  try { await nativeReady; } catch (e) { nativeReady = null; throw e; } // try again on the next tap
   const { result } = await SocialLogin.login({ provider: 'google', options: {} });
   if (!result?.idToken) throw new Error('Google login did not work. Use your email.');
   return GoogleAuthProvider.credential(result.idToken);
