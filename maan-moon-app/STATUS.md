@@ -17,7 +17,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Friends gang (friend code, requests, leaderboard, pokes) | ✅ Done 2026-12-09, tested — ⏳ redeploy rules |
 | Bento + glassy + gamified UI | ✅ Done (XP, levels, streak, confetti, haptics) |
 | Logo (deer + moon) | ✅ App icon, adaptive icon, splash, PWA icons |
-| AI (Naatamai etc.) | ✅ Moved to Cloudflare Workers AI (Gemma 4, free) on `feat/cloudflare-ai` — ⏳ merge + new APK |
+| AI (Naatamai etc.) | ✅ Moved to Cloudflare Workers AI (Gemma 4, free) — ⏳ new APK, test with a real login |
 | Android (Capacitor 8, SDK 36) | ✅ Project generated — ⏳ first signed build on Imman's PC |
 | Privacy policy / delete-account pages | ✅ Written, support email filled, friends section added — ⏳ redeploy |
 | Snaps v3: NPPT voice (song or plain), 18 surprise photo filters, partner-only delete + "Enkitta kenji", web blur | ✅ Done 2026-12-17, tested — ⏳ merge + redeploy rules |
@@ -105,7 +105,7 @@ Fixed today:
 
 ## Changelog
 
-### 2026-12-31 — Free AI on Cloudflare (branch `feat/cloudflare-ai`, not merged)
+### 2026-12-31 — Free AI on Cloudflare (branch `feat/cloudflare-ai`, merged into `rebuild`)
 - Gemini stopped on prepaid credit. `src/lib/ai.js` now calls our Worker (`ai-worker/`), which checks the Firebase login, allows 8 requests a minute per person and asks Gemma 4 26B on Workers AI. Prompts are unchanged.
 - App Check is no longer needed for AI, so the same path works in the Android app.
 - Worker deployed 2026-12-31 (`maamoo-ai.maamoo.workers.dev`), about 7 neurons per Naatamai verdict and 2 per line, so 1,000+ replies a day are free. Privacy page updated.
