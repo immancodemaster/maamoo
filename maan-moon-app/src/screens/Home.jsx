@@ -7,6 +7,7 @@ import { GameChooser } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
 import DailyQuestion, { DateDeckCard } from './DailyQuestion.jsx';
 import { deckState } from '../lib/dateDeck.js';
+import { openQuest } from '../lib/quest.js';
 import { packFor } from '../lib/questionPacks.js';
 import { isOpen, needsMyAnswer } from '../lib/movies.js';
 import PingStrip from './PingStrip.jsx';
@@ -69,7 +70,8 @@ export default function Home() {
   const [askAtOpen] = useState(!answers[me]); // keeps the card up after answering, so their reply can be read
   const main = proposal ? 'case' : freshNote ? 'note' : movieAsk ? 'movie' : stats.toReview ? 'review' : !answers[me] || askAtOpen ? 'question' : stats.active ? 'thandanai' : 'done';
   const deck = deckState(couple, weekOf(day), packFor(couple));
-  const dateStatus = deck.chosen ? (deck.done[me] ? 'Neenga mudichaachu ✅' : `${deck.chosen.emoji} ${deck.chosen.title}`) : deck.picks[me] ? `Waiting for ${nameOf(couple, partner)}` : deck.picks[partner] ? `${nameOf(couple, partner)} picked!` : 'Onnu pick pannunga';
+  const quest = openQuest(couple);
+  const dateStatus = quest?.step ? `${quest.card.emoji} Quest odudhu` : quest?.plan && !quest.plan.ok && quest.plan.by !== me ? `${nameOf(couple, partner)} neram kekkuraanga` : deck.chosen ? (deck.done[me] ? 'Neenga mudichaachu ✅' : `${deck.chosen.emoji} ${deck.chosen.title}`) : deck.picks[me] ? `Waiting for ${nameOf(couple, partner)}` : deck.picks[partner] ? `${nameOf(couple, partner)} picked!` : 'Onnu pick pannunga';
   const questionStatus = answers[me] ? (answers[partner] ? 'Both answered' : `Waiting for ${nameOf(couple, partner)}`) : answers[partner] ? `${nameOf(couple, partner)} answered!` : 'Innum badhil sollala';
   const dareDone = couple.dareDone?.[me]?.day === day;
 

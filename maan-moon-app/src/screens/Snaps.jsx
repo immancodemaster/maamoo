@@ -175,7 +175,7 @@ function autoPlay(el) {
 }
 
 // ---------- paatu voice player ----------
-function VoicePlayer({ src, compact = false }) {
+export function VoicePlayer({ src, compact = false }) {
   const ref = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [pos, setPos] = useState(0);
@@ -203,7 +203,7 @@ function VoicePlayer({ src, compact = false }) {
 }
 
 // ---------- photo camera (in-app, so the photo is never mirrored by surprise) ----------
-function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
+export function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
   const ref = useRef(null);
   const galleryRef = useRef(null);
   const [stream, setStream] = useState(null);
@@ -276,7 +276,7 @@ function PhotoCamera({ open, onClose, onSend, title = 'Photo' }) {
 }
 
 // ---------- NPPT: Nee Pesunaaley Paatu Thaan (3 sec voice) ----------
-function VoiceRecorder({ open, onClose, onSend }) {
+export function VoiceRecorder({ open, onClose, onSend }) {
   const [phase, setPhase] = useState('idle'); // idle | rec | making | review | sending
   const [raw, setRaw] = useState(null);
   const [mode, setMode] = useState('song'); // song | plain

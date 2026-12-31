@@ -24,6 +24,8 @@ import Movies, { MovieBanner } from './screens/Movies.jsx';
 import { syncReminders } from './lib/movieReminders.js';
 import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
+import DateQuest, { Passport } from './screens/DateQuest.jsx';
+import { openQuest, planTime } from './lib/quest.js';
 import Snaps, { KeepJar } from './screens/Snaps.jsx';
 
 const TABS = [
@@ -34,7 +36,7 @@ const TABS = [
   { id: 'more', label: 'More', icon: LayoutGrid }
 ];
 
-const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar };
+const SUBPAGES = { punishments: Punishments, pickup: Pickup, naatamai: Naatamai, dreams: Dreams, notifications: Notifications, settings: Settings, friends: Friends, movies: Movies, snaps: Snaps, jar: KeepJar, quest: DateQuest, passport: Passport };
 
 export default function App() {
   const [authUser, setAuthUser] = useState(undefined);
@@ -145,6 +147,9 @@ function Room({ couple, base, demo = null }) {
   const moviesRef = useRef(movies);
   useEffect(() => { moviesRef.current = movies; }, [movies]);
   useEffect(() => { syncReminders(moviesRef.current); }, [planKey]);
+  const quest = openQuest(couple);
+  const questKey = quest?.plan?.ok && !quest.step ? JSON.stringify([{ id: quest.id, status: 'accepted', startAt: planTime(quest.plan), title: quest.card.title }]) : '[]';
+  useEffect(() => { if (!demo) syncReminders(JSON.parse(questKey), { type: 'quest' }); }, [questKey, demo]);
   useEffect(() => { resumeNativeUploads(); }, []);
   const openMovie = useCallback((id) => { setMovieOpen(id); setSub('movies'); scrollRef.current?.scrollTo({ top: 0 }); }, []);
 

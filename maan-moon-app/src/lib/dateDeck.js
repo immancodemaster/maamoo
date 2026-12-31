@@ -2,6 +2,7 @@
 // where: 'far' works on a call, 'near' needs you in the same place, 'any' works both ways.
 // cost: rough rupees for the two of you, 0 or 200.
 import { dayIndex } from './dailyQuestions.js';
+import { limitHit, limitsOf } from './limits.js';
 
 const c = (id, emoji, title, text, where, cost) => ({ id, emoji, title, text, where, cost });
 
@@ -65,8 +66,11 @@ export const deckPool = ({ place, budget }) => DATE_CARDS.filter((x) => (x.where
 const rank = (id) => { let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 9973; return h; };
 
 // Three cards for the week (Monday date key). The pool is walked in order: no repeat until it runs out.
-export function weekCards(week, settings) {
-  const pool = [...deckPool(settings)].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
+// Cards that touch either person's "Idhu venaam" list are left out while at least three others remain.
+export function weekCards(week, settings, couple = null) {
+  const all = deckPool(settings);
+  const fits = couple ? all.filter((x) => ['partnerA', 'partnerB'].every((s) => !limitHit(limitsOf(couple, s), x.title, x.text))) : all;
+  const pool = [...(fits.length >= 3 ? fits : all)].sort((a, b) => rank(a.id) - rank(b.id) || a.id.localeCompare(b.id));
   const start = Math.floor((dayIndex(week) + 3) / 7) * 3;
   return [0, 1, 2].map((k) => pool[(start + k) % pool.length]);
 }
@@ -76,7 +80,7 @@ export function deckState(couple, week, pack) {
   const w = couple?.weekly?.[week] || {};
   const settings = deckSettings(couple, pack);
   const saved = (w.cards || []).map(cardById).filter(Boolean);
-  const cards = saved.length === 3 ? saved : weekCards(week, settings);
+  const cards = saved.length === 3 ? saved : weekCards(week, settings, couple);
   const picks = w.picks || {};
   const chosen = picks.partnerA && picks.partnerA === picks.partnerB ? cardById(picks.partnerA) : null;
   // Marks without picks are from the old weekly challenge, not from a date.

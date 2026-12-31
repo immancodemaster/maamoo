@@ -6,7 +6,8 @@ import { db } from './firebase.js';
 import { applyGameMove, createGame, getGameMeta, PROPOSAL_GAMES } from './games.js';
 import { cleanLimits, limitHit, limitsOf } from './limits.js';
 import { isPack, packFor } from './questionPacks.js';
-import { DECK_BUDGETS, DECK_PLACES, deckState } from './dateDeck.js';
+import { cardById, DECK_BUDGETS, DECK_PLACES, deckState } from './dateDeck.js';
+import { addStamp, isReady, makeSecrets, makeWord, MAX_LINE, MAX_PLACE, openQuest, planTime, stampFrom } from './quest.js';
 
 export const SLOTS = ['partnerA', 'partnerB'];
 export const otherSlot = (slot) => (slot === 'partnerA' ? 'partnerB' : 'partnerA');
@@ -66,6 +67,8 @@ export function emptyCouple(uid, profile) {
     limits: {},
     qPack: null,
     deck: {},
+    quest: null,
+    passport: [],
     aselLock: null
   };
 }
@@ -93,7 +96,8 @@ export function normalizeCouple(data = {}) {
     weekly: data.weekly || {},
     pings: data.pings || {},
     limits: data.limits || {},
-    deck: data.deck || {}
+    deck: data.deck || {},
+    passport: data.passport || []
   };
 }
 
@@ -292,6 +296,28 @@ export function makeActions(coupleId, me, store = null) {
   const checkLimits = (c, item) => {
     const hit = limitHit(limitsOf(c, partner), item.crimeName, item.rule, item.punishment);
     if (hit) throw new Error(`${nameOf(c, partner)}-ku idhu venaam: ${hit}. Vera onnu podunga.`);
+  };
+
+  // The quest for this week's agreed date; made the first time someone plans it or taps ready.
+  const questFor = (c) => {
+    if (openQuest(c)) return c.quest;
+    const week = weekOf(localDay());
+    const { chosen, done } = deckState(c, week, packFor(c));
+    if (!chosen || (done.partnerA && done.partnerB)) return null;
+    return { id: createId('q'), week, cardId: chosen.id, createdAt: Date.now(), plan: null, ready: {}, step: 0 };
+  };
+  const inStep = (c, id, step) => (c.quest?.id === id && c.quest.step === step && openQuest(c) ? c.quest : null);
+  // Both did the date: XP once per week, a Passport stamp, and the quest is closed.
+  const finishDate = (c, q, card) => {
+    const cur = c.weekly[q.week] || {};
+    const paid = Boolean(cur.picks && cur.partnerA && cur.partnerB);
+    const at = Date.now();
+    let next = { ...c, quest: null, passport: addStamp(c.passport, stampFrom(q, card, at, localDay(at))) };
+    if (!paid) {
+      next = { ...next, weekly: { ...next.weekly, [q.week]: { picks: { partnerA: card.id, partnerB: card.id }, ...cur, partnerA: cur.partnerA || at, partnerB: cur.partnerB || at } } };
+      next = addXp(addXp(next, me, XP.weekly), partner, XP.weekly);
+    }
+    return activity(next, `"${card.title}" onnaa mudichaachu 🎉`, me);
   };
 
   return {
@@ -591,8 +617,73 @@ export function makeActions(coupleId, me, store = null) {
       if (!chosen || cur[me]) return c;
       let next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, [me]: Date.now() } } };
       if (!cur[partner]) return activity(next, `${nameOf(c, me)}: "${chosen.title}" mudichaachu`, me);
-      next = addXp(addXp(next, me, XP.weekly), partner, XP.weekly);
-      return activity(next, `"${chosen.title}" onnaa mudichaachu 🎉`, me);
+      const q = c.quest?.week === week ? c.quest : { id: createId('q'), week, cardId: chosen.id };
+      next = { ...c, weekly: { ...c.weekly, [week]: { ...cur, [me]: null } } };
+      return finishDate(next, q, chosen);
+    }),
+
+    // Date Quest --------------------------------------------------------------
+    planQuest: ({ day, time }) => m((c) => {
+      const at = planTime({ day, time });
+      if (!at || at < Date.now() - 5 * 60000) throw new Error('Inime vara oru neram podunga.');
+      const q = questFor(c);
+      if (!q || q.step) return c;
+      const card = cardById(q.cardId);
+      return notice({ ...c, quest: { ...q, plan: { day, time, by: me, ok: false } } },
+        { title: 'Date plan 📅', message: `${nameOf(c, me)}: ${card.emoji} ${card.title}. Indha neram OK-va?`, target: partner, type: 'quest' });
+    }),
+    okQuestPlan: () => m((c) => {
+      const q = c.quest;
+      if (!q?.plan || q.step || q.plan.ok || q.plan.by === me) return c;
+      return notice({ ...c, quest: { ...q, plan: { ...q.plan, ok: true } } }, { title: 'Date fix 📅', message: `${nameOf(c, me)} OK sollitaanga`, target: partner, type: 'quest' });
+    }),
+    // Both tap ready within 30 minutes and step 1 opens on both phones.
+    readyQuest: () => m((c) => {
+      const q = questFor(c);
+      if (!q || q.step || isReady(q, me)) return c;
+      const ready = { ...q.ready, [me]: Date.now() };
+      if (!isReady(q, partner)) return notice({ ...c, quest: { ...q, ready } }, { title: 'Date Quest 🗺️', message: `${nameOf(c, me)} ready! Neengalum ready tap pannunga`, target: partner, type: 'quest' });
+      const one = makeWord(c);
+      return { ...c, quest: { ...q, ready, step: 1, startedAt: Date.now(), words: { partnerA: one, partnerB: makeWord(c, one.options) }, solved: {}, secrets: makeSecrets(c), proof: {}, end: {} } };
+    }),
+    // words[slot] is what that person acts out; the other one answers it.
+    guessQuestWord: (id, word) => m((c) => {
+      const q = inStep(c, id, 1);
+      if (!q || q.solved[me] || !q.words[partner].options.includes(word)) return c;
+      if (word !== q.words[partner].word) return { ...c, quest: { ...q, words: { ...q.words, [partner]: makeWord(c, [q.words[partner].word]) }, missed: (q.missed || 0) + 1 } };
+      const solved = { ...q.solved, [me]: true };
+      return { ...c, quest: { ...q, solved, step: solved[partner] ? 2 : 1 } };
+    }),
+    startQuestTimer: (id) => m((c) => {
+      const q = inStep(c, id, 2);
+      return q && !q.timerAt ? { ...c, quest: { ...q, timerAt: Date.now() } } : c;
+    }),
+    addQuestProof: (id, kind) => m((c) => {
+      const q = c.quest?.id === id && c.quest.step >= 2 ? c.quest : null;
+      return q ? { ...c, quest: { ...q, proof: { ...q.proof, [me]: kind } } } : c;
+    }),
+    finishQuestMission: (id) => m((c) => {
+      const q = inStep(c, id, 2);
+      return q?.timerAt ? { ...c, quest: { ...q, step: 3 } } : c;
+    }),
+    endQuest: (id, { guess, line = '', place = '' }) => m((c) => {
+      const q = inStep(c, id, 3);
+      if (!q || q.end[me] || !q.secrets[partner].options.includes(guess)) return c;
+      const end = { ...q.end, [me]: { guess, line: String(line).trim().slice(0, MAX_LINE) } };
+      const done = { ...q, end, place: q.place || String(place).trim().slice(0, MAX_PLACE) };
+      if (!end[partner]) return notice({ ...c, quest: done }, { title: 'Date Quest 🗺️', message: `${nameOf(c, me)} mudichaachu. Un turn!`, target: partner, type: 'quest' });
+      return notice(finishDate(c, done, cardById(q.cardId)), { title: 'Passport stamp! 🛂', message: `"${cardById(q.cardId).title}" stamp vandhaachu`, target: partner, type: 'quest' });
+    }),
+    // Either person can stop any time: no penalty, and the week's cards open again.
+    stopQuest: (id) => m((c) => {
+      if (c.quest?.id !== id) return c;
+      const cur = c.weekly[c.quest.week] || {};
+      const weekly = cur.partnerA || cur.partnerB ? c.weekly : { ...c.weekly, [c.quest.week]: { ...cur, picks: {} } };
+      return notice({ ...c, quest: null, weekly }, { title: 'Quest stop 👍', message: `${nameOf(c, me)} indha quest venaam nu sonnaanga. Vera card pick pannalaam.`, target: partner, type: 'quest' });
+    }),
+    stampMediaGone: (stampId, slot) => m((c) => {
+      if (!c.passport.some((s) => s.id === stampId && s.media?.[slot])) return c;
+      return { ...c, passport: c.passport.map((s) => (s.id === stampId ? { ...s, media: { ...s.media, [slot]: null } } : s)) };
     }),
 
     // "Thinking of you" tap: at most once every 30 minutes; the partner can answer with one emoji.
