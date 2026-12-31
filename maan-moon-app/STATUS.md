@@ -29,7 +29,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Push notifications | 🧪 Code merged (Android app only); needs the Cloud Function deployed from Imman's PC |
 | Safety: block, report, both-say-yes bond card, 7-day hold after Unpair, last seen off, app lock | ✅ On `feat/safety`, tested on emulators |
 | Namma neram, Namma veedu, Maasa recap, Pallanguzhi, Gang room, try before login | ✅ On `feat/safety`, tested on emulators |
-| Google login | ⏳ Code ready, hidden until `GOOGLE_CLIENT_ID` is set in `src/lib/googleLogin.js` and Google is turned on in Firebase |
+| Google login | ✅ On in Firebase 2026-12-31 (web popup, Android account picker); a Play Store build needs the Play signing key's SHA-1 added too |
 
 ## Feature check (2026-12-09)
 

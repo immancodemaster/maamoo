@@ -1,13 +1,13 @@
 // Google login. Web: a popup. Android: the phone's own account picker (@capgo/capacitor-social-login).
 //
 // GOOGLE_CLIENT_ID is public, not a secret: Firebase console → Authentication → Sign-in method → Google →
-// Web SDK configuration → "Web client ID". While it is empty the Google button stays hidden.
+// Web SDK configuration → "Web client ID". Empty = the Google button is hidden.
 // Android also needs the SHA-1 of the key that signs the APK (Firebase console → Project settings → Android app).
 import { Capacitor } from '@capacitor/core';
 import { browserPopupRedirectResolver, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, signInWithCredential, signInWithPopup } from 'firebase/auth';
 import { auth } from './firebase.js';
 
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '20378762778-u8sknqksg7qc8s688n5gnbngclnasosk.apps.googleusercontent.com';
 export const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID;
 export const googleReady = Boolean(googleClientId);
 
