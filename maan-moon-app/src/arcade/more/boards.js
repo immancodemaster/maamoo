@@ -2,6 +2,7 @@
 import { box, circle, COLORS, INK, line, SOFT, stick, W } from '../core.js';
 import { cellAt, critter, finish, grid, mid, pic, plate, pick, range, rowOf, say, shuffle, table } from '../kit.js';
 import { ticTacToeWinner } from '../../lib/games.js';
+import { legalPits, newBoard, settle, sow } from '../../lib/pallanguzhi.js';
 
 const disc = (ctx, { x, y }, r, side) => circle(ctx, x, y, r, COLORS[side]);
 const countOf = (board, side) => board.filter((v) => v === side).length;
@@ -335,6 +336,32 @@ export const mancala = table({
       if (!store && Math.floor(i / 7) === s.turn && n) circle(ctx, m.x, m.y, 20, null, COLORS[s.turn], 4);
       for (let k = 0; k < Math.min(n, store ? 20 : 7); k += 1) circle(ctx, m.x + Math.cos(k * 2.4) * (store ? 13 : 9) * (k ? 1 : 0), m.y + Math.sin(k * 2.4) * (store ? 4 + k * 2.4 : 9) * (k ? 1 : 0), 4.5, ['#ffd23f', '#ff8a5c', '#4fd68f', '#5fd0ff'][k % 4], INK, 1.5);
       say(ctx, String(n), m.x, store ? m.y : m.y + (i < 6 ? 36 : -36), store ? 26 : 19, '#fff');
+    });
+  }
+});
+
+// Pallanguzhi: pits 0 to 6 are the near row, 7 to 13 the far row, sown in a circle.
+const shellAt = (i) => (i < 7 ? { x: 36 + i * 48, y: 362 } : { x: 36 + (13 - i) * 48, y: 278 });
+export const pallanguzhi = table({
+  info: { how: 'Tap a pit on your side to drop its shells one by one. If the pit after the last shell is empty, you win the shells after it. A pit with exactly 4 goes to its owner.' },
+  make(s) { Object.assign(s, newBoard(), { last: -1 }); },
+  tap(s, q) {
+    const i = legalPits(s, s.turn).find((k) => Math.hypot(shellAt(k).x - q.x, shellAt(k).y - q.y) < 32);
+    if (i === undefined) return;
+    const { pits, won, over } = settle(sow(s, i), 1 - s.turn);
+    Object.assign(s, { pits, won, last: i, score: [...won], turn: 1 - s.turn, n: (s.n || 0) + 1 });
+    if (over || s.n > 300) finish(s, won[0] === won[1] ? 'draw' : won[0] > won[1] ? 0 : 1);
+  },
+  edge: 130,
+  note: (s, side) => `won: ${s.won[side]}`,
+  draw(ctx, s) {
+    box(ctx, 6, 226, 348, 188, 40, '#c98444');
+    s.pits.forEach((n, i) => {
+      const m = shellAt(i);
+      circle(ctx, m.x, m.y, 21, '#7c4a24');
+      if (i === s.last) circle(ctx, m.x, m.y, 24, null, '#ffd23f', 4); else if (n && Math.floor(i / 7) === s.turn) circle(ctx, m.x, m.y, 24, null, COLORS[s.turn], 4);
+      for (let k = 0; k < Math.min(n, 9); k += 1) { const a = k * 2.4; const d = k ? 6 + k : 0; circle(ctx, m.x + Math.cos(a) * d, m.y + Math.sin(a) * d, 4.5, '#fff6e0', INK, 1.5); }
+      say(ctx, String(n), m.x, m.y + (i < 7 ? 36 : -36), 18, '#fff');
     });
   }
 });

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { currentStreak, emptyCouple, leaveState, localDay, makeActions, normalizeCouple, shiftDay, togetherStreak } from '../src/lib/couple.js';
 import { memoryFor, movieQuestions, recapOf } from '../src/lib/together.js';
 import { monthKey, shiftMonth } from '../src/lib/small.js';
-import { applyGameMove, createGame, PROPOSAL_GAMES } from '../src/lib/games.js';
+import { applyGameMove, createGame } from '../src/lib/games.js';
 import { legalPits, newBoard, sow } from '../src/lib/pallanguzhi.js';
 import { caseResult } from '../src/lib/gangs.js';
 import { deckPool } from '../src/lib/dateDeck.js';
@@ -120,7 +120,6 @@ describe('Pallanguzhi', () => {
   });
   it('random games keep all 70 seeds, take turns and end', () => {
     expect(total(newBoard())).toBe(70);
-    expect(PROPOSAL_GAMES).not.toContain('pallanguzhi');
     const players = ['partnerB', 'partnerA'];
     let finished = 0;
     for (let g = 0; g < 200; g += 1) {

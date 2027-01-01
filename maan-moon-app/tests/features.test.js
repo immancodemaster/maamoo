@@ -126,6 +126,32 @@ describe('Not for me', () => {
     await A.reviewDone(log.id, true);
     expect(ref.c.loggedCrimes.find((l) => l.id === log.id).status).toBe('completed');
   });
+  it('a case on one phone: losing counts at once, a win needs a yes from the other one', async () => {
+    const { ref, A, B } = room();
+    const fight = async (name) => { await A.propose({ crimeName: name, rule: 'x', punishment: 'Snack' }); return ref.c.proposals.find((p) => p.crimeName === name).id; };
+    const get = (id) => ref.c.proposals.find((p) => p.id === id);
+    const one = await fight('One');
+    await A.playedCaseHere(one, 'pingpong', 'partnerB', [0, 5]); // not their case to start
+    expect(get(one).status).toBe('pending');
+    await B.playedCaseHere(one, 'dice', 'partnerA'); // a removed game
+    expect(get(one).status).toBe('pending');
+    await B.playedCaseHere(one, 'pingpong', 'partnerA', [2, 5]);
+    expect(get(one)).toMatchObject({ status: 'accepted', game: { here: true, winner: 'partnerA', score: [5, 2] } });
+    expect(ref.c.loggedCrimes.filter((l) => l.proposalId === one)).toHaveLength(1);
+
+    const two = await fight('Two');
+    await B.playedCaseHere(two, 'chess', 'partnerB');
+    expect(get(two)).toMatchObject({ status: 'game', claim: { by: 'partnerB', type: 'chess' } });
+    await B.answerClaim(two, true); // not your own claim
+    expect(get(two).status).toBe('game');
+    await A.answerClaim(two, false);
+    expect(get(two).claim).toBeUndefined();
+    await B.changeProposalGame(two, 'rps');
+    expect(get(two).game.type).toBe('rps');
+    await B.playedCaseHere(two, 'rps', 'partnerB');
+    await A.answerClaim(two, true);
+    expect(get(two)).toMatchObject({ status: 'receiver_won', game: { type: 'rps', winner: 'partnerB' } });
+  });
   it('lets the receiver say no before and after accepting, free of charge', async () => {
     const { ref, A, B } = room();
     const good = { crimeName: 'Late', rule: 'Be on time', punishment: 'One voice note' };

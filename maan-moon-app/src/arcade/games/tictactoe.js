@@ -1,5 +1,5 @@
 import { ticTacToeWinner } from '../../lib/games.js';
-import { box, circle, COLORS, H, halves, INK, stick, textFor, turnLines, W } from '../core.js';
+import { box, canRead, circle, COLORS, H, halves, INK, stick, textFor, turnLines, W } from '../core.js';
 
 const TARGET = 3;
 const SIZE = 100;
@@ -41,8 +41,8 @@ export default {
         stick(ctx, x + SIZE - 32, y + 32, x + 32, y + SIZE - 32, COLORS[0], 13);
       } else if (s.board[i] === 'O') { circle(ctx, x + SIZE / 2, y + SIZE / 2, 21, null, INK, 18); circle(ctx, x + SIZE / 2, y + SIZE / 2, 21, null, COLORS[1], 12); };
     }
-    const line1 = (side) => (s.note === 'draw' ? 'Draw!' : s.note !== null ? (s.note === side ? 'You got this round!' : `${names[1 - side]} got this round`) : s.turn === side ? 'Your turn' : `${names[1 - side]} is thinking…`);
+    const line1 = (side) => (!canRead(ctx, side) ? names[side] : s.note === 'draw' ? 'Draw!' : s.note !== null ? (s.note === side ? 'You got this round!' : `${names[1 - side]} got this round`) : s.turn === side ? 'Your turn' : `${names[1 - side]} is thinking…`);
     turnLines(ctx, [line1(0), line1(1)], s.note === null ? s.turn : s.note, 110);
-    [0, 1].forEach((side) => textFor(ctx, side, `${s.score[side]} - ${s.score[1 - side]}`, W / 2, side ? 60 : H - 60, 34, COLORS[side]));
+    [0, 1].filter((side) => canRead(ctx, side)).forEach((side) => textFor(ctx, side, `${s.score[side]} - ${s.score[1 - side]}`, W / 2, side ? 60 : H - 60, 34, COLORS[side]));
   }
 };

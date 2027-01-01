@@ -1,4 +1,4 @@
-import { box, circle, clamp, COLORS, face, H, INK, line, SOFT, stick, textFor, toward, W } from '../core.js';
+import { box, canRead, circle, clamp, COLORS, face, H, INK, line, SOFT, stick, textFor, toward, W } from '../core.js';
 
 // Everything is stored from the kicker's view: the goal is far (small y), the ball is near.
 const GOAL = { l: 72, r: 288, y: 92 };
@@ -80,7 +80,7 @@ export default {
       end(goal ? 'GOAL!' : 'Missed!');
     } else if (b.x < -20 || b.x > W + 20) end('Missed!');
   },
-  draw(ctx, s) {
+  draw(ctx, s, names) {
     const k = s.kicker;
     ctx.save();
     if (k) { ctx.translate(W, H); ctx.rotate(Math.PI); }
@@ -105,7 +105,7 @@ export default {
     [0, 1].forEach((side) => {
       const up = side ? -1 : 1;
       const y = side ? H / 2 - 40 : H / 2 + 40;
-      const text = s.result ? s.result.text : side === k ? 'Flick to kick' : 'Slide to save';
+      const text = s.result ? s.result.text : !canRead(ctx, side) ? names[side] : side === k ? 'Flick to kick' : 'Slide to save';
       box(ctx, W / 2 - 105, y - 27, 210, 54, 16, SOFT[side]);
       textFor(ctx, side, text, W / 2, y - 10 * up, 17, COLORS[side]);
       const shown = s.history[side].slice(-KICKS);

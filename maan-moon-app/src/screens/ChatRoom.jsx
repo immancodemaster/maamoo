@@ -8,6 +8,7 @@ import {
   openOnce, pinMessage, previewOf, react, REACTIONS, replyInfo, sendMessage, setDisappear, setMuted, setTheme, setTyping, star, starred, startCool, stickerOf, STICKERS, THEMES, unreadOf,
   visibleMessages, watchMessages
 } from '../lib/chat.js';
+import { playCodeIn } from '../lib/invite.js';
 import { useVoiceClip } from '../lib/useVoiceClip.js';
 import { Button, buzz, EmptyState, Field, presenceText, Sheet, useMaamoo, useRunner } from '../ui/kit.jsx';
 import PersonAvatar from '../ui/PersonAvatar.jsx';
@@ -272,6 +273,7 @@ function MessageMenu({ m, uid, pinned, isPartner, now, onReact, onReply, onEdit,
 }
 
 function Message({ m, chatId, mine, uid, now, read, nameFor, onMenu, onHeart, onPhoto, onJump }) {
+  const { go } = useMaamoo();
   const tap = useRef(0);
   // One tap opens the options, two quick taps send a heart.
   const onTap = () => {
@@ -294,7 +296,7 @@ function Message({ m, chatId, mine, uid, now, read, nameFor, onMenu, onHeart, on
             : m.kind === 'photo' ? <PhotoBody m={m} chatId={chatId} mine={mine} onOpen={onPhoto} />
               : m.kind === 'voice' ? <VoiceBody m={m} chatId={chatId} />
                 : m.kind === 'sticker' ? <span className="sticker"><b>{stickerOf(m.text).emoji}</b><span>{stickerOf(m.text).text}</span></span>
-                  : <span className="msg-text">{linkParts(m.text).map((p, i) => (p.link ? <a key={i} href={p.text} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{p.text}</a> : p.text))}</span>}
+                  : <span className="msg-text">{linkParts(m.text).map((p, i) => (p.link ? <a key={i} href={p.text} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); const code = playCodeIn(p.text); if (code) { e.preventDefault(); go('games', `room:${code}`); } }}>{p.text}</a> : p.text))}</span>}
         <span className="msg-meta">
           {m.stars?.[uid] ? <Star size={11} fill="currentColor" aria-label="Starred" /> : null}{m.editedAt && !m.deleted ? 'edited · ' : ''}{clock(m.at)}
           {mine && !m.deleted ? (m.sending ? <Clock size={13} aria-label="Sending" /> : read ? <CheckCheck size={15} className="seen" aria-label="Seen" /> : <Check size={14} aria-label="Sent" />) : null}

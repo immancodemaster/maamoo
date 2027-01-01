@@ -1,4 +1,4 @@
-import { box, canRead, circle, clamp, COLORS, dist, face, H, halves, INK, line, pullShot, roll, stick, still, turnLines, W } from '../core.js';
+import { box, canRead, circle, clamp, COLORS, dist, face, H, halves, INK, line, pullShot, roll, stick, still, turnLines, upFor, W } from '../core.js';
 
 export const FIELD = { l: 24, r: W - 24, t: 56, b: H - 56 };
 // Walls are [x, y, width, height].
@@ -103,7 +103,7 @@ export default {
       if (b.done) return;
       ctx.globalAlpha = side === s.turn ? 1 : 0.55;
       circle(ctx, b.x, b.y, BR + 1, COLORS[side]);
-      face(ctx, b.x, b.y, 10, { up: side ? -1 : 1 });
+      face(ctx, b.x, b.y, 10, { up: upFor(ctx, side) });
       ctx.globalAlpha = 1;
     });
     const b = s.balls[s.turn];

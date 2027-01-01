@@ -5,9 +5,10 @@ import './styles.css';
 import './chat.css';
 import App from './App.jsx';
 import { setupAppCheck } from './lib/firebase.js';
-import { catchInvite } from './lib/invite.js';
+import { catchInvite, catchPlay } from './lib/invite.js';
 
 catchInvite();
+catchPlay();
 
 setupAppCheck().catch(() => {});
 

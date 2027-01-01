@@ -1,9 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { ArrowLeft, DoorOpen, Pause, Play, RotateCcw } from 'lucide-react';
 import '@fontsource/lilita-one/latin-400.css';
 import './zone.css';
 import { holdAwake } from '../lib/keepAwake.js';
+import { keepCaseResult, sendCaseResults } from '../lib/caseResults.js';
+import { auth } from '../lib/firebase.js';
 import { canPlayGame } from '../lib/games.js';
+import { clearPlay, newPlayCode, phoneKey, savedPlay } from '../lib/invite.js';
+import { openRoomLink } from '../lib/liveLink.js';
+import { PlayRoom } from '../lib/playRoom.js';
 import { Finder, useFinder } from './Finder.jsx';
 import Preview from './Preview.jsx';
 import TwoPhones from './TwoPhones.jsx';
@@ -12,6 +17,8 @@ import { buzz, DeerMoon, useMaamoo } from '../ui/kit.jsx';
 import { clamp, DT, H, W } from './core.js';
 import { ARCADE } from './index.js';
 import { listener } from './listen.js';
+import { liveType } from './list.js';
+import { RoomDoor, RoomLobby, RoomStage } from './OpenRoom.jsx';
 import { hush, play } from './sound.js';
 import SoundButton from './SoundButton.jsx';
 
@@ -21,17 +28,64 @@ function readTally(id) {
   try { const t = JSON.parse(localStorage.getItem(tallyKey(id))); return Array.isArray(t) && t.length === 2 ? t.map(Number) : [0, 0]; } catch { return [0, 0]; }
 }
 
+const NAME_KEY = 'maamoo_zone_names';
+function readNames() {
+  try { const t = JSON.parse(localStorage.getItem(NAME_KEY)); return Array.isArray(t) ? [0, 1].map((i) => String(t[i] || '').slice(0, 16)) : ['', '']; } catch { return ['', '']; }
+}
+
+// Two phones in one open room (see lib/playRoom.js). It lives as long as the Game Zone is open.
+function useRoom(myName) {
+  const [, redraw] = useReducer((n) => n + 1, 0);
+  const [room, setRoom] = useState(null); // { code, play }
+  const current = useRef(null);
+  const close = () => { current.current?.play.leave(); current.current = null; setRoom(null); };
+  useEffect(() => () => current.current?.play.leave(), []);
+  const open = (code, host) => {
+    close();
+    const key = phoneKey();
+    const mine = { code };
+    mine.play = new PlayRoom({ host, name: myName, open: (h) => openRoomLink(code, host, key, h), changed: () => { if (current.current === mine) redraw(); } });
+    current.current = mine;
+    setRoom(mine);
+  };
+  return { room, open, close };
+}
+
 // The Games tab: its own full-screen cartoon world. It opens with the moon growing over the screen.
-export default function GameZone({ onExit }) {
-  const { couple, me, partner, intent } = useMaamoo();
-  const [openId, setOpenId] = useState(intent); // a case can send you straight to its game
+// solo: without a couple's room, so also before login and without internet. Then there is only "Someone else".
+// intent: a case's id (its two-phone game), 'here:case:game' (a case on this phone) or 'room:CODE'.
+export default function GameZone({ onExit, solo = false }) {
+  const ctx = useMaamoo();
+  const { me, partner, actions, toast } = ctx;
+  const couple = solo ? null : ctx.couple;
+  const intent = (solo ? null : ctx.intent) || '';
+  const [hereCase, hereGame] = intent.startsWith('here:') ? intent.slice(5).split(':') : [];
+  const [givenCode] = useState(() => (intent.startsWith('room:') ? intent.slice(5) : solo ? savedPlay() : ''));
+  const [openId, setOpenId] = useState(intent.includes(':') ? null : intent || null);
+  const [who, setWho] = useState(solo || givenCode ? 'other' : 'partner');
+  const [typed, setTyped] = useState(readNames);
+  const [away, setAway] = useState(0); // the game in the open room that I stepped out of
   const [leaving, setLeaving] = useState(false);
-  const waitingForMe = [...couple.proposals, ...couple.gameSessions].filter((x) => canPlayGame(x.game, me)).length;
-  const [side, setSide] = useState(waitingForMe || intent ? 'two' : 'one');
+  const waitingForMe = couple ? [...couple.proposals, ...couple.gameSessions].filter((x) => canPlayGame(x.game, me)).length : 0;
+  const [side, setSide] = useState(waitingForMe || openId || givenCode ? 'two' : 'one');
   const [picked, setPicked] = useState(null);
-  const [playing, setPlaying] = useState(null);
-  const [tally, setTally] = useState(() => readTally(couple.id));
-  const names = [nameOf(couple, me), nameOf(couple, partner)];
+  const [playing, setPlaying] = useState(() => ARCADE.find((g) => g.id === hereGame) || null);
+  const [theCase, setTheCase] = useState(() => (hereCase && couple?.proposals.find((p) => p.id === hereCase)) || null); // what the game on this phone is for
+  const [tallies, setTallies] = useState(() => ({ partner: couple ? readTally(couple.id) : [0, 0], other: [0, 0] }));
+  const tally = tallies[who];
+  const ownName = couple ? nameOf(couple, me) : ctx.userDoc?.nickname || '';
+  const names = who === 'partner' ? [nameOf(couple, me), nameOf(couple, partner)] : [ownName || typed[0] || 'You', typed[1] || 'Friend'];
+  const nameIt = (i) => (e) => {
+    const next = typed.map((n, k) => (k === i ? e.target.value.slice(0, 16) : n));
+    setTyped(next);
+    try { localStorage.setItem(NAME_KEY, JSON.stringify(next)); } catch { /* storage off */ }
+  };
+  const { room, open: openRoom, close: closeRoom } = useRoom(ownName || typed[0] || 'Friend');
+  const play2 = room?.play;
+  useEffect(() => { clearPlay(); }, []);
+  // Somebody else already has this code: take another one.
+  const taken = Boolean(play2?.host && play2.link === 'full');
+  useEffect(() => { if (taken) openRoom(newPlayCode(), true); }, [taken]); // eslint-disable-line react-hooks/exhaustive-deps
   const finder = useFinder();
   const [fresh, setFresh] = useState(true);
   useEffect(() => {
@@ -42,7 +96,8 @@ export default function GameZone({ onExit }) {
   // After a game you are back at the same place in the list.
   const scroller = useRef(null);
   const place = useRef(0);
-  const inGame = Boolean(playing || (side === 'two' && openId));
+  const roomGame = Boolean(play2?.game && play2.game.n !== away && !play2.closed && !['full', 'moved'].includes(play2.link));
+  const inGame = Boolean(playing || roomGame || (side === 'two' && openId));
   useLayoutEffect(() => { if (!inGame && scroller.current) scroller.current.scrollTop = place.current; }, [inGame]);
   const keepPlace = () => { place.current = scroller.current?.scrollTop || 0; };
   const openFar = (id) => { if (id && !inGame) keepPlace(); setOpenId(id); };
@@ -59,16 +114,33 @@ export default function GameZone({ onExit }) {
     setLeaving(true);
     window.setTimeout(onExit, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 320);
   };
-  const won = (who) => {
-    if (who === 'draw') return;
-    setTally((old) => {
-      const next = old.map((n, i) => n + (i === who ? 1 : 0));
-      try { localStorage.setItem(tallyKey(couple.id), JSON.stringify(next)); } catch { /* storage blocked: the count lasts until they leave */ }
-      return next;
-    });
+  const won = (winner, score) => {
+    if (winner === 'draw') return;
+    if (theCase) {
+      keepCaseResult(couple.id, { caseId: theCase.id, type: liveType(playing.id), winner: winner ? partner : me, score });
+      sendCaseResults(couple.id, actions).then((ok) => toast(!ok ? 'No internet. The result is kept and saved later.' : winner ? 'Result saved' : `Saved. ${names[1]} has to say it is true.`));
+      return;
+    }
+    const next = tally.map((n, i) => n + (i === winner ? 1 : 0));
+    setTallies({ ...tallies, [who]: next });
+    if (who === 'partner') try { localStorage.setItem(tallyKey(couple.id), JSON.stringify(next)); } catch { /* storage blocked: the count lasts until they leave */ }
   };
+  const openLobby = (code, host) => { setAway(0); openRoom(code, host); };
 
-  if (playing) return <div className="zone" onClickCapture={press}><Stage key={playing.id} game={playing} names={names} onWon={won} onExit={() => setPlaying(null)} /></div>;
+  if (playing) {
+    return (
+      <div className="zone" onClickCapture={press}>
+        <Stage key={playing.id} game={playing} names={names} forCase={theCase?.crimeName} onWon={won} onExit={() => { setPlaying(null); setTheCase(null); }} />
+      </div>
+    );
+  }
+  if (roomGame) {
+    return (
+      <div className="zone" onClickCapture={press}>
+        <RoomStage key={play2.game.n} room={play2} me={names[0]} onExit={() => { buzz(); if (play2.host) play2.pick(null); else setAway(play2.game.n); }} />
+      </div>
+    );
+  }
   return (
     <div className={`zone ${leaving ? 'zone-out' : fresh ? 'zone-in zone-fresh' : ''}`} onClickCapture={press}>
       {fresh ? <div className="zone-splash" aria-hidden="true"><DeerMoon size={150} /><b>Game Zone</b></div> : null}
@@ -82,9 +154,22 @@ export default function GameZone({ onExit }) {
           <button type="button" role="tab" aria-selected={side === 'one'} onClick={() => { buzz(); setSide('one'); }}>📱 One phone</button>
           <button type="button" role="tab" aria-selected={side === 'two'} onClick={() => { buzz(); setSide('two'); }}>📱📱 Two phones{waitingForMe ? <i>{waitingForMe}</i> : null}</button>
         </div>
+        {couple && !room ? (
+          <div className="zone-who" role="group" aria-label="Play with">
+            <span>Play with</span>
+            <button type="button" aria-pressed={who === 'partner'} onClick={() => { buzz(); setWho('partner'); }}>{nameOf(couple, partner)}</button>
+            <button type="button" aria-pressed={who === 'other'} onClick={() => { buzz(); setWho('other'); }}>Someone else</button>
+          </div>
+        ) : null}
+        {who === 'other' && !room && (side === 'one' || !ownName) ? (
+          <div className="zone-names">
+            {ownName ? null : <label>Your name<input value={typed[0]} onChange={nameIt(0)} placeholder="You" autoComplete="off" /></label>}
+            {side === 'one' ? <label>Their name<input value={typed[1]} onChange={nameIt(1)} placeholder="Friend" autoComplete="off" /></label> : null}
+          </div>
+        ) : null}
         {side === 'one' ? (
           <>
-            <p className="zone-note">Sit face to face and share this phone. Bottom side: {names[0]}. Top side: {names[1]}.</p>
+            <p className="zone-note">Sit face to face and share this phone. Works without internet. Bottom side: {names[0]}. Top side: {names[1]}.</p>
             <div className="zone-score"><span>{names[0]}</span><b>{tally[0]} : {tally[1]}</b><span>{names[1]}</span></div>
             <Finder finder={finder} count={shown.length} />
             <div className="zone-grid">
@@ -96,7 +181,9 @@ export default function GameZone({ onExit }) {
               ))}
             </div>
           </>
-        ) : <TwoPhones openId={openId} setOpenId={openFar} />}
+        ) : room ? <RoomLobby room={play2} code={room.code} onBack={closeRoom} onRejoin={() => setAway(0)} />
+          : who === 'other' ? <RoomDoor canHost={Boolean(auth?.currentUser)} code={givenCode} onMake={() => openLobby(newPlayCode(), true)} onJoin={(code) => openLobby(code, false)} />
+            : <TwoPhones openId={openId} setOpenId={openFar} />}
       </div>
       {picked ? (
         <div className="zone-pop" onClick={(e) => { if (e.target === e.currentTarget) setPicked(null); }} data-back>
@@ -112,7 +199,7 @@ export default function GameZone({ onExit }) {
   );
 }
 
-function Stage({ game, names, onWon, onExit }) {
+function Stage({ game, names, forCase, onWon, onExit }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
   const state = useRef(null);
@@ -178,7 +265,7 @@ function Stage({ game, names, onWon, onExit }) {
       if (s.winner !== null && running.current) {
         running.current = false;
         setWinner(s.winner);
-        won.current(s.winner);
+        won.current(s.winner, [...s.score]);
         buzz('success');
         play(s.winner === 'draw' ? 'draw' : 'win');
       }
@@ -245,7 +332,7 @@ function Stage({ game, names, onWon, onExit }) {
             <h2>{headline}</h2>
             {winner === null ? <p>{game.how}</p> : null}
             {winner === null ? <button type="button" className="toon-btn toon-go" onClick={() => { buzz(); setPaused(false); }}><Play size={22} fill="currentColor" /> Keep playing</button> : null}
-            <button type="button" className={`toon-btn ${winner === null ? '' : 'toon-go'}`} onClick={again}><RotateCcw size={20} /> {winner === null ? 'Start again' : 'Play again'}</button>
+            {forCase && winner !== null && winner !== 'draw' ? <p>This decides the case "{forCase}".</p> : <button type="button" className={`toon-btn ${winner === null ? '' : 'toon-go'}`} onClick={again}><RotateCcw size={20} /> {winner === null ? 'Start again' : 'Play again'}</button>}
             <button type="button" className="toon-btn" onClick={onExit}>All games</button>
           </div>
         </div>

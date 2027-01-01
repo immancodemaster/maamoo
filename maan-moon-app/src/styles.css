@@ -266,6 +266,10 @@ h3 { font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
 .game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .game-tile { border-radius: 18px; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; text-align: left; min-height: 112px; }
 .game-emoji { font-size: 28px; display: inline-block; }
+.case-games .game-tile { flex-direction: row; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; content-visibility: auto; contain-intrinsic-size: auto 56px; }
+.case-games .game-emoji { font-size: 24px; }
+.chip-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.chip-row .chip { flex: none; }
 /* Chess on two phones */
 .chess { display: grid; grid-template-columns: repeat(8, 1fr); border: 4px solid #251b3b; border-radius: 12px; overflow: hidden; }
 .chess button { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; background: #fff6dc; display: grid; place-items: center; }

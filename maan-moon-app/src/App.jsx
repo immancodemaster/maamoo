@@ -27,6 +27,8 @@ import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import DateQuest, { Passport } from './screens/DateQuest.jsx';
 import { canPlayGame } from './lib/games.js';
+import { sendCaseResults } from './lib/caseResults.js';
+import { savedPlay } from './lib/invite.js';
 import { AppLockGate } from './ui/AppLock.jsx';
 import Together from './screens/Together.jsx';
 import Veedu from './screens/Veedu.jsx';
@@ -67,6 +69,8 @@ export default function App() {
   useEffect(() => watchAuth((user) => { setAuthUser(user); if (!user) { setUserDoc(undefined); setCouple(undefined); } }), []);
   useEffect(() => (authUser ? watchUserDoc(authUser.uid, setUserDoc) : undefined), [authUser]);
   useEffect(() => { if (authUser) clearDemo(GUEST); }, [authUser]); // the try-out room is over once there is an account
+  // Get the Game Zone ready early, so it opens at once.
+  useEffect(() => { const id = window.setTimeout(() => loadZone().catch(() => {}), 1500); return () => window.clearTimeout(id); }, []);
   const coupleId = userDoc?.coupleId || null;
   const hasUserDoc = Boolean(userDoc);
   useEffect(() => {
@@ -89,15 +93,19 @@ export default function App() {
   // Their person joined: the real room takes over and the demo is thrown away.
   useEffect(() => { if (paired && demo.couple) demo.exit(); }, [paired, demo]);
 
-  const ctxBase = useMemo(() => ({ toast, celebrate, authUser, userDoc, startDemo: demo.start }), [toast, celebrate, authUser, userDoc, demo.start]);
+  // The Game Zone without a room: before login, before your person joins, without internet, or from a friend's link.
+  const [solo, setSolo] = useState(() => Boolean(savedPlay()));
+  const openGames = useCallback(() => setSolo(true), []);
+  const ctxBase = useMemo(() => ({ toast, celebrate, authUser, userDoc, startDemo: demo.start, openGames }), [toast, celebrate, authUser, userDoc, demo.start, openGames]);
 
   if (!firebaseReady) return shell(<SetupNeeded />);
-  if (authUser === undefined || (authUser && userDoc === undefined)) return shell(<Splash />);
+  if (solo) return shell(<MaamooContext.Provider value={ctxBase}><Suspense fallback={<Splash />}><GameZone solo onExit={() => setSolo(false)} /></Suspense></MaamooContext.Provider>);
+  if (authUser === undefined || (authUser && userDoc === undefined)) return shell(<Splash onGames={openGames} />);
   // "Login illaama try pannu": the demo room without an account, only on this phone.
   if (!authUser && demo.couple) return shell(<Room key="guest" couple={demo.couple} base={{ ...ctxBase, authUser: { uid: GUEST } }} demo={demo} />);
   if (!authUser) return shell(<MaamooContext.Provider value={ctxBase}><AuthScreen /></MaamooContext.Provider>);
   if (!userDoc?.nickname) return shell(<MaamooContext.Provider value={ctxBase}><ProfileSetup /></MaamooContext.Provider>);
-  if (userDoc.coupleId && couple === undefined) return shell(<Splash text="Opening your room…" />);
+  if (userDoc.coupleId && couple === undefined) return shell(<Splash text="Opening your room…" onGames={openGames} />);
   if (demo.couple && !paired) return shell(<Room key="demo" couple={demo.couple} base={ctxBase} demo={demo} />);
   if (!userDoc.coupleId || !couple) return shell(<MaamooContext.Provider value={ctxBase}><PairScreen roomGone={Boolean(userDoc.coupleId && couple === null)} /></MaamooContext.Provider>);
   if (!couple.slots.partnerB) return shell(<MaamooContext.Provider value={{ ...ctxBase, couple }}><WaitingForPartner couple={couple} /></MaamooContext.Provider>);
@@ -180,8 +188,13 @@ function Room({ couple, base, demo = null }) {
   const questKey = quest?.plan?.ok && !quest.step ? JSON.stringify([{ id: quest.id, status: 'accepted', startAt: planTime(quest.plan), title: quest.card.title }]) : '[]';
   useEffect(() => { if (!demo) syncReminders(JSON.parse(questKey), { type: 'quest' }); }, [questKey, demo]);
   useEffect(() => { resumeNativeUploads(); }, []);
-  // Get the Game Zone ready early, so it opens at once.
-  useEffect(() => { const id = window.setTimeout(() => loadZone().catch(() => {}), 1500); return () => window.clearTimeout(id); }, []);
+  // A case played on one phone without internet is saved as soon as there is some.
+  useEffect(() => {
+    const send = () => { sendCaseResults(couple.id, actions); };
+    send();
+    window.addEventListener('online', send);
+    return () => window.removeEventListener('online', send);
+  }, [couple.id, actions]);
   const openMovie = useCallback((id) => { setMovieOpen(id); setSub('movies'); scrollRef.current?.scrollTo({ top: 0 }); }, []);
 
   // presence heartbeat
@@ -258,7 +271,7 @@ function Room({ couple, base, demo = null }) {
 
   const unread = couple.notifications.filter((n) => (n.target === 'both' || n.target === me) && !n.readBy?.includes(me));
   const badges = {
-    proposals: couple.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)).length,
+    proposals: couple.proposals.filter((p) => (p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)) || (p.status === 'game' && p.claim?.by === partner)).length,
     games: [...couple.proposals.filter((p) => p.status === 'game' && p.game && !p.game.finished), ...couple.gameSessions.filter((s) => s.game && !s.game.finished)]
       .filter((x) => canPlayGame(x.game, me)).length,
     chat: social.unread,
@@ -336,12 +349,15 @@ function DemoLocked({ feature, onBack, onExit }) {
   );
 }
 
-function Splash({ text = 'Loading…' }) {
+function Splash({ text = 'Loading…', onGames = null }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => setSlow(true), 4000); return () => window.clearTimeout(id); }, []);
   return (
     <div className="center-screen">
       <DeerMoon size={96} />
       <Wordmark size={34} />
       <p className="muted">{text}</p>
+      {slow && onGames ? <><p className="muted small">Slow or no internet?</p><Button variant="ghost" onClick={onGames}><Gamepad2 size={17} /> Play games on this phone</Button></> : null}
     </div>
   );
 }

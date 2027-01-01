@@ -4,8 +4,9 @@ import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { limitHit, limitLabels, limitsOf } from '../lib/limits.js';
 import { readyPunishment } from '../lib/readyLines.js';
-import { GameChooser } from './Games.jsx';
-import { canPlayGame, getGameMeta } from '../lib/games.js';
+import { CaseGameSheet, hereIntent } from './Games.jsx';
+import { canChangeGame, canPlayGame, getGameMeta, isKnownGame, isLiveGame } from '../lib/games.js';
+import { keptResult } from '../lib/caseResults.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
@@ -23,7 +24,8 @@ export default function Proposals() {
   const forMe = couple.proposals.filter((p) => p.proposedFor === me);
   const sent = couple.proposals.filter((p) => p.proposedBy === me);
   const waiting = forMe.filter((p) => ['pending', 'receiver_won'].includes(p.status)).length;
-  const [view, setView] = useState(waiting ? 'forme' : 'sent');
+  const open = forMe.some((p) => ['pending', 'receiver_won', 'game'].includes(p.status));
+  const [view, setView] = useState(open ? 'forme' : 'sent');
   const [composeOpen, setComposeOpen] = useState(false);
 
   return (
@@ -127,7 +129,7 @@ export function ComposeProposal({ onDone, initial }) {
 }
 
 export function ProposalCard({ proposal: p, delay = 0 }) {
-  const { couple, me, actions, go } = useMaamoo();
+  const { couple, me, partner, actions, go } = useMaamoo();
   const run = useRunner();
   const [chooser, setChooser] = useState(false);
   const [edit, setEdit] = useState(p.punishment);
@@ -148,9 +150,30 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
 
       {closed && p.game?.finished ? (
         <p className="small muted">{getGameMeta(p.game.type).emoji} {p.game.winner ? `${p.game.winner === me ? 'You' : nameOf(couple, p.game.winner)} won ${p.game.title}` : `${p.game.title}: draw`}</p>
-      ) : p.game && (p.status === 'game' || p.game.finished) ? (
-        <Button onClick={() => go('games', p.id)}>{getGameMeta(p.game.type).emoji} {p.game.finished ? 'See the result' : canPlayGame(p.game, me) ? `Your move in ${p.game.title}` : `Open ${p.game.title}`}</Button>
+      ) : p.claim ? null : p.game?.finished && p.game.here ? (
+        <p className="small">{getGameMeta(p.game.type).emoji} {p.game.winner === me ? 'You' : nameOf(couple, p.game.winner)} won {p.game.title} on one phone</p>
+      ) : p.game && !isKnownGame(p.game.type) && !p.game.finished ? (
+        <p className="small muted">{p.game.title} is no longer in the app. {isReceiver ? 'Pick another game.' : `${nameOf(couple, p.proposedFor)} can pick another game.`}</p>
+      ) : p.game && (p.status === 'game' || p.game.finished) && isKnownGame(p.game.type) ? (
+        <Button onClick={() => go('games', p.id)}>{getGameMeta(p.game.type).emoji} {p.game.finished ? 'See the result' : isLiveGame(p.game.type) ? `Play ${p.game.title} live` : canPlayGame(p.game, me) ? `Your move in ${p.game.title}` : `Open ${p.game.title}`}</Button>
       ) : null}
+      {keptResult(couple.id, p.id) ? <p className="small muted">You played this on one phone. The result is saved when you have internet.</p>
+        : p.claim ? (p.claim.by === me
+          ? <p className="small muted">You won {getGameMeta(p.claim.type).title} on one phone. Waiting for {nameOf(couple, partner)} to say it is true.</p>
+          : (
+            <div className="win-box">
+              <strong>{nameOf(couple, p.claim.by)} says they won {getGameMeta(p.claim.type).title} on one phone. True?</strong>
+              <div className="row">
+                <Button className="grow" busyText="Saving…" onClick={() => run(() => actions.answerClaim(p.id, true), { ok: 'Okay' })}>Yes, true</Button>
+                <Button variant="ghost" className="grow" busyText="Saving…" onClick={() => run(() => actions.answerClaim(p.id, false), { ok: 'Play once more' })}>No, play again</Button>
+              </div>
+            </div>
+          )) : p.status === 'game' && p.game && !p.game.finished ? (
+          <div className="row tight center-row">
+            {isKnownGame(p.game.type) ? <button type="button" className="link" onClick={() => go('games', hereIntent(p.id, p.game.type))}>Play on this phone</button> : null}
+            {canChangeGame(p, me) ? <button type="button" className="link" onClick={() => setChooser(true)}>Pick another game</button> : null}
+          </div>
+        ) : null}
 
       {isReceiver && p.status === 'pending' ? (
         <div className="row">
@@ -180,10 +203,7 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
       {!isReceiver && p.status === 'pending' ? <p className="muted small">Waiting for {nameOf(couple, p.proposedFor)} to accept or play</p> : null}
       {!isReceiver && p.status === 'receiver_won' ? <p className="muted small">{nameOf(couple, p.proposedFor)} won the game and is deciding your fate 😬</p> : null}
 
-      <Sheet open={chooser} onClose={() => setChooser(false)} title="Pick your weapon ⚔️">
-        <p className="row tight small muted">Pick a game <InfoTip title="Play to escape">Win and you can change or cancel the punishment. Lose and the case is accepted.</InfoTip></p>
-        <GameChooser forProposal onChoose={(type) => { setChooser(false); run(() => actions.challengeProposal(p.id, type), { ok: 'Game on!' }); }} />
-      </Sheet>
+      <CaseGameSheet proposal={p} open={chooser} onClose={() => setChooser(false)} change={p.status === 'game'} />
     </Glass>
   );
 }

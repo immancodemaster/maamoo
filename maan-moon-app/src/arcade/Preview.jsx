@@ -39,9 +39,8 @@ const POSES = {
   bowling: { y: 130 },
   cornhole: { y: 200 },
   brickblast: { y: 360 },
-  yazyclassic: { y: 200 },
   yazy: { y: 160 },
-  crashit: { y: 520 }, robots: { y: 520 }, dung: { y: 520 }, stampede: { y: 520 }, piranha: { y: 520 }, bamboo: { y: 520 }, swordthrow: { y: 520 }, cannons: { y: 520 }, ships: { y: 520 }, animalstack: { y: 520 }, sillystack: { y: 520 }, chickenjump: { y: 520 }
+  crashit: { y: 520 }, robots: { y: 520 }, dung: { y: 520 }, stampede: { y: 520 }, piranha: { y: 520 }, bamboo: { y: 520 }, swordthrow: { y: 520 }, cannons: { y: 520 }, ships: { y: 520 }, sillystack: { y: 520 }, chickenjump: { y: 520 }
 };
 
 // The tile picture is the game itself.

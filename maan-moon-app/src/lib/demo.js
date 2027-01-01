@@ -5,7 +5,7 @@ import { createId, emptyCouple, finalizeCouple, localDay, normalizeCouple, start
 import { isReady, openQuest } from './quest.js';
 import { deckState } from './dateDeck.js';
 import { packFor } from './questionPacks.js';
-import { canPlayGame, getGameMeta } from './games.js';
+import { canPlayGame, getGameMeta, isLiveGame } from './games.js';
 import { allMoves } from './chess.js';
 import { botShot, randomPenalty, TABLES } from './farGames.js';
 import { legalPits } from './pallanguzhi.js';
@@ -107,14 +107,15 @@ export function nextBotStep(c) {
   const accept = c.proposals.find((p) => p.proposedFor === BOT && ['pending', 'receiver_won'].includes(p.status));
   if (accept) return { delay: think() + 600, run: (a) => a.acceptProposal(accept.id) };
 
-  const proposalGame = c.proposals.find((p) => p.status === 'game' && p.game && canPlayGame(p.game, BOT));
+  // A case played on this phone: the bot believes you.
+  const claim = c.proposals.find((p) => p.status === 'game' && p.claim);
+  if (claim) return { delay: think(), run: (a) => a.answerClaim(claim.id, true) };
+  const proposalGame = c.proposals.find((p) => p.status === 'game' && p.game && !isLiveGame(p.game.type) && canPlayGame(p.game, BOT));
   if (proposalGame) return { delay: think(), run: (a) => a.playProposalMove(proposalGame.id, botMove(proposalGame.game)) };
 
-  const session = c.gameSessions.find((s) => s.game && canPlayGame(s.game, BOT));
+  const session = c.gameSessions.find((s) => s.game && !isLiveGame(s.game.type) && canPlayGame(s.game, BOT));
   if (session) {
-    // Quick Tap: first tap wins, so give the user a fair chance.
-    const delay = session.game.type === 'quicktap' ? 2500 + Math.floor(Math.random() * 2500) : think();
-    return { delay, run: (a) => a.playCasualMove(session.id, botMove(session.game)) };
+    return { delay: think(), run: (a) => a.playCasualMove(session.id, botMove(session.game)) };
   }
 
   // Weekly talk, good news and habits: the bot joins in after the user.

@@ -29,7 +29,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Push notifications | 🧪 Code merged (Android app only); needs the Cloud Function deployed from Imman's PC |
 | Safety: block, report, both-say-yes bond card, 7-day hold after Unpair, last seen off, app lock | ✅ On `feat/safety`, tested on emulators |
 | Namma neram, Namma veedu, Maasa recap, Pallanguzhi, Gang room, try before login | ✅ On `feat/safety`, tested on emulators |
-| Game Zone: cartoon Games tab, 108 games on one phone, all of them live on two phones, old games in cartoon scenes | 🧪 On `feat/two-player-games`, tested with two accounts in a browser, not live, untested on real phones. No rules change. Live games need `play-worker` deployed |
+| Game Zone: cartoon Games tab, 105 games, on one phone, live on two phones, for cases, with anyone, old games in cartoon scenes | 🧪 On `feat/games-for-all`, tested with two accounts in a browser, not live, untested on real phones. No rules change. Live games need `play-worker` deployed |
 | Google login | ✅ On in Firebase 2026-12-31 (web popup, Android account picker); a Play Store build needs the Play signing key's SHA-1 added too |
 
 ## Feature check (2026-12-09)
@@ -107,6 +107,14 @@ Fixed today:
 - 🟠 14-day closed test can't start until 12 testers are ready — start recruiting now.
 - 🟡 Cloudflare can retire models or change the free 10,000 neurons a day. Change `MODEL` in `ai-worker/wrangler.jsonc`; no app update needed.
 - 🟡 Keystore loss = painful. Back it up the day you create it.
+
+## Games for cases and for anyone (versionCode 18, branch `feat/games-for-all`, on top of `fix/game-zone-audit`)
+- Removed, as Imman asked: Lucky Dice, High Card, Coin Toss Duel, Secret Number, Love Meter Guess, Word Scramble Race, Ludo Race, Quick Tap, Nuts and Bolts, Ball Run, Animal Stack, Yazy Classic, Crabby Volley. 105 games stay. A saved case with a removed game asks for another one.
+- Every game can settle a case: online on two phones, or both on one phone (`CaseGameSheet` in `screens/Games.jsx`). On one phone, a loss of the phone's owner counts at once; a win needs a yes from the other person (`claim` on the proposal, `playedCaseHere` / `answerClaim`). Without internet the result waits on the phone (`lib/caseResults.js`).
+- "Play with: Someone else": on one phone with any name, or on two phones with a room code (`arcade/OpenRoom.jsx`, `lib/playRoom.js`, `c=open` in `play-worker`). The room's maker needs a login, the other one only the code. No random strangers, no XP.
+- The Game Zone also opens without login, without a partner and without internet (`solo` in `App.jsx`).
+- **Needs the Worker in `play-worker/` deployed again** (older apps keep working) and a new APK. No rules change. `#play=CODE` links work only once this is live on the web.
+- Not tested: real phones, and a real login at the deployed Worker.
 
 ## Game Zone fixes and sound (versionCode 17, branch `fix/game-zone-audit`)
 - Fixed from the audit: fair first-tap games up to 250 ms each way (`MAX_LEAD` in `netplay.js`, with a test); the list keeps its place after a game and the splash shows only once; Home shows a live invite with a Join button; "left the game" text; a mark on each colour in Water Game and Nuts and Bolts; text that lay on top of other text in Hammer Hit, Happy Birds, Brick Blast and Wheelie.

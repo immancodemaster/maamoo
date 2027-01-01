@@ -138,7 +138,7 @@ describe('maamOo flow', () => {
     await denied(() => updateDoc(ref, { text: 'edited by partner' }));
   });
 
-  it('the receiver cannot fight a proposal with Quick Tap', async () => {
+  it('a case cannot be fought with a game that was removed', async () => {
     await as(B);
     await makeActions(coupleId, 'partnerB').propose({ crimeName: 'Seen-zoned', rule: 'No seen-zone', punishment: 'Snack', punishmentType: 'offline' });
     await as(A);

@@ -348,7 +348,6 @@ function yazyGame(keys, how) {
   });
 }
 export const yazy = yazyGame(['1', '3', '6', 'three', 'full', 'low', 'yazy', 'any'], 'The short one, 8 rounds. Roll up to 3 times, tap dice to keep them, then pick a line.');
-export const yazyclassic = yazyGame(Object.keys(LINES), 'The full one, 13 rounds. Roll up to 3 times, tap dice to keep them, then pick a line. 63 in the numbers gives 35 more.');
 
 // ---- Sudoku together ----
 const SUDO = grid(9, 9, 37, 268);

@@ -6,22 +6,13 @@ import { chessEnd, chessMove, START } from './chess.js';
 import { penaltyGoals, PENALTY_MOVE, playShot, TABLES } from './farGames.js';
 import { legalPits, newBoard, ownerOf, settle, sow } from './pallanguzhi.js';
 
-export const LUDO_FINISH = 20;
 // Games played in turns; the others are one move each.
-export const TURN_GAMES = ['tictactoe', 'ludo', 'pallanguzhi', 'chess', 'pool', 'minigolf'];
+export const TURN_GAMES = ['tictactoe', 'pallanguzhi', 'chess', 'pool', 'minigolf'];
 
 export const gameCatalog = [
   { type: 'rps', title: 'Stone Paper Scissors', emoji: '✊', choices: ['rock', 'paper', 'scissors'], mode: 'choice', blurb: 'Classic. Rock beats scissors.' },
-  { type: 'dice', title: 'Lucky Dice', emoji: '🎲', choices: ['roll'], mode: 'roll', blurb: 'Higher roll wins.' },
-  { type: 'cards', title: 'High Card', emoji: '🃏', choices: ['draw'], mode: 'draw', blurb: 'Higher card wins. King is boss.' },
-  { type: 'number', title: 'Secret Number', emoji: '🔢', choices: ['1', '2', '3', '4', '5'], mode: 'choice', blurb: 'Closest to the secret number wins.' },
   { type: 'tictactoe', title: 'Tic Tac Toe', emoji: '❌', choices: [], mode: 'board', blurb: 'Three in a row. Take turns.' },
-  { type: 'coin', title: 'Coin Toss Duel', emoji: '🪙', choices: ['heads', 'tails'], mode: 'choice', blurb: 'Call it right, win it.' },
-  { type: 'quicktap', title: 'Quick Tap', emoji: '⚡', choices: ['tap'], mode: 'speed', blurb: 'First to tap wins. Be fast.' },
-  { type: 'loveguess', title: 'Love Meter Guess', emoji: '💘', choices: ['25', '50', '75', '100'], mode: 'choice', blurb: 'Guess the love meter.' },
-  { type: 'scramble', title: 'Word Scramble Race', emoji: '🔤', choices: ['cringe', 'cuddle', 'forever', 'silly'], mode: 'choice', blurb: 'Pick the hidden word.' },
   { type: 'memory', title: 'Memory Pair Duel', emoji: '🧠', choices: ['heart', 'ring', 'coffee', 'star'], mode: 'choice', blurb: 'Find the secret pair.' },
-  { type: 'ludo', title: 'Ludo Race', emoji: '🏁', choices: ['roll'], mode: 'ludo', blurb: 'Race to square 20. Take turns.' },
   { type: 'pallanguzhi', title: 'Pallanguzhi', emoji: '🐚', choices: [], mode: 'pallanguzhi', blurb: 'The old shell game. Drop shells, win shells.' },
   { type: 'chess', title: 'Chess', emoji: '♟️', choices: [], mode: 'chess', blurb: 'Take your time. Play a move whenever you are free.' },
   { type: 'pool', title: 'Pool', emoji: '🎱', choices: [], mode: 'table', blurb: 'Pocket your 4 balls, then the black one.' },
@@ -30,24 +21,24 @@ export const gameCatalog = [
   ...LIVE_GAMES.map((g) => ({ type: g.type, title: g.title, emoji: g.emoji, kind: g.kind, choices: [], mode: 'live', blurb: 'Live: both of you play at the same time.' }))
 ];
 
-// Games allowed when fighting a proposal. Quick Tap is excluded: whoever starts it can tap first and always win.
-// Games that take long are excluded too. Penalty Kicks stays out until Imman wants it in fights.
-export const PROPOSAL_GAMES = gameCatalog.filter((g) => g.mode !== 'live' && !['quicktap', 'pallanguzhi', 'chess', 'pool', 'minigolf', 'penalty'].includes(g.type)).map((g) => g.type);
+// Every game can settle a case.
+export const PROPOSAL_GAMES = gameCatalog.map((g) => g.type);
 
 // False for a saved game that the app no longer has.
 export const isKnownGame = (type) => gameCatalog.some((g) => g.type === type);
 export const isLiveGame = (type) => gameCatalog.some((g) => g.type === type && g.mode === 'live');
 const LIVE_INVITE_MS = 3 * 3600000;
 // A live invite that nobody came to for three hours is over.
-export const inviteExpired = (game) => Boolean(game && !game.finished && game.startedAt && Date.now() - game.startedAt > LIVE_INVITE_MS);
+export const inviteExpired = (game) => Boolean(game && !game.finished && !game.forCase && game.startedAt && Date.now() - game.startedAt > LIVE_INVITE_MS);
 
 export function getGameMeta(type) {
-  return gameCatalog.find((item) => item.type === type) || gameCatalog[0];
+  return gameCatalog.find((item) => item.type === type) || { type, title: 'Old game', emoji: '🎮', choices: [], mode: 'gone', blurb: '' };
 }
 
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
-export function createGame(gameType, startedBy) {
+// forCase: a case waits for its game as long as it takes, so the invite never runs out.
+export function createGame(gameType, startedBy, { forCase = false } = {}) {
   const meta = getGameMeta(gameType);
   return {
     type: meta.type,
@@ -61,13 +52,10 @@ export function createGame(gameType, startedBy) {
     winner: null,
     finished: false,
     draw: false,
-    targetNumber: meta.type === 'loveguess' ? pick([25, 50, 75, 100]) : meta.type === 'number' ? Math.ceil(Math.random() * 5) : null,
-    targetWord: meta.type === 'scramble' ? pick(meta.choices) : null,
     targetPair: meta.type === 'memory' ? pick(meta.choices) : null,
-    positions: meta.type === 'ludo' ? { partnerA: 0, partnerB: 0 } : null,
-    lastRoll: meta.type === 'ludo' ? {} : null,
     ...(meta.type === 'pallanguzhi' ? { ...newBoard(), lastPit: null } : {}),
     ...(meta.mode === 'live' ? { startedAt: Date.now() } : {}),
+    ...(forCase ? { forCase } : {}),
     // White is whoever starts.
     ...(meta.type === 'chess' ? { chess: START, white: startedBy, lastMove: null, endedBy: null } : {}),
     // Side 0 of the table is the first player, who also starts.
@@ -75,8 +63,15 @@ export function createGame(gameType, startedBy) {
   };
 }
 
+// The one who chose the game for a case may choose another: when this one is gone from the app, or when nobody
+// has played yet. Not in the middle of a game, or losing would never count.
+const untouched = (g) => (isLiveGame(g.type) ? !g.begun || Date.now() - g.startedAt > LIVE_INVITE_MS
+  : !Object.keys(g.moves || {}).length && !(g.board || []).some(Boolean) && !g.lastMove && !g.shot && !Number.isInteger(g.lastPit));
+export const canChangeGame = (p, me) => Boolean(p.status === 'game' && p.proposedFor === me && p.game && !p.game.finished && !p.claim
+  && (!isKnownGame(p.game.type) || untouched(p.game)));
+
 export function canPlayGame(game, me) {
-  if (!game || game.finished || inviteExpired(game)) return false;
+  if (!game || game.finished || inviteExpired(game) || !isKnownGame(game.type)) return false;
   if (TURN_GAMES.includes(game.type)) return game.turn === me;
   return !game.moves?.[me];
 }
@@ -86,7 +81,6 @@ export function applyGameMove(game, actor, move, players) {
   const [first, second] = players;
   if (!game || game.finished || !players.includes(actor)) return game;
   if (game.type === 'tictactoe') return applyBoardMove(game, actor, move, first, second);
-  if (game.type === 'ludo') return applyLudoMove(game, actor, first, second);
   if (game.type === 'pallanguzhi') return applySozhi(game, actor, move, first, second);
   if (game.type === 'chess') return applyChess(game, actor, move, first, second);
   if (isLiveGame(game.type)) return applyLiveResult(game, actor, move, players);
@@ -94,13 +88,11 @@ export function applyGameMove(game, actor, move, players) {
   if (game.moves?.[actor]) return game;
   if (game.type === 'penalty' && !PENALTY_MOVE.test(move)) return game;
 
-  const value = resolveMoveValue(game, move);
+  if (!isKnownGame(game.type)) return game;
+  const value = game.type === 'memory' ? (move === game.targetPair ? 2 : 1) : move;
   const moves = { ...game.moves, [actor]: move };
   const revealed = { ...(game.revealed || {}), [actor]: value };
 
-  if (game.type === 'quicktap') {
-    return { ...game, moves, revealed, winner: actor, finished: true, finishedAt: Date.now() };
-  }
   if (!(moves[first] && moves[second])) return { ...game, moves, revealed };
 
   const winner = getWinner(game, revealed[first], revealed[second], first, second);
@@ -117,7 +109,9 @@ function applySozhi(game, actor, move, first, second) {
 }
 
 // The result of a live game, as JSON: {"s": [5, 3], "w": 0}. Only the phone that ran the game (the first player's) reports it.
+// 'begin' marks that the two of them have started.
 function applyLiveResult(game, actor, move, players) {
+  if (move === 'begin') return actor === players[0] && !game.begun ? { ...game, begun: true } : game;
   let end = null;
   try { end = JSON.parse(move); } catch { return game; }
   if (actor !== players[0] || ![0, 1, 'draw'].includes(end?.w) || !Array.isArray(end.s)) return game;
@@ -151,22 +145,6 @@ function applyChess(game, actor, move, first, second) {
   return { ...game, chess, lastMove: [from, to], turn: rival, ...(end ? finish(end.winner ? actor : null, end.why) : {}) };
 }
 
-function applyLudoMove(game, actor, first, second) {
-  if (game.turn !== actor) return game;
-  const roll = Math.floor(Math.random() * 6) + 1;
-  const positions = { ...game.positions, [actor]: Math.min((game.positions?.[actor] || 0) + roll, LUDO_FINISH) };
-  const won = positions[actor] >= LUDO_FINISH;
-  return {
-    ...game,
-    positions,
-    lastRoll: { ...game.lastRoll, [actor]: roll },
-    turn: won ? actor : actor === first ? second : first,
-    winner: won ? actor : null,
-    finished: won,
-    finishedAt: won ? Date.now() : null
-  };
-}
-
 function applyBoardMove(game, actor, move, first, second) {
   const index = Number(move);
   const board = [...(game.board || Array(9).fill(null))];
@@ -178,30 +156,11 @@ function applyBoardMove(game, actor, move, first, second) {
   return { ...game, board, turn: actor === first ? second : first, winner, finished: Boolean(winner) || draw, draw, finishedAt: winner || draw ? Date.now() : null };
 }
 
-function resolveMoveValue(game, move) {
-  if (game.type === 'dice') return Math.floor(Math.random() * 6) + 1;
-  if (game.type === 'cards') return Math.floor(Math.random() * 13) + 1;
-  if (game.type === 'coin') {
-    const flip = Math.random() > 0.5 ? 'heads' : 'tails';
-    return move === flip ? 2 : 1;
-  }
-  if (game.type === 'number' || game.type === 'loveguess') return Number(move);
-  if (game.type === 'scramble') return move === game.targetWord ? 2 : 1;
-  if (game.type === 'memory') return move === game.targetPair ? 2 : 1;
-  return move;
-}
-
 function getWinner(game, a, b, first, second) {
   if (game.type === 'rps') {
     if (a === b) return null;
     const beats = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
     return beats[a] === b ? first : second;
-  }
-  if (game.type === 'number' || game.type === 'loveguess') {
-    const da = Math.abs(game.targetNumber - a);
-    const dbb = Math.abs(game.targetNumber - b);
-    if (da === dbb) return null;
-    return da < dbb ? first : second;
   }
   if (game.type === 'penalty') {
     const ga = penaltyGoals(a, b);
@@ -220,7 +179,6 @@ export function ticTacToeWinner(board) {
 
 export function displayGameValue(game, value) {
   if (value === undefined || value === null) return '…';
-  if (game?.type === 'cards') return { 1: 'Ace', 11: 'Jack', 12: 'Queen', 13: 'King' }[value] || String(value);
-  if (game?.type === 'coin' || game?.type === 'scramble' || game?.type === 'memory') return value === 2 ? 'Correct ✓' : 'Missed ✗';
+  if (game?.type === 'memory') return value === 2 ? 'Correct ✓' : 'Missed ✗';
   return String(value);
 }

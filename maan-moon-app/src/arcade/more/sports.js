@@ -238,18 +238,18 @@ export const slingpuck = lanes({
 });
 
 // ---- Ball over the net: the ball falls to whichever side it is on ----
-function volley({ how, floor, jump, art, ballArt }) {
+function volley({ how, floor, art, ballArt }) {
   const serve = (s) => { const d = s.first ? -1 : 1; s.ball = { x: W / 2 + between(s, -60, 60), y: H / 2 + d * 90, vx: between(s, -60, 60), vy: -d * 190, r: 20 }; s.hits = 0; s.last = null; };
   const game = lanes({
     info: { how }, floor, setup: serve,
     make: () => ({ x: W / 2, y: 590, tx: W / 2, ty: 590, vy: 0, vx: 0, r: 30 }),
-    down(me, q) { me.tx = clamp(q.x, 30, W - 30); if (jump) { if (me.y > 588) me.vy = -430; } else me.ty = clamp(q.y, 385, 604); },
-    move(me, q) { me.tx = clamp(q.x, 30, W - 30); if (!jump) me.ty = clamp(q.y, 385, 604); },
+    down(me, q) { me.tx = clamp(q.x, 30, W - 30); me.ty = clamp(q.y, 385, 604); },
+    move(me, q) { me.tx = clamp(q.x, 30, W - 30); me.ty = clamp(q.y, 385, 604); },
     step(me, dt) {
       const x = me.x;
       const y = me.y;
-      me.x = toward(me.x, me.tx, (jump ? 420 : 620) * dt);
-      if (jump) { me.vy += 1100 * dt; me.y = Math.min(590, me.y + me.vy * dt); } else me.y = toward(me.y, me.ty, 620 * dt);
+      me.x = toward(me.x, me.tx, 620 * dt);
+      me.y = toward(me.y, me.ty, 620 * dt);
       me.vx = (me.x - x) / dt;
       me.sy = (me.y - y) / dt;
     },
@@ -287,12 +287,6 @@ export const beachball = volley({
   art: (ctx, me, side) => critter(ctx, me.x, me.y, 30, COLORS[side]),
   ballArt: (ctx, b) => { circle(ctx, b.x, b.y, b.r, '#fff'); ['#ff5a7a', '#ffd23f', '#5fb4ff'].forEach((c, i) => { ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.arc(b.x, b.y, b.r - 2, b.x / 30 + i * 2.1, b.x / 30 + i * 2.1 + 1.05); ctx.fillStyle = c; ctx.fill(); }); }
 });
-export const crabvolley = volley({
-  how: 'Your crab walks to your finger and jumps with each tap. Send the coconut over the net. First to 5.', floor: 'water', jump: true,
-  art: (ctx, me, side) => { [-1, 1].forEach((i) => { stick(ctx, me.x + i * 24, me.y + 6, me.x + i * 40, me.y - 12, COLORS[side], 7); circle(ctx, me.x + i * 42, me.y - 18, 11, COLORS[side]); line(ctx, me.x + i * 20, me.y + 22, me.x + i * 32, me.y + 34, INK, 5); }); critter(ctx, me.x, me.y, 27, COLORS[side], { ears: 'frog' }); },
-  ballArt: (ctx, b) => { circle(ctx, b.x, b.y, b.r, '#a8673a'); [[-5, -5], [5, -5], [0, 4]].forEach(([x, y]) => circle(ctx, b.x + x, b.y + y, 3, INK)); }
-});
-
 // ---- Ball Party: send all balls to the other half ----
 export const ballparty = lanes({
   info: { how: 'Push the balls to the other side with your animal. After 40 seconds, fewer balls on your side wins.' },

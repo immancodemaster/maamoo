@@ -1,5 +1,5 @@
 import { chessEnd, chessMove, colorOf, inCheck, legalFrom, PIECE_PATHS, START } from '../../lib/chess.js';
-import { box, circle, COLORS, H, halves, INK, turnLines, W } from '../core.js';
+import { box, canRead, circle, COLORS, H, halves, INK, turnLines, upFor, W } from '../core.js';
 
 const CELL = 44;
 const X0 = (W - CELL * 8) / 2;
@@ -50,7 +50,7 @@ export default {
         const side = colorOf(p) === 'w' ? s.white : 1 - s.white;
         ctx.save();
         ctx.translate(x + CELL / 2, y + CELL / 2);
-        if (side) ctx.rotate(Math.PI);
+        if (upFor(ctx, side) < 0) ctx.rotate(Math.PI);
         ctx.scale(1.65, 1.65);
         ctx.translate(-12, -12);
         ctx.lineWidth = 2.6;
@@ -64,7 +64,7 @@ export default {
       if (targets.includes(sq)) circle(ctx, x + CELL / 2, y + CELL / 2, p === '.' ? 7 : 19, p === '.' ? 'rgba(43,35,64,.4)' : null, p === '.' ? null : 'rgba(43,35,64,.5)', 4);
     }
     const turn = this.turn(s);
-    const say = (side) => (turn === side ? (check ? 'Check! Save your king' : 'Your turn') : `${names[turn]} is thinking…`);
+    const say = (side) => (!canRead(ctx, side) ? names[side] : turn === side ? (check ? 'Check! Save your king' : 'Your turn') : `${names[turn]} is thinking…`);
     turnLines(ctx, [say(0), say(1)], turn, 100);
   }
 };

@@ -3,7 +3,7 @@
 // so two partners editing at the same time can no longer overwrite each other.
 import { doc, onSnapshot, runTransaction, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.js';
-import { applyGameMove, createGame, getGameMeta, PROPOSAL_GAMES } from './games.js';
+import { applyGameMove, canChangeGame, createGame, getGameMeta, PROPOSAL_GAMES } from './games.js';
 import { addMovieTalk, tick, togetherActions } from './together.js';
 import { cleanLimits, limitHit, limitsOf } from './limits.js';
 import { isPack, packFor } from './questionPacks.js';
@@ -131,9 +131,18 @@ export function nameOf(couple, slot) {
 }
 
 export function subscribeCouple(coupleId, onData, onError) {
+  let last = null;
   return onSnapshot(
     doc(db, 'couples', coupleId),
-    (snap) => onData(snap.exists() ? { id: snap.id, ...normalizeCouple(snap.data()) } : null),
+    { includeMetadataChanges: true },
+    (snap) => {
+      // Without internet an unread room looks like a deleted one: wait for the server. Other changes of state are not news.
+      if (!snap.exists() && snap.metadata.fromCache) return;
+      const text = snap.exists() ? JSON.stringify(snap.data()) : '';
+      if (text === last) return;
+      last = text;
+      onData(snap.exists() ? { id: snap.id, ...normalizeCouple(snap.data()) } : null);
+    },
     onError
   );
 }
@@ -342,6 +351,29 @@ export function makeActions(coupleId, me, store = null) {
     return tick(next, 'game');
   };
 
+  // Saves the game of a case, and what it means for the case when it is over.
+  const settleCase = (c, p, game) => {
+    let status = 'game';
+    let { crimeLists, loggedCrimes } = c;
+    if (game.finished && game.winner === p.proposedBy) {
+      status = 'accepted';
+      const rule = { id: createId('r'), crimeName: p.crimeName, rule: p.rule, punishment: p.punishment, punishmentType: p.punishmentType, createdBy: p.proposedBy, acceptedAt: Date.now(), method: 'game' };
+      crimeLists = { ...c.crimeLists, [p.proposedFor]: [rule, ...(c.crimeLists[p.proposedFor] || [])] };
+      loggedCrimes = [thandanaiFor(p), ...loggedCrimes];
+    } else if (game.finished && game.winner === p.proposedFor) {
+      status = 'receiver_won';
+    }
+    let next = { ...c, crimeLists, loggedCrimes, proposals: c.proposals.map((x) => (x.id === p.id ? { ...p, game, status, ...(status === 'accepted' ? { acceptedAt: Date.now() } : {}) } : x)) };
+    next = finishGameRewards(next, game, [p.proposedBy, p.proposedFor]);
+    if (game.finished) {
+      const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} for "${p.crimeName}"` : `${game.title} was a draw — play again`;
+      next = notice(next, { title: game.winner ? 'Game over' : 'Draw!', message: text, target: 'both', type: 'game' });
+      next = activity(next, text, game.winner || me);
+    }
+    return next;
+  };
+  const hereGame = (type, by, w, score, players) => ({ ...createGame(type, by, { forCase: true }), here: true, winner: w, finished: true, finishedAt: Date.now(), score: score && by !== players[0] ? [score[1], score[0]] : score });
+
   // Stops a case that touches something on the partner's "Not for me" list.
   const checkLimits = (c, item) => {
     const hit = limitHit(limitsOf(c, partner), item.crimeName, item.rule, item.punishment);
@@ -458,9 +490,8 @@ export function makeActions(coupleId, me, store = null) {
     challengeProposal: (proposalId, gameType) => m((c) => {
       const p = c.proposals.find((x) => x.id === proposalId);
       if (!p || p.proposedFor !== me || p.status !== 'pending') return c;
-      // Quick Tap is "first tap wins": the challenger could tap instantly and always dodge the rule.
       if (!PROPOSAL_GAMES.includes(gameType)) return c;
-      const game = createGame(gameType, me);
+      const game = createGame(gameType, me, { forCase: true });
       let next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'game', game } : x)) };
       next = notice(next, { title: 'Game challenge!', message: `${nameOf(c, me)} wants to fight "${p.crimeName}" with ${game.title}`, target: partner, type: 'game' });
       return activity(next, `${nameOf(c, me)} challenged "${p.crimeName}" with ${game.title}`, me);
@@ -468,34 +499,44 @@ export function makeActions(coupleId, me, store = null) {
 
     playProposalMove: (proposalId, move) => m((c) => {
       const p = c.proposals.find((x) => x.id === proposalId);
-      if (!p?.game || p.game.finished) return c;
-      const players = [p.proposedBy, p.proposedFor];
-      const game = applyGameMove(p.game, me, move, players);
-      if (game === p.game) return c;
-      let status = 'game';
-      let { crimeLists, loggedCrimes } = c;
-      if (game.finished && game.winner === p.proposedBy) {
-        status = 'accepted';
-        const rule = { id: createId('r'), crimeName: p.crimeName, rule: p.rule, punishment: p.punishment, punishmentType: p.punishmentType, createdBy: p.proposedBy, acceptedAt: Date.now(), method: 'game' };
-        crimeLists = { ...c.crimeLists, [p.proposedFor]: [rule, ...(c.crimeLists[p.proposedFor] || [])] };
-        loggedCrimes = [thandanaiFor(p), ...loggedCrimes];
-      } else if (game.finished && game.winner === p.proposedFor) {
-        status = 'receiver_won';
-      }
-      let next = { ...c, crimeLists, loggedCrimes, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game, status, ...(status === 'accepted' ? { acceptedAt: Date.now() } : {}) } : x)) };
-      next = finishGameRewards(next, game, players);
-      if (game.finished) {
-        const text = game.winner ? `${nameOf(c, game.winner)} won ${game.title} for "${p.crimeName}"` : `${game.title} was a draw — play again`;
-        next = notice(next, { title: game.winner ? 'Game over' : 'Draw!', message: text, target: 'both', type: 'game' });
-        next = activity(next, text, game.winner || me);
-      }
-      return next;
+      if (p?.status !== 'game' || !p.game || p.game.finished) return c;
+      const game = applyGameMove(p.game, me, move, [p.proposedBy, p.proposedFor]);
+      return game === p.game ? c : settleCase(c, p, game);
+    }),
+
+    // Another game for the same case (see canChangeGame).
+    changeProposalGame: (proposalId, gameType) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p || !canChangeGame(p, me) || !PROPOSAL_GAMES.includes(gameType)) return c;
+      const game = createGame(gameType, me, { forCase: true });
+      const next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game } : x)) };
+      return notice(next, { title: 'New game for the case', message: `${nameOf(c, me)} picked ${game.title} for "${p.crimeName}"`, target: partner, type: 'game' });
+    }),
+
+    // A case played by both on one phone. w: the winner. When the phone's owner says they won, the other one confirms it.
+    playedCaseHere: (proposalId, gameType, w, score = null) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      const open = p && (p.status === 'pending' ? p.proposedFor === me : p.status === 'game' && p.game && !p.game.finished);
+      if (!open || p.claim || ![me, partner].includes(w) || !PROPOSAL_GAMES.includes(gameType)) return c;
+      if (w === partner) return settleCase(c, p, hereGame(gameType, me, w, score, [p.proposedBy, p.proposedFor]));
+      const claim = { by: me, type: gameType, score, at: Date.now() };
+      const game = p.game || createGame(gameType, me, { forCase: true });
+      const next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'game', game, claim } : x)) };
+      return notice(next, { title: 'Is this true?', message: `${nameOf(c, me)} says they won ${getGameMeta(gameType).title} for "${p.crimeName}"`, target: partner, type: 'proposal' });
+    }),
+    answerClaim: (proposalId, yes) => m((c) => {
+      const p = c.proposals.find((x) => x.id === proposalId);
+      if (!p?.claim || p.claim.by === me || p.status !== 'game') return c;
+      const { claim, ...rest } = p;
+      if (yes) return settleCase(c, rest, hereGame(claim.type, claim.by, claim.by, claim.score, [p.proposedBy, p.proposedFor]));
+      const next = { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? rest : x)) };
+      return notice(next, { title: 'Play again', message: `${nameOf(c, me)} doesn't agree about ${getGameMeta(claim.type).title}. Play once more for "${p.crimeName}".`, target: partner, type: 'game' });
     }),
 
     replayProposalGame: (proposalId) => m((c) => {
       const p = c.proposals.find((x) => x.id === proposalId);
-      if (!p?.game || !p.game.draw) return c;
-      return { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, game: createGame(p.game.type, me) } : x)) };
+      if (!p?.game?.draw || !PROPOSAL_GAMES.includes(p.game.type)) return c;
+      return { ...c, proposals: c.proposals.map((x) => (x.id === proposalId ? { ...x, status: 'game', game: createGame(p.game.type, me, { forCase: true }) } : x)) };
     }),
 
     deleteRule: (owner, ruleId) => m((c) => {
@@ -507,6 +548,7 @@ export function makeActions(coupleId, me, store = null) {
 
     // Casual games ---------------------------------------------------------
     inviteGame: (gameType) => m((c) => {
+      if (!PROPOSAL_GAMES.includes(gameType)) return c;
       const game = createGame(gameType, me);
       const session = { id: createId('g'), invitedBy: me, players: [me, partner], game, createdAt: Date.now() };
       let next = { ...c, gameSessions: [session, ...c.gameSessions] };

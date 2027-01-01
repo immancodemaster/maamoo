@@ -139,6 +139,34 @@ export const rps = lanes({
   }
 });
 
+// ---- Memory Pair Duel: one hidden card, both guess ----
+const PAIRS = ['💗', '💍', '☕', '⭐'];
+const cardAt = (k) => ({ x: 48 + k * 88, y: 560 });
+export const memory = lanes({
+  info: { how: 'One of the four cards is hidden in the middle. Both pick in secret. A right guess is a point. First to 3.' },
+  setup(s) { s.hidden = int(s, 4); },
+  make: () => ({ pick: -1 }),
+  down(me, q, s) {
+    if (me.pick >= 0) return;
+    const k = range(4).find((i) => inBox(q, cardAt(i).x, cardAt(i).y, 82, 110));
+    if (k === undefined) return;
+    me.pick = k;
+    const right = s.p.map((p) => p.pick === s.hidden);
+    if (s.p.every((p) => p.pick >= 0)) point(s, right[0] === right[1] ? 'draw' : right[0] ? 0 : 1, 3);
+  },
+  draw(ctx, me, s) {
+    const both = s.p.every((p) => p.pick >= 0);
+    box(ctx, W / 2 - 34, 366, 68, 90, 14, both ? '#fff' : '#b79bff');
+    if (both) pic(ctx, PAIRS[s.hidden], W / 2, 411, 44); else say(ctx, me.pick < 0 ? '?' : '…', W / 2, 411, 44, '#fff');
+    range(4).forEach((k) => {
+      const c = cardAt(k);
+      const mine = both && me.pick === k;
+      box(ctx, c.x - 37, c.y - 48 - (mine ? 14 : 0), 74, 96, 14, mine ? '#ffd23f' : me.pick < 0 ? '#fff' : '#cfc8e0');
+      pic(ctx, PAIRS[k], c.x, c.y - (mine ? 14 : 0), 42);
+    });
+  }
+});
+
 // ---- Pull the Rope ----
 export const pullrope = lanes({
   info: { how: 'Tap your side as fast as you can to pull the rope over your line.' },

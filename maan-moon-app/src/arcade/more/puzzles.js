@@ -48,45 +48,41 @@ function mark(ctx, c, x, y) {
   else if (c === 2) shape(ctx, [[x, y - 8], [x + 8, y + 6], [x - 8, y + 6]], INK, 0);
   else { line(ctx, x - 6, y, x + 6, y, '#fff', 5); line(ctx, x, y - 6, x, y + 6, '#fff', 5); }
 }
-function sorter(how, one) {
-  const X = (k) => 42 + k * 55;
-  return lanes({
-    info: { how }, time: 240, same: true, floor: one ? 'sand' : 'sky',
-    make(s) { const mix = shuffle(s, range(16).map((i) => i % 4)); return { t: [...range(4).map((k) => mix.slice(k * 4, k * 4 + 4).join('')), '', ''], sel: -1, start: mix.join('') }; },
-    down(me, q, s, side) {
-      if (q.y > 590 && Math.abs(q.x - W / 2) < 60) { me.t = [...range(4).map((k) => me.start.slice(k * 4, k * 4 + 4)), '', '']; me.sel = -1; return; }
-      const k = Math.round((q.x - 42) / 55);
-      if (k < 0 || k > 5 || q.y < 370) return;
-      if (me.sel < 0) { if (me.t[k]) me.sel = k; return; }
-      const from = me.t[me.sel];
-      const top = from.at(-1);
-      const to = me.t[k];
-      if (k !== me.sel && to.length < 4 && (!to || to.at(-1) === top)) {
-        let n = 1;
-        while (!one && n < 4 - to.length && from.at(-1 - n) === top) n += 1;
-        me.t[me.sel] = from.slice(0, -n);
-        me.t[k] = to + top.repeat(n);
-      }
-      me.sel = -1;
-      s.score[side] = me.t.filter((v) => v.length === 4 && new Set(v).size === 1).length;
-      if (s.score[side] === 4) finish(s, side);
-    },
-    draw(ctx, me) {
-      me.t.forEach((v, k) => {
-        const y = me.sel === k ? -14 : 0;
-        if (one) { line(ctx, X(k), 400, X(k), 570, INK, 14); line(ctx, X(k), 400, X(k), 570, '#cfd3de', 8); box(ctx, X(k) - 23, 562, 46, 16, 5, '#8b8fa3'); } else box(ctx, X(k) - 21, 392 + y, 42, 182, 18, '#ffffff');
-        [...v].forEach((c, i) => {
-          const last = i === v.length - 1;
-          if (one) { box(ctx, X(k) - 22, 528 - i * 34 + (last ? y : 0), 44, 30, 9, DYES[c]); mark(ctx, Number(c), X(k), 543 - i * 34 + (last ? y : 0)); } else { box(ctx, X(k) - 17, 530 - i * 40 + y, 34, 40, i ? 4 : 13, DYES[c]); mark(ctx, Number(c), X(k), 550 - i * 40 + y); }
-        });
-      });
-      box(ctx, W / 2 - 50, 594, 100, 32, 12, '#fff');
-      say(ctx, 'Start again', W / 2, 610, 15);
+const X = (k) => 42 + k * 55;
+export const water = lanes({
+  info: { how: 'Tap a glass, then another to pour. Get one colour in each glass.' }, time: 240, same: true, floor: 'sky',
+  make(s) { const mix = shuffle(s, range(16).map((i) => i % 4)); return { t: [...range(4).map((k) => mix.slice(k * 4, k * 4 + 4).join('')), '', ''], sel: -1, start: mix.join('') }; },
+  down(me, q, s, side) {
+    if (q.y > 590 && Math.abs(q.x - W / 2) < 60) { me.t = [...range(4).map((k) => me.start.slice(k * 4, k * 4 + 4)), '', '']; me.sel = -1; return; }
+    const k = Math.round((q.x - 42) / 55);
+    if (k < 0 || k > 5 || q.y < 370) return;
+    if (me.sel < 0) { if (me.t[k]) me.sel = k; return; }
+    const from = me.t[me.sel];
+    const top = from.at(-1);
+    const to = me.t[k];
+    if (k !== me.sel && to.length < 4 && (!to || to.at(-1) === top)) {
+      let n = 1;
+      while (n < 4 - to.length && from.at(-1 - n) === top) n += 1;
+      me.t[me.sel] = from.slice(0, -n);
+      me.t[k] = to + top.repeat(n);
     }
-  });
-}
-export const water = sorter('Tap a glass, then another to pour. Get one colour in each glass.', false);
-export const bolts = sorter('Tap a bolt, then another to move one nut. Get one colour on each bolt.', true);
+    me.sel = -1;
+    s.score[side] = me.t.filter((v) => v.length === 4 && new Set(v).size === 1).length;
+    if (s.score[side] === 4) finish(s, side);
+  },
+  draw(ctx, me) {
+    me.t.forEach((v, k) => {
+      const y = me.sel === k ? -14 : 0;
+      box(ctx, X(k) - 21, 392 + y, 42, 182, 18, '#ffffff');
+      [...v].forEach((c, i) => {
+        box(ctx, X(k) - 17, 530 - i * 40 + y, 34, 40, i ? 4 : 13, DYES[c]);
+        mark(ctx, Number(c), X(k), 550 - i * 40 + y);
+      });
+    });
+    box(ctx, W / 2 - 50, 594, 100, 32, 12, '#fff');
+    say(ctx, 'Start again', W / 2, 610, 15);
+  }
+});
 
 // ---- Maze Paint ----
 const ROOM = grid(7, 6, 46, 482);

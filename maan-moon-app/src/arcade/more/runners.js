@@ -122,7 +122,6 @@ function dodge({ how, floor, n, things, goal, man, size = 44, speed }) {
 const car = (ctx, x, y, side) => { [[-20, -16], [14, -16], [-20, 10], [14, 10]].forEach(([a, b]) => box(ctx, x + a, y + b, 7, 13, 3, INK)); box(ctx, x - 16, y - 26, 32, 54, 11, COLORS[side]); box(ctx, x - 11, y - 13, 22, 13, 4, '#dff5ff'); };
 export const roaddodge = dodge({ how: 'Tap left or right of your car to change lane. Three crashes and you are out.', floor: 'road', n: 4, things: { chance: 0, bad: ['🚧', '🛢️', '🪨', '🐄'] }, speed: (t) => 210 + t * 5, man: car });
 export const taxirace = dodge({ how: 'Tap left or right to change lane. Pick up 15 people first. A crash costs 2.', floor: 'road', n: 3, things: { chance: 0.5, good: '🙋', bad: ['🚧', '🪨', '🚌'] }, goal: 15, speed: (t) => 200 + t * 3, man(ctx, x, y, side) { car(ctx, x, y, side); box(ctx, x - 12, y + 3, 24, 11, 3, '#ffd23f'); } });
-export const ballrun = dodge({ how: 'Roll your ball left and right. Collect 20 gems first. Rocks cost 2.', floor: 'ice', n: 3, things: { chance: 0.6, good: '💎', bad: ['🪨', '🧊'] }, goal: 20, speed: (t) => 230 + t * 4, man(ctx, x, y, side) { circle(ctx, x, y, 22, COLORS[side]); circle(ctx, x - 7, y - 8, 6, 'rgba(255,255,255,.8)'); } });
 
 // ---- Stampede: bulls run everywhere, move freely ----
 export const stampede = lanes({
@@ -244,5 +243,4 @@ function stacker(how, art, cuts) {
   });
 }
 const ZOO = ['🐘', '🦛', '🐷', '🐼', '🐮', '🐻', '🐯', '🐶', '🐑', '🐰'];
-export const animalstack = stacker('Tap to drop the animal on the pile. Miss it and you are out. Highest pile wins.', (ctx, x, y, w, n) => { box(ctx, x - w / 2, y - 18, w, 37, 15, ['#ffd0de', '#cbdcff', '#fff6cf', '#d5f5df'][(n + 40) % 4]); pic(ctx, ZOO[(n + 40) % 10], x, y, 34); }, false);
 export const sillystack = stacker('Tap to drop the silly block. What hangs over is cut off. Highest pile wins.', (ctx, x, y, w, n, side) => { box(ctx, x - w / 2, y - 18, w, 37, 7, ['#ffd23f', '#4fd68f', '#ff8a5c', '#b79bff', '#5fd0ff'][(n + 40) % 5]); if (w > 30) critter(ctx, x, y + 2, 12, SOFT[side], { ears: 'none', mood: ['happy', 'wow', 'angry'][(n + 40) % 3] }); }, true);

@@ -12,7 +12,7 @@ import { allMoves, chessEnd, chessMove, START } from '../src/lib/chess.js';
 import { barrierSteps, checkerMoves, flips, sowMancala } from '../src/arcade/more/boards.js';
 import { bgMoves, bgXY, canMake, ludoCell, yazyValue } from '../src/arcade/more/dice.js';
 import { fairMaze, JAMS, rollTo } from '../src/arcade/more/puzzles.js';
-import { applyGameMove, createGame, PROPOSAL_GAMES } from '../src/lib/games.js';
+import { applyGameMove, createGame } from '../src/lib/games.js';
 
 const game = (id) => ARCADE.find((g) => g.id === id);
 const run = (g, s, seconds) => { for (let i = 0; i < seconds / DT && s.winner === null; i += 1) g.step(s, DT); return s; };
@@ -193,7 +193,7 @@ describe('chess', () => {
     expect(chessEnd(fen('k7/8/8/8/8/8/8/KN6')).winner).toBe(null);
     expect(chessEnd(START)).toBe(null);
   });
-  it('two phones: turns, illegal moves, a win, giving up, and no use in proposal fights', () => {
+  it('two phones: turns, illegal moves, a win, giving up', () => {
     const players = ['partnerB', 'partnerA'];
     let g = createGame('chess', 'partnerB');
     expect(applyGameMove(g, 'partnerA', '12-28', players)).toBe(g);
@@ -203,7 +203,6 @@ describe('chess', () => {
     expect([g.winner, g.finished, g.draw, g.endedBy]).toEqual(['partnerA', true, false, 'Checkmate']);
     expect(applyGameMove(createGame('chess', 'partnerB'), 'partnerB', 'giveup', players).winner).toBe('partnerA');
     expect(JSON.stringify(createGame('chess', 'partnerB'))).not.toMatch(/\[\[/);
-    expect(PROPOSAL_GAMES).not.toContain('chess');
   });
 
   const play = (id, taps) => { const g = game(id); const s = g.create(0); taps.forEach(([x, y]) => { g.down(s, { id: 1, side: s.turn, x, y }); run(g, s, 0); }); return { g, s }; };

@@ -3,7 +3,7 @@ import { Bell, ChevronDown, Gamepad2, MessageCircleHeart, PenLine, Plus, Shoppin
 import { currentStreak, isActivePunishment, levelInfo, localDay, nameOf, weekOf } from '../lib/couple.js';
 import { Avatar, Button, Coin, DeerMoon, Flame, Glass, Heart, IconButton, isOnline, presenceText, Sheet, timeAgo, useMaamoo, useRunner, Wordmark, XPBar } from '../ui/kit.jsx';
 import { bondTitle, relationInfo } from '../lib/relations.js';
-import { GameChooser } from './Games.jsx';
+import { CaseGameSheet } from './Games.jsx';
 import { ComposeProposal } from './Proposals.jsx';
 import DailyQuestion, { DateDeckCard } from './DailyQuestion.jsx';
 import { deckState } from '../lib/dateDeck.js';
@@ -73,6 +73,9 @@ export default function Home() {
   // A live game they started just now. It comes first, because they are waiting on the other side.
   const liveInvite = couple.gameSessions.find((g) => g.invitedBy === partner && g.game && isLiveGame(g.game.type) && !g.game.finished && !inviteExpired(g.game));
 
+  const caseInvite = couple.proposals.find((p) => p.proposedBy === me && p.status === 'game' && p.game && !p.claim && isLiveGame(p.game.type) && !p.game.finished);
+  const claim = couple.proposals.find((p) => p.status === 'game' && p.claim?.by === partner);
+
   // The one thing to do now. Everything else stays a single line under "More for you".
   const day = localDay();
   const answers = couple.dailyQ?.[day] || {};
@@ -122,6 +125,8 @@ export default function Home() {
 
       {couple.demo ? null : <PushCard home partnerName={nameOf(couple, partner)} />}
       {liveInvite ? <NowCard emoji={getGameMeta(liveInvite.game.type).emoji} title={`${nameOf(couple, partner)} wants to play ${liveInvite.game.title}`} text={`Live, on both phones · ${timeAgo(liveInvite.createdAt)}`} button="Join" onClick={() => go('games', liveInvite.id)} /> : null}
+      {caseInvite ? <NowCard emoji={getGameMeta(caseInvite.game.type).emoji} title={`${nameOf(couple, partner)} plays ${caseInvite.game.title} to escape`} text={`Live, for "${caseInvite.crimeName}"`} button="Play" onClick={() => go('games', caseInvite.id)} /> : null}
+      {claim ? <NowCard emoji="🤔" title={`Did ${nameOf(couple, partner)} win ${getGameMeta(claim.claim.type).title}?`} text={`On one phone, for "${claim.crimeName}"`} button="Answer" onClick={() => go('proposals')} /> : null}
       <h2 className="section-title">Do this today</h2>
       {main === 'case' ? (
         <div className={`glass glass-ink tile-wide proposal-hero pop-in ${shakeId === proposal.id ? 'anim-shake' : ''}`} style={{ animationDelay: '.08s' }}>
@@ -185,10 +190,7 @@ export default function Home() {
       <Sheet open={composeOpen} onClose={() => setComposeOpen(false)} title={`File a case on ${nameOf(couple, partner)}`}>
         <ComposeProposal onDone={() => setComposeOpen(false)} />
       </Sheet>
-      <Sheet open={Boolean(fightFor)} onClose={() => setFightFor(null)} title="Pick a game">
-        <p className="row tight small muted">Pick a game <InfoTip title="Play to escape">Win and you can change or cancel the punishment. Lose and the case is accepted.</InfoTip></p>
-        <GameChooser forProposal onChoose={(type) => { run(() => actions.challengeProposal(fightFor.id, type), { ok: 'Game on! Waiting for their move' }); setFightFor(null); go('games'); }} />
-      </Sheet>
+      <CaseGameSheet proposal={fightFor} open={Boolean(fightFor)} onClose={() => setFightFor(null)} />
       <Sheet open={writeOpen} onClose={() => setWriteOpen(false)} title={`Love note for ${nameOf(couple, partner)}`}>
         <p className="muted small">They see a beating heart on Home until they open it.</p>
         <textarea rows={4} value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} placeholder="maamOo happens when…" aria-label="Love note" />

@@ -3,28 +3,33 @@ import { auth } from './firebase.js';
 
 const PLAY_URL = import.meta.env.VITE_PLAY_URL || 'wss://maamoo-play.maamoo.workers.dev';
 
-// handlers: { room(on), message(data), state('joining' | 'open' | 'lost' | 'moved') }
-export function openLink(coupleId, gameId, handlers) {
+// A couple's game.
+export const openLink = (coupleId, gameId, handlers) => connectTo(`c=${encodeURIComponent(coupleId)}&g=${encodeURIComponent(gameId)}`, async () => ({ token: await auth.currentUser.getIdToken() }), handlers);
+// An open room: the host has a login, a guest only the code. key: the same guest coming back.
+export const openRoomLink = (code, host, key, handlers) => connectTo(`c=open&g=${code}`, async () => (host ? { host: true, token: await auth.currentUser.getIdToken() } : { key }), handlers);
+
+// handlers: { room(on), message(data), state('joining' | 'open' | 'lost' | 'moved' | 'nobody' | 'full') }
+function connectTo(query, hello, handlers) {
   let ws = null;
   let closed = false;
   let tries = 0;
   let timer = 0;
 
   async function connect() {
-    handlers.state(tries ? 'lost' : 'joining');
-    const retry = () => {
+    if (!tries) handlers.state('joining');
+    const retry = (why = 'lost') => {
       if (closed) return;
-      handlers.state('lost');
+      handlers.state(why);
       tries += 1;
       window.clearTimeout(timer);
       timer = window.setTimeout(connect, Math.min(8000, 500 * 2 ** tries));
     };
-    let token;
-    try { token = await auth.currentUser.getIdToken(); } catch { retry(); return; }
+    let first;
+    try { first = await hello(); } catch { retry(); return; }
     if (closed) return;
-    const mine = new WebSocket(`${PLAY_URL}/?c=${encodeURIComponent(coupleId)}&g=${encodeURIComponent(gameId)}`);
+    const mine = new WebSocket(`${PLAY_URL}/?${query}`);
     ws = mine;
-    mine.onopen = () => mine.send(JSON.stringify({ token }));
+    mine.onopen = () => mine.send(JSON.stringify(first));
     mine.onmessage = (e) => {
       let data;
       try { data = JSON.parse(e.data); } catch { return; }
@@ -33,6 +38,8 @@ export function openLink(coupleId, gameId, handlers) {
     mine.onclose = (e) => {
       if (closed || ws !== mine) return;
       if (e.code === 4002) { handlers.state('moved'); return; }
+      if (e.code === 4003) { handlers.state('full'); return; }
+      if (e.code === 4004) { tries = Math.min(tries, 2); retry('nobody'); return; } // the host is away: look again every few seconds
       retry();
     };
   }

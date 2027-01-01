@@ -1,6 +1,5 @@
 // Cartoon scenes for the games played on two phones.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { LUDO_FINISH } from '../lib/games.js';
 import { colorOf, inCheck, legalFrom, PIECE_NAMES, PIECE_PATHS } from '../lib/chess.js';
 import { penaltyKicks, SPOTS, TABLES } from '../lib/farGames.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
@@ -38,33 +37,17 @@ export function Fighter({ color, name, mood, say, active = false, mine = false }
 }
 
 // ---------- small things people throw on the table ----------
-const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
-const Die = ({ value, className = '' }) => <span className={`die ${className}`} role="img" aria-label={`Dice ${value}`}>{Array.from({ length: 9 }, (_, i) => <i key={i} className={PIPS[value]?.includes(i) ? 'on' : ''} />)}</span>;
-const RANK = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
-const PlayingCard = ({ value, suit = '♥' }) => <span className={`pcard ${suit === '♥' ? 'red' : ''}`}><b>{RANK[value] || value}</b><i>{suit}</i></span>;
 const HANDS = { rock: '✊', paper: '✋', scissors: '✌️' };
 const PAIRS = { heart: '💗', ring: '💍', coffee: '☕', star: '⭐' };
-const Coin = ({ side, flip = false }) => <span className={`tcoin ${flip ? 'flip-in' : ''}`}>{side === 'heads' ? '😀' : '🌙'}</span>;
 
 // What a finished move looks like.
 function Thing({ game, slot, index }) {
-  const value = game.revealed?.[slot];
   const move = game.moves?.[slot];
-  if (game.type === 'dice') return <Die value={value} className="roll-in" />;
-  if (game.type === 'cards') return <PlayingCard value={value} suit={index ? '♠' : '♥'} />;
-  if (game.type === 'coin') return <Coin side={value === 2 ? move : move === 'heads' ? 'tails' : 'heads'} flip />;
   if (game.type === 'rps') return <span className={`hand ${index ? 'hand-down' : ''}`}>{HANDS[move]}</span>;
-  if (game.type === 'memory') return <span className="pcard"><i className="big-i">{PAIRS[move]}</i></span>;
-  if (game.type === 'loveguess') return <span className="love">{move}%</span>;
-  if (game.type === 'number') return <span className="ball">{move}</span>;
-  if (game.type === 'scramble') return <span className="word">{move}</span>;
-  return <span className="hand">⚡</span>;
+  return <span className="pcard"><i className="big-i">{PAIRS[move]}</i></span>;
 }
 
-const ASK = {
-  rps: 'Pick your hand', dice: 'Tap the dice to roll', cards: 'Tap the deck to draw a card', number: 'Which ball is the secret one?',
-  coin: 'Call it: heads or tails?', quicktap: 'Tap first to win!', loveguess: 'How full is the love meter?', scramble: 'Which word is hidden?', memory: 'Which pair is hidden?'
-};
+const ASK = { rps: 'Pick your hand', memory: 'Which pair is hidden?' };
 
 // Games where each person makes one hidden move.
 function Duel({ game, me, rival, players, myTurn, onMove }) {
@@ -76,8 +59,7 @@ function Duel({ game, me, rival, players, myTurn, onMove }) {
     Promise.resolve(onMove(move)).then((ok) => { if (ok === false) setSent(null); });
   };
   if (game.finished) {
-    const secret = game.targetNumber ? (game.type === 'loveguess' ? <span className="love">{game.targetNumber}%</span> : <span className="ball">{game.targetNumber}</span>)
-      : game.targetWord ? <span className="word">{game.targetWord}</span> : game.targetPair ? <span className="pcard"><i className="big-i">{PAIRS[game.targetPair]}</i></span> : null;
+    const secret = game.targetPair ? <span className="pcard"><i className="big-i">{PAIRS[game.targetPair]}</i></span> : null;
     const row = (slot) => <div className={`throw ${slot === me ? 'mine' : ''} ${game.winner === slot ? 'won' : ''}`}>{game.moves?.[slot] ? <Thing game={game} slot={slot} index={players.indexOf(slot)} /> : <span className="late">Too late!</span>}</div>;
     return <div className="table-duel">{row(rival)}{secret ? <div className="secret"><small>Secret</small>{secret}</div> : <span className="clash">VS</span>}{row(me)}</div>;
   }
@@ -86,16 +68,9 @@ function Duel({ game, me, rival, players, myTurn, onMove }) {
   const button = (move, child, label) => <button key={move} type="button" className={`pick ${sent === move ? 'sent' : ''}`} disabled={Boolean(sent)} aria-label={label} onClick={() => pick(move)}>{child}</button>;
   const options = {
     rps: () => Object.entries(HANDS).map(([k, v]) => button(k, <span className="hand">{v}</span>, k === 'rock' ? 'Stone' : k)),
-    dice: () => button('roll', <Die value={5} className="wobble" />, 'Roll the dice'),
-    cards: () => button('draw', <span className="deck"><span className="pback">🌙</span></span>, 'Draw a card'),
-    number: () => ['1', '2', '3', '4', '5'].map((n) => button(n, <span className="ball">{n}</span>, `Number ${n}`)),
-    coin: () => ['heads', 'tails'].map((s) => button(s, <><Coin side={s} /><b>{s === 'heads' ? 'Heads' : 'Tails'}</b></>, s)),
-    quicktap: () => button('tap', <span className="bigred">TAP!</span>, 'Tap'),
-    loveguess: () => ['25', '50', '75', '100'].map((n) => button(n, <span className="meter"><i style={{ height: `${n}%` }} /><b>{n}%</b></span>, `${n} percent`)),
-    scramble: () => ['cringe', 'cuddle', 'forever', 'silly'].map((w) => button(w, <span className="word">{w}</span>, w)),
     memory: () => Object.entries(PAIRS).map(([k, v]) => button(k, <span className="pcard"><i className="big-i">{v}</i></span>, k))
   };
-  return <div className="table-duel">{game.type === 'quicktap' ? null : theirs}<p className="ask">{ASK[game.type]}</p><div className={`picks picks-${game.type}`}>{options[game.type]?.()}</div></div>;
+  return <div className="table-duel">{theirs}<p className="ask">{ASK[game.type]}</p><div className={`picks picks-${game.type}`}>{options[game.type]?.()}</div></div>;
 }
 
 function TicTacToe({ game, myTurn, onMove }) {
@@ -106,35 +81,6 @@ function TicTacToe({ game, myTurn, onMove }) {
           {cell ? <span className="ttt-mark"><Head color={cell === 'X' ? 'hot' : 'sky'} size={74} /></span> : null}
         </button>
       ))}
-    </div>
-  );
-}
-
-// The road goes left to right, then right to left, from the bottom up.
-const COLS = 5;
-const ROWS = LUDO_FINISH / COLS;
-const spot = (step) => {
-  const i = Math.max(step, 1) - 1;
-  const row = Math.floor(i / COLS);
-  return { left: (row % 2 ? COLS - 1 - (i % COLS) : i % COLS) * (100 / COLS), top: (ROWS - 1 - row) * (100 / ROWS) };
-};
-function Ludo({ game, players, myTurn, onMove }) {
-  const [busy, setBusy] = useState(false);
-  const last = game.lastRoll || {};
-  return (
-    <div className="stack">
-      <div className="road">
-        {Array.from({ length: LUDO_FINISH }, (_, i) => i + 1).map((n) => <span key={n} className={`stone ${n === LUDO_FINISH ? 'end' : n % 2 ? 'odd' : ''}`} style={{ left: `${spot(n).left}%`, top: `${spot(n).top}%` }}>{n === LUDO_FINISH ? '🏁' : n}</span>)}
-        {players.map((slot, i) => {
-          const at = game.positions?.[slot] || 0;
-          const p = spot(at);
-          return <span key={slot} className={`runner runner-${i} ${at ? '' : 'home'}`} style={{ left: `${p.left}%`, top: `${p.top}%` }}><Head color={i ? 'sky' : 'hot'} size={40} /></span>;
-        })}
-      </div>
-      <div className="row between rolls">
-        {players.map((slot) => <span key={`${slot}${game.positions?.[slot]}`}>{last[slot] ? <Die value={last[slot]} className="small-die roll-in" /> : <small>At start</small>}</span>)}
-      </div>
-      {myTurn ? <button type="button" className="toon-btn toon-go" disabled={busy} onClick={() => { buzz(); setBusy(true); Promise.resolve(onMove('roll')).finally(() => setBusy(false)); }}>🎲 Roll the dice</button> : null}
     </div>
   );
 }
@@ -193,7 +139,7 @@ function ChessBoard({ game, me, myTurn, onMove }) {
   );
 }
 
-const BOARDS = { tictactoe: TicTacToe, ludo: Ludo, pallanguzhi: Shells, chess: ChessBoard };
+const BOARDS = { tictactoe: TicTacToe, pallanguzhi: Shells, chess: ChessBoard };
 export function Scene(props) {
   const Board = BOARDS[props.game.type] || Duel;
   return <Board {...props} />;

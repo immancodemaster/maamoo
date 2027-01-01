@@ -25,7 +25,8 @@ export function watchAuth(callback) {
 }
 
 export function watchUserDoc(uid, callback) {
-  return onSnapshot(doc(db, 'users', uid), (snap) => callback(snap.exists() ? snap.data() : null), () => callback(null));
+  // Without internet an unread document looks like a missing one: wait for the server before saying there is none.
+  return onSnapshot(doc(db, 'users', uid), { includeMetadataChanges: true }, (snap) => { if (snap.exists() || !snap.metadata.fromCache) callback(snap.exists() ? snap.data() : null); }, () => callback(null));
 }
 
 export async function signUp(email, password) {

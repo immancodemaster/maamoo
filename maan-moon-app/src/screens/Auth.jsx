@@ -187,15 +187,23 @@ export function RelationPicker({ value, onChange, name = 'them' }) {
 
 // Solo try mode entry: lets someone explore with maamOo Bot before their person joins.
 function TryDemoCard({ delay = 0.2, guest = false }) {
-  const { startDemo } = useMaamoo();
+  const { startDemo, openGames } = useMaamoo();
   if (!startDemo) return null;
   return (
+    <>
     <Glass className="pair-card demo-card" delay={delay}>
-      <div className="pair-icon mint"><Gamepad2 size={22} /></div>
+      <div className="pair-icon lilac"><Gamepad2 size={22} /></div>
+      <h2>Game Zone 🎲</h2>
+      <p className="muted">Play 100+ games with anyone: on this phone, or on two phones with a code.</p>
+      <Button variant="ghost" onClick={openGames}>Play games</Button>
+    </Glass>
+    <Glass className="pair-card demo-card" delay={delay}>
+      <div className="pair-icon mint"><Sparkles size={22} /></div>
       <h2>{guest ? 'Try without login 🎮' : 'Try it solo 🎮'}</h2>
       <p className="row tight muted">Play with maamOo Bot till your person joins. <InfoTip title="Demo room">In the demo, maamOo Bot is your partner. File cases, play games and send pick-up lines. When your person joins, your real room opens.</InfoTip></p>
       <Button variant="ghost" onClick={startDemo}>Try demo</Button>
     </Glass>
+    </>
   );
 }
 

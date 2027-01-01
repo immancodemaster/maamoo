@@ -126,51 +126,21 @@
 .throw .hand { animation: fist .9s ease-in-out both; }
 .throw .hand-down { background: #dbe7ff; }
 @keyframes fist { 0%, 30%, 60%, 90% { transform: none; } 15%, 45%, 75% { transform: translateY(-20px) rotate(-10deg); } }
-.die { display: grid; grid-template-columns: repeat(3, 1fr); place-items: center; width: 92px; height: 92px; padding: 11px; border: 4px solid var(--line); border-radius: 22px; background: #fff; box-shadow: 0 6px 0 var(--line); }
-.die i { width: 16px; height: 16px; border-radius: 50%; }
-.die i.on { background: var(--hot); border: 2.5px solid var(--line); }
-.small-die { width: 50px; height: 50px; padding: 5px; border-width: 3px; border-radius: 13px; box-shadow: 0 3px 0 var(--line); }
-.small-die i { width: 10px; height: 10px; }
-.small-die i.on { border-width: 1.5px; }
-.wobble { animation: shake 1s ease-in-out infinite; }
-.roll-in { animation: roll-in 1s cubic-bezier(.2, .9, .4, 1) both; }
-@keyframes roll-in { from { transform: translateX(-130px) rotate(-720deg); } 70% { transform: translateX(6px) rotate(12deg); } }
 .pcard, .pback { width: 76px; height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 4px solid var(--line); border-radius: 15px; background: #fff; box-shadow: 0 5px 0 var(--line); font-family: 'Lilita One', sans-serif; color: var(--line); }
 .pcard.red { color: #e0245e; }
 .pcard b { font-weight: 400; font-size: 38px; line-height: 1; }
 .pcard i { font-style: normal; font-size: 30px; line-height: 1; }
 .pcard .big-i { font-size: 42px; }
-.throw .pcard, .throw .word, .throw .love, .throw .ball { animation: card-flip .7s ease-out .3s both; }
+.throw .pcard, .throw .ball { animation: card-flip .7s ease-out .3s both; }
 @keyframes card-flip { from { transform: rotateY(180deg); filter: brightness(0) opacity(.3); } }
 .pback { background: repeating-linear-gradient(45deg, #ff4f87 0 9px, #ff7ba6 9px 18px); color: #fff; font-size: 40px; -webkit-text-stroke: 5px var(--line); paint-order: stroke fill; }
 .pback.wait { background: repeating-linear-gradient(45deg, #b7aee0 0 9px, #c9c1ec 9px 18px); animation: bob 1.4s ease-in-out infinite; }
-.deck { border-radius: 15px; box-shadow: 5px 5px 0 -1px #fff, 5px 5px 0 3px var(--line), 10px 10px 0 -1px #fff, 10px 10px 0 3px var(--line); }
 .ball { width: 58px; height: 58px; display: grid; place-items: center; border: 4px solid var(--line); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 14%, #ffd23f 15%); font-family: 'Lilita One', sans-serif; font-size: 26px; box-shadow: 0 4px 0 var(--line); }
-.tcoin { width: 104px; height: 104px; display: grid; place-items: center; border: 4px solid var(--line); border-radius: 50%; background: radial-gradient(#ffe68a 0 58%, #f5b921 59%); font-size: 50px; box-shadow: 0 6px 0 var(--line); }
-.flip-in { animation: coin-flip 1.2s ease-out both; }
-@keyframes coin-flip { from { transform: translateY(0) rotateX(0); } 50% { transform: translateY(-50px) rotateX(900deg); } to { transform: translateY(0) rotateX(1800deg); } }
-.bigred { width: 210px; height: 210px; display: grid; place-items: center; border: 6px solid var(--line); border-radius: 50%; background: radial-gradient(circle at 40% 30%, #ff8a80, #ff3b4e 60%); color: #fff; font-family: 'Lilita One', sans-serif; font-size: 54px; -webkit-text-stroke: 9px var(--line); paint-order: stroke fill; box-shadow: 0 16px 0 #a3152b, 0 16px 0 6px var(--line); animation: beat-big .6s ease-in-out infinite; }
 @keyframes beat-big { 50% { transform: scale(1.05); } }
-.meter { position: relative; width: 62px; height: 130px; border: 4px solid var(--line); border-radius: 31px; background: #fff; overflow: hidden; display: grid; place-items: center; }
-.meter i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(#ff8fb5, #ff4f87); }
-.meter b, .love { position: relative; color: #fff; font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 18px; -webkit-text-stroke: 5px var(--line); paint-order: stroke fill; }
-.love { width: 108px; height: 92px; display: grid; place-items: center; font-size: 25px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 21'%3E%3Cpath d='M12 20S1.500 13.500 1.500 7.200A5.400 5.400 0 0 1 12 4.500a5.400 5.400 0 0 1 10.500 2.700C22.500 13.500 12 20 12 20z' fill='%23ff4f87' stroke='%23251b3b' stroke-width='1.200'/%3E%3C/svg%3E") center / contain no-repeat; }
-.word { padding: 12px 18px; border: 4px solid var(--line); border-radius: 16px; background: #fff; font-family: 'Lilita One', sans-serif; font-size: 22px; box-shadow: 0 5px 0 var(--line); }
 
 .far-ttt { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: min(100%, 360px); margin: 0 auto; }
 .far-ttt button { aspect-ratio: 1; padding: 0; border: 4px solid var(--line); border-radius: 22px; background: #fff8e3; box-shadow: 0 5px 0 var(--line); display: grid; place-items: center; }
 .ttt-mark { display: grid; animation: splash-pop .35s cubic-bezier(.3, 1.8, .5, 1); }
-
-.road { position: relative; width: min(100%, 380px); margin: 0 auto; aspect-ratio: 5 / 4; }
-.stone { position: absolute; width: 20%; height: 25%; display: grid; place-items: center; border: 3px solid var(--line); border-radius: 16px; background: #fff8e3; font-family: 'Lilita One', sans-serif; font-size: 20px; color: rgba(37, 27, 59, .6); }
-.stone.odd { background: #ffe07a; }
-.stone.end { background: #4fd68f; font-size: 30px; }
-.runner { position: absolute; width: 20%; height: 25%; transition: left .9s cubic-bezier(.5, 1.5, .6, 1), top .9s ease-in-out; }
-.runner svg { position: absolute; }
-.runner-0 svg { left: 2px; bottom: 2px; }
-.runner-1 svg { right: 2px; top: 2px; }
-.runner.home svg { opacity: .55; }
-.rolls { min-height: 54px; color: #fff; }
 
 .far-sozhi { display: flex; flex-direction: column; gap: 10px; color: #fff; font-family: 'Lilita One', 'Manrope Variable', sans-serif; font-size: 18px; }
 .far-sozhi b { font-weight: 400; }
@@ -223,3 +193,22 @@
 .finder-kinds button[aria-pressed='true'] { background: #ffd23f; }
 .zone-grid .zone-tile { content-visibility: auto; contain-intrinsic-size: 170px 150px; }
 .live-stage .stage-bar { position: relative; z-index: 6; }
+
+/* ---------- who to play with, and the open room ---------- */
+.zone-who { display: flex; align-items: center; gap: 8px; color: #fff; font-family: 'Lilita One', 'Manrope Variable', sans-serif; font-size: 16px; }
+.zone-who span { flex: none; }
+.zone-who button { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: 3px solid var(--line); border-radius: 14px; background: #cfc2ff; color: var(--line); font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zone-who button[aria-pressed='true'] { background: #fff; box-shadow: 0 3px 0 var(--line); }
+.zone-names { display: flex; gap: 10px; }
+.zone-names label { flex: 1; min-width: 0; display: grid; gap: 4px; color: #fff; font-size: 13.5px; font-weight: 800; }
+.zone-names input, .room-code { width: 100%; height: 46px; padding: 0 12px; border: 3px solid var(--line); border-radius: 14px; background: #fff; color: var(--line); font: inherit; font-size: 16px; font-weight: 700; box-shadow: none; }
+.room-card { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 18px 16px 20px; border: 4px solid var(--line); border-radius: 26px; background: #fff8e3; box-shadow: 0 6px 0 var(--line); text-align: center; }
+.room-card > svg { align-self: center; }
+.room-card p { font-weight: 700; line-height: 1.45; }
+.room-small { font-size: 14px; }
+.room-code { height: 58px; text-align: center; font-family: 'Lilita One', monospace; font-size: 28px; font-weight: 400; letter-spacing: 5px; }
+.room-code::placeholder { color: #b9b1cc; }
+.room-big { font-family: 'Lilita One', monospace; font-weight: 400; font-size: 46px; line-height: 1; letter-spacing: 6px; user-select: text; -webkit-user-select: text; }
+.room-on { color: #177d5c; }
+.toon-sun { background: var(--sun); }
+.toon-btn:disabled { opacity: .5; box-shadow: 0 5px 0 var(--line); transform: none; }

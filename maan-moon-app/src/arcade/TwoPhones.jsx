@@ -24,7 +24,7 @@ export default function TwoPhones({ openId, setOpenId }) {
   const [since, setSince] = useState(null); // newest game id before my invite, until the new one shows up
   const names = [nameOf(couple, me), nameOf(couple, partner)];
   const all = [
-    ...couple.proposals.filter((p) => p.game).map((p) => ({ id: p.id, forCase: p.crimeName, game: p.game, players: [p.proposedBy, p.proposedFor], at: p.createdAt })),
+    ...couple.proposals.filter((p) => p.game && isKnownGame(p.game.type) && !p.game.here && !p.claim).map((p) => ({ id: p.id, forCase: p.crimeName, game: p.game, players: [p.proposedBy, p.proposedFor], at: p.createdAt })),
     ...couple.gameSessions.filter((s) => s.game && isKnownGame(s.game.type)).map((s) => ({ id: s.id, game: s.game, players: s.players, at: s.createdAt }))
   ];
   // Of several open live invites to the same game only the newest is shown.
@@ -52,7 +52,9 @@ export default function TwoPhones({ openId, setOpenId }) {
       <LiveStage
         key={item.id} engine={engineOf(item.game.type)} coupleId={couple.id} gameId={item.id}
         side={item.players.indexOf(me)} slotSide={me === 'partnerA' ? 0 : 1} names={item.players.map((p) => nameOf(couple, p))}
-        onOver={(end) => run(() => actions.playCasualMove(item.id, JSON.stringify(end)))} onExit={() => setOpenId(null)}
+        invited={item.game.startedBy === me} forCase={item.forCase}
+        onBegin={item.forCase && !item.game.begun ? () => actions.playProposalMove(item.id, 'begin').catch(() => {}) : null}
+        onOver={(end) => run(() => (item.forCase ? actions.playProposalMove : actions.playCasualMove)(item.id, JSON.stringify(end)))} onExit={() => setOpenId(null)}
       />
     );
   }
@@ -168,7 +170,7 @@ function FarStage({ item, onMove, onReplay, onExit, againLabel }) {
       {item.forCase ? <p className="zone-note center">For the case "{item.forCase}"</p> : null}
       <Fighter color={color(partner)} {...person(partner)} />
       <div className="far-scene">
-        {isLiveGame(game.type) ? <p className="live-score">{game.score?.[players.indexOf(me)]} : {game.score?.[players.indexOf(partner)]}</p>
+        {isLiveGame(game.type) ? <p className="live-score">{!game.score || game.score[0] === game.score[1] ? '🏁' : `${game.score[players.indexOf(me)]} : ${game.score[players.indexOf(partner)]}`}</p>
           : game.type === 'penalty' ? <PenaltyScene key={game.finished ? 'show' : 'pick'} {...props} onSettled={() => setSettled(true)} />
           : TABLES[game.type] ? <TableScene {...props} names={players.map((p) => nameOf(couple, p))} onSettled={() => setSettled(true)} />
             : <Scene {...props} />}

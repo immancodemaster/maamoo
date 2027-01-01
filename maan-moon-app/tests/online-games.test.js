@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { liveType } from '../src/arcade/list.js';
 import { ARCADE, engineOf } from '../src/arcade/index.js';
 import { DT, H, W } from '../src/arcade/core.js';
 import { Guest, Host } from '../src/arcade/netplay.js';
-import { applyGameMove, canPlayGame, createGame, gameCatalog, inviteExpired, isLiveGame, PROPOSAL_GAMES } from '../src/lib/games.js';
+import { applyGameMove, canPlayGame, createGame, gameCatalog, inviteExpired } from '../src/lib/games.js';
+import { cleanPlayCode, isPlayCode, newPlayCode, playCodeIn, playText } from '../src/lib/invite.js';
+import { PlayRoom } from '../src/lib/playRoom.js';
 import { botShot, penaltyKicks, randomPenalty } from '../src/lib/farGames.js';
 
 const A = 'partnerA';
@@ -46,7 +49,7 @@ describe('penalty kicks on two phones', () => {
 });
 
 describe('live games', () => {
-  it('only the first player reports the result; old invites end; never used to fight a case', () => {
+  it('only the first player reports the result; old invites end', () => {
     const g = createGame('pingpong', B);
     expect([canPlayGame(g, B), canPlayGame(g, A)]).toEqual([false, true]);
     expect(applyGameMove(g, A, '{"s":[0,5],"w":1}', players)).toBe(g);
@@ -55,7 +58,6 @@ describe('live games', () => {
     expect(applyGameMove(g, B, '{"s":[3,5],"w":1}', players)).toMatchObject({ winner: A, finished: true, score: [3, 5] });
     const old = { ...g, startedAt: Date.now() - 25 * 3600000 };
     expect([inviteExpired(old), canPlayGame(old, A)]).toEqual([true, false]);
-    expect(PROPOSAL_GAMES.some(isLiveGame)).toBe(false);
     gameCatalog.filter((c) => c.mode === 'live').forEach((c) => expect(engineOf(c.type)?.mode).toBe('live'));
   });
 
@@ -90,10 +92,10 @@ describe('live games', () => {
     net.input(net.held1 ? 'd' : 'u', p);
     if (net.held1) net.input('m', { ...p, x: p.x + 40 });
   };
-  it.each(gameCatalog.filter((c) => c.mode === 'live').map((c) => c.type))('%s: both phones show the same, with a 90 ms delay', (type) => {
+  it.each(ARCADE.map((g) => liveType(g.id)))('%s: both phones show the same, with a 90 ms delay', (type) => {
     const engine = engineOf(type);
     const { host, guest, sizes, time } = match(engine, 0.09, (h, g) => { poke(h, 0, engine); poke(g, 1, engine); });
-    if (!engine.shared) expect(host.phase).toBe('over'); // random taps can take very long in a board game
+    if (!engine.shared && type !== 'chess') expect(host.phase).toBe('over'); // random taps can take very long in a board game
     if (host.phase === 'over') { expect(guest.view.score).toEqual(host.view.score); expect(guest.view.winner).toBe(host.view.winner); }
     expect(host.s.seed === undefined || host.ack > 0).toBe(true); // the far player's fingers arrive
     expect(Math.max(...sizes)).toBeLessThan(7000);
@@ -169,4 +171,56 @@ describe('live games', () => {
     expect(share).toBeGreaterThan(0.3);
     expect(share).toBeLessThan(0.7);
   }, 30000);
+});
+
+describe('a room with a code', () => {
+  // Two rooms joined by a line that can be cut.
+  const pair = () => {
+    const ends = [];
+    const line = (me) => (h) => { ends[me] = h; h.state('joining'); return { send: (m) => { if (line.up) ends[1 - me]?.message(JSON.parse(JSON.stringify(m))); }, close: () => {} }; };
+    line.up = false;
+    const host = new PlayRoom({ host: true, name: 'Kutty', open: line(0), changed: () => {} });
+    const guest = new PlayRoom({ host: false, name: 'Ravi', open: line(1), changed: () => {} });
+    const join = () => { line.up = true; ends.forEach((h) => h.state('open')); ends.forEach((h) => h.room([true, true])); };
+    const cut = () => { line.up = false; ends[1].state('lost'); ends[0].room([true, false]); };
+    return { host, guest, join, cut };
+  };
+  const seat = (room) => { const got = { here: null, mail: [] }; const link = room.connect({ state: () => {}, room: (on) => { got.here = on[0] && on[1]; }, message: (m) => got.mail.push(m) }); return Object.assign(got, { link }); };
+
+  it('the guest follows the host from game to game, and late messages stay out of the next game', () => {
+    const { host, guest, join, cut } = pair();
+    join();
+    expect([host.both, host.rival, guest.rival]).toEqual([true, 'Ravi', 'Kutty']);
+    host.pick('chess');
+    expect(guest.game).toMatchObject({ id: 'chess', n: 1 });
+    const a = seat(host);
+    expect(a.here).toBe(false);
+    const b = seat(guest);
+    expect([a.here, b.here]).toEqual([true, true]);
+    a.link.send({ t: 's', v: 1 });
+    expect(b.mail.at(-1)).toMatchObject({ t: 's', v: 1 });
+    cut();
+    expect(a.here).toBe(false);
+    join();
+    expect([a.here, b.here, guest.game.n]).toEqual([true, true, 1]);
+    a.link.close();
+    expect(b.here).toBe(false);
+    host.pick('rps');
+    b.link.close();
+    const c = seat(guest);
+    a.link.send({ t: 's', v: 2 });
+    expect(c.mail).toEqual([]);
+    seat(host);
+    expect(c.here).toBe(true);
+    host.pick(null);
+    expect(guest.game).toBe(null);
+    guest.leave();
+    expect(host.closed).toBe(true);
+  });
+  it('codes: easy letters, found again in a link', () => {
+    const code = newPlayCode();
+    expect(isPlayCode(code)).toBe(true);
+    expect(playCodeIn(playText(code))).toBe(code);
+    expect([cleanPlayCode(' abc-23 4x'), isPlayCode('ABC10O'), playCodeIn('see #play=abc')]).toEqual(['ABC234', false, '']);
+  });
 });
