@@ -29,6 +29,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Push notifications | 🧪 Code merged (Android app only); needs the Cloud Function deployed from Imman's PC |
 | Safety: block, report, both-say-yes bond card, 7-day hold after Unpair, last seen off, app lock | ✅ On `feat/safety`, tested on emulators |
 | Namma neram, Namma veedu, Maasa recap, Pallanguzhi, Gang room, try before login | ✅ On `feat/safety`, tested on emulators |
+| Game Zone: cartoon Games tab, 12 games for two people on one phone, chess on two phones | 🧪 On `feat/two-player-games`, tested in a browser, not live, untested on a real phone. No rules change |
 | Google login | ✅ On in Firebase 2026-12-31 (web popup, Android account picker); a Play Store build needs the Play signing key's SHA-1 added too |
 
 ## Feature check (2026-12-09)
@@ -108,6 +109,13 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2027-01-01 — Game Zone (branch `feat/two-player-games`, from `rebuild` a898222)
+- The Games tab is now a full-screen cartoon world (`src/arcade/GameZone.jsx`, `zone.css`), without the bottom menu. Exit or the phone's back button leaves it.
+- "One phone": Ping Pong, Air Hockey, Pool, Penalty Kicks, Sumo, Spinner War, Snakes, Car Race, Sword Fight, Mini Golf, Chess, Tic Tac Toe. All code and art are our own. Each game is one file in `src/arcade/games/` (pure logic + canvas drawing on a 360 x 640 field).
+- Wins on one phone are counted only on that phone. They give no XP or escape passes, because nobody can check who really played.
+- "Two phones": the old games, plus Chess (`src/lib/chess.js`). Chess can't be used to fight a case.
+- New font in the Game Zone: Lilita One (`@fontsource/lilita-one`, OFL).
 
 ### 2026-12-31 — simple English text (branch `feat/simple-english`)
 - App text rule: simple English everywhere. Kept on purpose: Naatamai, Thandanai, Pallanguzhi, NPPT, a few stickers and game words, and the Tanglish/Tamil pick-up styles people choose.

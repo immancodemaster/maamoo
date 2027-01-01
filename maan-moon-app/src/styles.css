@@ -603,3 +603,17 @@ a.btn { text-decoration: none; }
 .step-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .step-grid figure { margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .step-grid video { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 16px; background: #000; }
+
+/* Chess on two phones */
+.chess { display: grid; grid-template-columns: repeat(8, 1fr); border: 4px solid #251b3b; border-radius: 12px; overflow: hidden; }
+.chess button { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; background: #fff6dc; display: grid; place-items: center; }
+.chess button.dark { background: #a98bea; }
+.chess button.lit { background: #ffd66b; }
+.chess button.check { background: #ff8078; }
+.chess button:disabled { cursor: default; }
+.chess svg { width: 92%; height: 92%; }
+.chess path { stroke: #251b3b; stroke-width: 2.6; paint-order: stroke; stroke-linejoin: round; }
+.chess .mine path { fill: #ff4f87; }
+.chess .theirs path { fill: #4f86ff; }
+.chess .goal::after { content: ''; position: absolute; inset: 34%; border-radius: 50%; background: rgba(37, 27, 59, .5); }
+.chess .goal:has(svg)::after { inset: 4%; background: none; border: 4px solid rgba(37, 27, 59, .55); }

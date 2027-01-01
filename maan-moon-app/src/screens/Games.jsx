@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
 import { canPlayGame, displayGameValue, gameCatalog, getGameMeta, LUDO_FINISH, PROPOSAL_GAMES, TURN_GAMES } from '../lib/games.js';
+import { colorOf, inCheck, legalFrom, PIECE_NAMES, PIECE_PATHS } from '../lib/chess.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
-import { Button, EmptyState, Glass, PageHeader, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
+import { Button, EmptyState, Glass, Pill, Segmented, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 
+// Games for two phones: each person plays on their own. Shown inside the Game Zone (arcade/GameZone.jsx).
 export default function Games() {
   const { couple, me, partner, actions } = useMaamoo();
   const run = useRunner();
@@ -20,8 +22,7 @@ export default function Games() {
   const move = (item) => (mv) => run(() => (item.kind === 'proposal' ? actions.playProposalMove(item.id, mv) : actions.playCasualMove(item.id, mv)));
 
   return (
-    <div className="screen">
-      <PageHeader title="Games" subtitle="Settle it like adults. With dice." />
+    <div className="stack">
       <Glass className="scoreboard" delay={0.05}>
         <div><span className="muted small">{nameOf(couple, me)}</span><strong className="big">{wins(me)}</strong></div>
         <span className="vs anim-beat">VS</span>
@@ -116,6 +117,8 @@ export function GamePlayer({ game, players, onMove, onReplay }) {
         <Ludo game={game} me={me} opponent={opponent} myTurn={myTurn} onMove={onMove} />
       ) : game.type === 'pallanguzhi' ? (
         <Sozhi game={game} side={players.indexOf(me)} opponent={opponent} myTurn={myTurn} onMove={onMove} />
+      ) : game.type === 'chess' ? (
+        <ChessBoard game={game} me={me} myTurn={myTurn} onMove={onMove} />
       ) : (
         <div className="duel">
           <div><span className="muted small">You</span><strong>{iPlayed ? displayGameValue(game, game.revealed?.[me]) : '…'}</strong></div>
@@ -151,6 +154,39 @@ function Sozhi({ game, side, opponent, myTurn, onMove }) {
       <div className="row between small"><span>{nameOf(couple, opponent)}: <b>{game.won[1 - side]}</b></span><InfoTip title="Pallanguzhi">Tap a pit on your side. Its shells drop one by one into the next pits. If the pit after your last shell is empty, you win the shells in the pit after that. When a pit gets exactly 4 shells, its owner wins them.</InfoTip></div>
       <div className="sozhi"><div>{theirs.map((i) => pit(i, false))}</div><div className="own">{mine.map((i) => pit(i, true))}</div></div>
       <p className="small">You: <b>{game.won[side]}</b></p>
+    </div>
+  );
+}
+
+function ChessBoard({ game, me, myTurn, onMove }) {
+  const [pick, setPick] = useState(null);
+  const [sure, setSure] = useState(false);
+  const mine = game.white === me ? 'w' : 'b';
+  const { chess } = game;
+  const targets = myTurn && pick !== null ? legalFrom(chess, pick) : [];
+  const check = inCheck(chess);
+  const tap = (sq) => {
+    if (targets.includes(sq)) { setPick(null); onMove(`${pick}-${sq}`); return; }
+    setPick(colorOf(chess.b[sq]) === mine && sq !== pick ? sq : null);
+  };
+  return (
+    <div className="stack">
+      <div className="chess" role="grid" aria-label="Chess board">
+        {Array.from({ length: 64 }, (_, i) => (mine === 'w' ? i : 63 - i)).map((sq) => {
+          const p = chess.b[sq];
+          const kind = p.toLowerCase();
+          const color = colorOf(p);
+          const spot = `${'abcdefgh'[sq % 8]}${8 - (sq >> 3)}`;
+          const cls = [(sq + (sq >> 3)) % 2 ? 'dark' : '', sq === pick || game.lastMove?.includes(sq) ? 'lit' : '', targets.includes(sq) ? 'goal' : '', check && kind === 'k' && color === chess.t ? 'check' : ''].join(' ');
+          return (
+            <button key={sq} type="button" className={cls} disabled={!myTurn} onClick={() => tap(sq)} aria-label={`${spot} ${color ? `${color === mine ? 'my' : 'their'} ${PIECE_NAMES[kind]}` : 'empty'}`}>
+              {color ? <svg viewBox="0 0 24 24" className={color === mine ? 'mine' : 'theirs'}><path d={PIECE_PATHS[kind]} /></svg> : null}
+            </button>
+          );
+        })}
+      </div>
+      {game.finished ? <p className="small center">{game.endedBy}</p> : check ? <p className="small center"><b>{myTurn ? 'Check! Save your king.' : 'Check!'}</b></p> : null}
+      {myTurn ? <button type="button" className="link" onClick={() => (sure ? onMove('giveup') : setSure(true))}>{sure ? 'Sure? Tap again to give up' : 'Give up'}</button> : null}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 // Pure two-player game logic. Players are partner slots: 'partnerA' | 'partnerB'.
 // A game object lives inside a proposal or a casual game session in the couple document.
 
+import { chessEnd, chessMove, START } from './chess.js';
 import { legalPits, newBoard, ownerOf, settle, sow } from './pallanguzhi.js';
 
 export const LUDO_FINISH = 20;
 // Games played in turns; the others are one move each.
-export const TURN_GAMES = ['tictactoe', 'ludo', 'pallanguzhi'];
+export const TURN_GAMES = ['tictactoe', 'ludo', 'pallanguzhi', 'chess'];
 
 export const gameCatalog = [
   { type: 'rps', title: 'Stone Paper Scissors', emoji: '✊', choices: ['rock', 'paper', 'scissors'], mode: 'choice', blurb: 'Classic. Rock beats scissors.' },
@@ -19,12 +20,13 @@ export const gameCatalog = [
   { type: 'scramble', title: 'Word Scramble Race', emoji: '🔤', choices: ['cringe', 'cuddle', 'forever', 'silly'], mode: 'choice', blurb: 'Pick the hidden word.' },
   { type: 'memory', title: 'Memory Pair Duel', emoji: '🧠', choices: ['heart', 'ring', 'coffee', 'star'], mode: 'choice', blurb: 'Find the secret pair.' },
   { type: 'ludo', title: 'Ludo Race', emoji: '🏁', choices: ['roll'], mode: 'ludo', blurb: 'Race to square 20. Take turns.' },
-  { type: 'pallanguzhi', title: 'Pallanguzhi', emoji: '🐚', choices: [], mode: 'pallanguzhi', blurb: 'The old shell game. Drop shells, win shells.' }
+  { type: 'pallanguzhi', title: 'Pallanguzhi', emoji: '🐚', choices: [], mode: 'pallanguzhi', blurb: 'The old shell game. Drop shells, win shells.' },
+  { type: 'chess', title: 'Chess', emoji: '♟️', choices: [], mode: 'chess', blurb: 'Take your time. Play a move whenever you are free.' }
 ];
 
 // Games allowed when fighting a proposal. Quick Tap is excluded: whoever starts it can tap first and always win.
-// Pallanguzhi is excluded because one round takes long.
-export const PROPOSAL_GAMES = gameCatalog.filter((g) => !['quicktap', 'pallanguzhi'].includes(g.type)).map((g) => g.type);
+// Pallanguzhi and Chess are excluded because one game takes long.
+export const PROPOSAL_GAMES = gameCatalog.filter((g) => !['quicktap', 'pallanguzhi', 'chess'].includes(g.type)).map((g) => g.type);
 
 export function getGameMeta(type) {
   return gameCatalog.find((item) => item.type === type) || gameCatalog[0];
@@ -50,7 +52,9 @@ export function createGame(gameType, startedBy) {
     targetPair: meta.type === 'memory' ? pick(meta.choices) : null,
     positions: meta.type === 'ludo' ? { partnerA: 0, partnerB: 0 } : null,
     lastRoll: meta.type === 'ludo' ? {} : null,
-    ...(meta.type === 'pallanguzhi' ? { ...newBoard(), lastPit: null } : {})
+    ...(meta.type === 'pallanguzhi' ? { ...newBoard(), lastPit: null } : {}),
+    // White is whoever starts.
+    ...(meta.type === 'chess' ? { chess: START, white: startedBy, lastMove: null, endedBy: null } : {})
   };
 }
 
@@ -67,6 +71,7 @@ export function applyGameMove(game, actor, move, players) {
   if (game.type === 'tictactoe') return applyBoardMove(game, actor, move, first, second);
   if (game.type === 'ludo') return applyLudoMove(game, actor, first, second);
   if (game.type === 'pallanguzhi') return applySozhi(game, actor, move, first, second);
+  if (game.type === 'chess') return applyChess(game, actor, move, first, second);
   if (game.moves?.[actor]) return game;
 
   const value = resolveMoveValue(game, move);
@@ -89,6 +94,19 @@ function applySozhi(game, actor, move, first, second) {
   const { pits, won, over } = settle(sow(game, pit), 1 - side);
   const winner = over && won[0] !== won[1] ? (won[0] > won[1] ? first : second) : null;
   return { ...game, pits, won, lastPit: pit, turn: side ? first : second, winner, finished: over, draw: over && !winner, finishedAt: over ? Date.now() : null };
+}
+
+// A move is 'from-to' (squares 0 to 63), or 'giveup' on your own turn.
+function applyChess(game, actor, move, first, second) {
+  if (game.turn !== actor) return game;
+  const rival = actor === first ? second : first;
+  const finish = (winner, why) => ({ winner, endedBy: why, finished: true, draw: !winner, finishedAt: Date.now() });
+  if (move === 'giveup') return { ...game, ...finish(rival, 'Gave up') };
+  const [from, to] = String(move).split('-').map(Number);
+  const chess = chessMove(game.chess, from, to);
+  if (!chess) return game;
+  const end = chessEnd(chess);
+  return { ...game, chess, lastMove: [from, to], turn: rival, ...(end ? finish(end.winner ? actor : null, end.why) : {}) };
 }
 
 function applyLudoMove(game, actor, first, second) {
@@ -147,7 +165,7 @@ function getWinner(game, a, b, first, second) {
   return a > b ? first : second;
 }
 
-function ticTacToeWinner(board) {
+export function ticTacToeWinner(board) {
   const lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
   const hit = lines.find(([x, y, z]) => board[x] && board[x] === board[y] && board[y] === board[z]);
   return hit ? board[hit[0]] : null;

@@ -6,6 +6,7 @@ import { isReady, openQuest } from './quest.js';
 import { deckState } from './dateDeck.js';
 import { packFor } from './questionPacks.js';
 import { canPlayGame, getGameMeta } from './games.js';
+import { allMoves } from './chess.js';
 import { legalPits } from './pallanguzhi.js';
 import { ritualDone } from './together.js';
 
@@ -85,6 +86,12 @@ function botMove(game) {
     return String(free[Math.floor(Math.random() * free.length)]);
   }
   if (game.type === 'pallanguzhi') { const pits = legalPits(game, 1); return String(pits[Math.floor(Math.random() * pits.length)]); }
+  if (game.type === 'chess') {
+    const moves = allMoves(game.chess);
+    const takes = moves.filter(([, to]) => game.chess.b[to] !== '.');
+    const list = takes.length ? takes : moves;
+    return list[Math.floor(Math.random() * list.length)].join('-');
+  }
   const choices = getGameMeta(game.type).choices;
   return choices[Math.floor(Math.random() * choices.length)] || 'roll';
 }

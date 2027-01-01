@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Gamepad2, Home as HomeIcon, LayoutGrid, Lock, MessageCircle, MessagesSquare, Send } from 'lucide-react';
 import { firebaseReady } from './lib/firebase.js';
 import { watchAuth, watchUserDoc } from './lib/account.js';
@@ -11,7 +11,6 @@ import { AuthScreen, PairScreen, ProfileSetup, WaitingForPartner } from './scree
 import ClosedRoom from './screens/ClosedRoom.jsx';
 import Home from './screens/Home.jsx';
 import Proposals from './screens/Proposals.jsx';
-import Games from './screens/Games.jsx';
 import Stories from './screens/Stories.jsx';
 import More from './screens/More.jsx';
 import Punishments from './screens/Punishments.jsx';
@@ -41,6 +40,9 @@ import Profile from './screens/Profile.jsx';
 import { useSocial } from './lib/useSocial.js';
 import { cleanupMoments } from './lib/moments.js';
 import Snaps, { KeepJar } from './screens/Snaps.jsx';
+
+const loadZone = () => import('./arcade/GameZone.jsx');
+const GameZone = lazy(loadZone);
 
 const TABS = [
   { id: 'home', label: 'Home', icon: HomeIcon },
@@ -178,6 +180,8 @@ function Room({ couple, base, demo = null }) {
   const questKey = quest?.plan?.ok && !quest.step ? JSON.stringify([{ id: quest.id, status: 'accepted', startAt: planTime(quest.plan), title: quest.card.title }]) : '[]';
   useEffect(() => { if (!demo) syncReminders(JSON.parse(questKey), { type: 'quest' }); }, [questKey, demo]);
   useEffect(() => { resumeNativeUploads(); }, []);
+  // Get the Game Zone ready early, so it opens at once.
+  useEffect(() => { const id = window.setTimeout(() => loadZone().catch(() => {}), 1500); return () => window.clearTimeout(id); }, []);
   const openMovie = useCallback((id) => { setMovieOpen(id); setSub('movies'); scrollRef.current?.scrollTo({ top: 0 }); }, []);
 
   // presence heartbeat
@@ -266,7 +270,8 @@ function Room({ couple, base, demo = null }) {
   const ctx = { ...base, couple, me, partner, uid, actions, go, intent, unread, social, openChat, friendships, gangs, pokeSeen, setPokeSeen, movies, moviesError, movieOpen, setMovieOpen, openMovie, openTour: () => setTourOpen(true) };
   const locked = (id) => Boolean(demo) && DEMO_LOCKED.has(id);
   const SubPage = sub ? (locked(sub) ? DemoLocked : SUBPAGES[sub]) : null;
-  const screens = { home: Home, proposals: Proposals, games: Games, chat: Chat, more: More };
+  const screens = { home: Home, proposals: Proposals, games: null, chat: Chat, more: More };
+  const zone = tab === 'games' && !sub; // a world of its own over the whole screen, without the menu
   const Screen = locked(tab) ? DemoLocked : screens[tab];
 
   return (
@@ -279,11 +284,12 @@ function Room({ couple, base, demo = null }) {
           </div>
         ) : null}
         <div className="room-inner" key={sub ? `${sub}:${intent || ''}` : tab}>
-          {SubPage ? <SubPage onBack={() => setSub(null)} feature={sub} onExit={demo?.exit} /> : <Screen feature={tab} onExit={demo?.exit} />}
+          {SubPage ? <SubPage onBack={() => setSub(null)} feature={sub} onExit={demo?.exit} /> : zone ? null : <Screen feature={tab} onExit={demo?.exit} />}
         </div>
       </main>
       {sub === 'movies' && movieOpen ? null : <MovieBanner />}
-      <nav className="bottom-nav" aria-label="Main">
+      {zone ? <Suspense fallback={null}><GameZone onExit={() => go('home')} /></Suspense> : null}
+      {zone ? null : <nav className="bottom-nav" aria-label="Main">
         {TABS.map((t) => {
           const Icon = t.icon;
           const active = !sub && tab === t.id;
@@ -295,7 +301,7 @@ function Room({ couple, base, demo = null }) {
             </button>
           );
         })}
-      </nav>
+      </nav>}
       {chatPerson ? <ChatRoom key={chatWith} person={chatPerson} onClose={() => setChatWith(null)} /> : null}
       {tourOpen ? <Tour onClose={() => { setTourOpen(false); actions.markTourSeen(uid); }} /> : null}
       {levelUp ? (
