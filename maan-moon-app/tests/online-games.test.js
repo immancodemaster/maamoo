@@ -132,4 +132,41 @@ describe('live games', () => {
     host.receive({ t: 'i', q: 2, k: 'd', x: 'a', y: null });
     expect(DT).toBeGreaterThan(0);
   });
+
+  it('the first to tap wins on slow internet too: both sides get about half (200 ms each way)', () => {
+    const engine = ARCADE.find((g) => g.id === 'mathquiz');
+    const DELAY = 0.2;
+    const total = [0, 0];
+    for (let n = 0; n < 12; n += 1) {
+      let time = 0;
+      const mail = [];
+      const to = (who) => (m) => mail.push({ who, at: time + DELAY, text: JSON.stringify(m) });
+      const host = new Host(engine, to(1));
+      const guest = new Guest(engine, to(0));
+      const both = [host, guest];
+      guest.rtt = DELAY * 2;
+      host.ready(true);
+      const plan = [{}, {}];
+      for (let i = 0; i < 60 * 120 && host.phase !== 'over'; i += 1) {
+        time += 1 / 60;
+        while (mail.length && mail[0].at <= time) { const m = mail.shift(); both[m.who].receive(JSON.parse(m.text)); }
+        both.forEach((net, side) => {
+          const s = net.view;
+          if (net.phase !== 'play' || s.again || s.end) return;
+          const mine = s.p[side];
+          const key = `${mine.text}${s.score}`;
+          if (plan[side].key !== key) plan[side] = { key, at: time + 0.6 + Math.random() * 0.2 };
+          if (plan[side].done || time < plan[side].at) return;
+          plan[side].done = true;
+          const x = 66 + mine.list.indexOf(mine.ans) * 114;
+          net.input('d', { id: 1, x: side ? W - x : x, y: side ? H - 540 : 540 });
+        });
+        both.forEach((net) => net.frame(1 / 60));
+      }
+      host.s.score.forEach((v, side) => { total[side] += v; });
+    }
+    const share = total[0] / (total[0] + total[1]);
+    expect(share).toBeGreaterThan(0.3);
+    expect(share).toBeLessThan(0.7);
+  }, 30000);
 });

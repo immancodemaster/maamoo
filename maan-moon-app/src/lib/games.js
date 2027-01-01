@@ -34,6 +34,8 @@ export const gameCatalog = [
 // Games that take long are excluded too. Penalty Kicks stays out until Imman wants it in fights.
 export const PROPOSAL_GAMES = gameCatalog.filter((g) => g.mode !== 'live' && !['quicktap', 'pallanguzhi', 'chess', 'pool', 'minigolf', 'penalty'].includes(g.type)).map((g) => g.type);
 
+// False for a saved game that the app no longer has.
+export const isKnownGame = (type) => gameCatalog.some((g) => g.type === type);
 export const isLiveGame = (type) => gameCatalog.some((g) => g.type === type && g.mode === 'live');
 const LIVE_INVITE_MS = 3 * 3600000;
 // A live invite that nobody came to for three hours is over.

@@ -5,16 +5,21 @@ import { holdAwake } from '../lib/keepAwake.js';
 import { openLink } from '../lib/liveLink.js';
 import { buzz, DeerMoon } from '../ui/kit.jsx';
 import { clamp, H, W } from './core.js';
+import { listener } from './listen.js';
 import { Guest, Host } from './netplay.js';
+import { play } from './sound.js';
+import SoundButton from './SoundButton.jsx';
 
 export default function LiveStage({ engine, coupleId, gameId, side, slotSide, names, onOver, onExit }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
   const net = useRef(null);
+  const tap = useRef('tap');
   const [link, setLink] = useState('joining');
   const [here, setHere] = useState(false); // the other person is in this game too
   const [phase, setPhase] = useState('wait');
   const [count, setCount] = useState(0);
+  const [begun, setBegun] = useState(false); // the two of you have played already
   const [lag, setLag] = useState(null);
   const over = useRef(onOver);
   useEffect(() => { over.current = onOver; });
@@ -28,6 +33,7 @@ export default function LiveStage({ engine, coupleId, gameId, side, slotSide, na
     let inRoom = false;
     let away = false;
     let told = false;
+    let rang = false;
     const sync = () => { const both = inRoom && !away && !document.hidden; setHere(inRoom && !away); game.ready(both); };
     box.link = openLink(coupleId, gameId, {
       state: (s) => { setLink(s); if (s !== 'open') { inRoom = false; sync(); } },
@@ -68,12 +74,22 @@ export default function LiveStage({ engine, coupleId, gameId, side, slotSide, na
     let frame = 0;
     let last = performance.now();
     let points = 0;
+    let counted = 0;
+    const ears = listener(engine, side);
+    tap.current = ears.tap;
     const tick = (now) => {
-      game.frame(Math.min((now - last) / 1000, 0.25));
+      const dt = Math.min((now - last) / 1000, 0.25);
+      game.frame(dt);
       last = now;
       const s = game.view;
       const total = s.score[0] + s.score[1];
       if (total !== points) { points = total; buzz(); }
+      if (game.phase === 'play' || game.phase === 'over') ears.hear(s, dt).forEach(([name, loud]) => play(name, loud));
+      const left = game.phase === 'count' ? Math.ceil(game.count) : 0;
+      if (left && left !== counted) play('count');
+      if (!left && counted && game.phase === 'play') { play('go'); setBegun(true); }
+      counted = left;
+      if (game.phase === 'over' && !rang) { rang = true; play(s.winner === 'draw' ? 'draw' : s.winner === side ? 'win' : 'lose'); }
       setPhase(game.phase);
       setCount(Math.ceil(game.count));
       engine.draw(ctx, s, names);
@@ -101,6 +117,7 @@ export default function LiveStage({ engine, coupleId, gameId, side, slotSide, na
   const down = (e) => {
     if (finger.current !== null) return;
     finger.current = e.pointerId;
+    if (phase === 'play') play(tap.current);
     e.currentTarget.setPointerCapture?.(e.pointerId);
     net.current.input('d', point(e));
   };
@@ -111,6 +128,7 @@ export default function LiveStage({ engine, coupleId, gameId, side, slotSide, na
   const wait = link === 'moved' ? ['You opened this game on another screen', 'Play there, or go back and open it here again.']
     : link === 'joining' ? ['Getting ready…', '']
       : link === 'lost' ? ['No connection', 'Trying again. Check your internet.']
+        : begun && !here ? [`${rival} left the game`, 'The game waits here. It goes on when they come back.']
         : !here || phase === 'wait' ? [`Waiting for ${rival}`, side === 0 ? `${rival} got an invite. The game starts when both of you are here. Ask them to open Games.` : 'The game starts when both of you are here.'] : null;
   return (
     <div className="far-stage live-stage">
@@ -118,6 +136,7 @@ export default function LiveStage({ engine, coupleId, gameId, side, slotSide, na
         <button type="button" className="toon-btn toon-sm" data-back aria-label="All games" onClick={() => { buzz(); onExit(); }}><ArrowLeft size={20} /></button>
         <strong className="grow">{engine.title}</strong>
         {here && lag !== null ? <span className={`lag ${lag > 220 ? 'slow' : ''}`}>{lag > 220 ? 'Slow net' : 'Live'}</span> : null}
+        <SoundButton />
       </div>
       <div className="far-table" ref={wrap} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
         <canvas ref={canvas} role="img" aria-label={`${engine.title}, live with ${rival}. You play from the bottom.`} />

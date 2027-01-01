@@ -2,13 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Play, RotateCcw } from 'lucide-react';
 import { nameOf } from '../lib/couple.js';
-import { canPlayGame, gameCatalog, getGameMeta, inviteExpired, isLiveGame, TURN_GAMES } from '../lib/games.js';
+import { canPlayGame, gameCatalog, getGameMeta, inviteExpired, isKnownGame, isLiveGame, TURN_GAMES } from '../lib/games.js';
 import { TABLES } from '../lib/farGames.js';
 import { buzz, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { Finder, useFinder } from './Finder.jsx';
 import { engineOf } from './index.js';
 import { GAMES } from './list.js';
 import LiveStage from './LiveStage.jsx';
+import { play } from './sound.js';
+import SoundButton from './SoundButton.jsx';
 import Preview from './Preview.jsx';
 import { Fighter, PenaltyScene, Scene, TableScene } from './scenes.jsx';
 
@@ -23,12 +25,12 @@ export default function TwoPhones({ openId, setOpenId }) {
   const names = [nameOf(couple, me), nameOf(couple, partner)];
   const all = [
     ...couple.proposals.filter((p) => p.game).map((p) => ({ id: p.id, forCase: p.crimeName, game: p.game, players: [p.proposedBy, p.proposedFor], at: p.createdAt })),
-    ...couple.gameSessions.filter((s) => s.game).map((s) => ({ id: s.id, game: s.game, players: s.players, at: s.createdAt }))
+    ...couple.gameSessions.filter((s) => s.game && isKnownGame(s.game.type)).map((s) => ({ id: s.id, game: s.game, players: s.players, at: s.createdAt }))
   ];
   // Of several open live invites to the same game only the newest is shown.
   const old = (x) => isLiveGame(x.game.type) && !x.game.finished && all.some((y) => y.game.type === x.game.type && !y.game.finished && y.at > x.at);
   const live = all.filter((x) => recent(x.game) && !old(x)).sort((a, b) => Number(canPlayGame(b.game, me)) - Number(canPlayGame(a.game, me)) || b.at - a.at);
-  const history = couple.gameSessions.filter((s) => s.game?.finished).slice(0, 8);
+  const history = couple.gameSessions.filter((s) => s.game?.finished && isKnownGame(s.game.type)).slice(0, 8);
   const wins = (slot) => all.filter((x) => x.game.finished && x.game.winner === slot).length;
 
   const newest = couple.gameSessions[0]?.id || '';
@@ -135,6 +137,12 @@ function FarStage({ item, onMove, onReplay, onExit, againLabel }) {
   }, [game.finished, watches, turns]);
   const done = game.finished && settled;
   const cheered = useRef(false);
+  // A live game has already played its ending sound.
+  const rang = useRef(Boolean(game.finished));
+  useEffect(() => {
+    if (!game.finished) rang.current = false;
+    else if (done && !rang.current) { rang.current = true; play(!game.winner ? 'draw' : game.winner === me ? 'win' : 'lose'); }
+  }, [done, game.finished, game.winner, me]);
   useEffect(() => {
     if (done && game.winner === me && !cheered.current && Date.now() - (game.finishedAt || 0) < 60000) { cheered.current = true; celebrate(); }
     if (!game.finished) cheered.current = false;
@@ -154,7 +162,8 @@ function FarStage({ item, onMove, onReplay, onExit, againLabel }) {
     <div className="far-stage">
       <div className="stage-bar">
         <button type="button" className="toon-btn toon-sm" data-back aria-label="All games" onClick={() => { buzz(); onExit(); }}><ArrowLeft size={20} /></button>
-        <strong>{meta.emoji} {game.title}</strong>
+        <strong className="grow">{meta.emoji} {game.title}</strong>
+        <SoundButton />
       </div>
       {item.forCase ? <p className="zone-note center">For the case "{item.forCase}"</p> : null}
       <Fighter color={color(partner)} {...person(partner)} />

@@ -87,9 +87,9 @@ export function midline(ctx) { line(ctx, 0, H / 2, W, H / 2, INK, 4); }
 export function scores(ctx, s, y = 30) {
   [0, 1].forEach((side) => textFor(ctx, side, String(s.score[side]), side ? 26 : W - 26, side ? H / 2 - y : H / 2 + y, 34, COLORS[side]));
 }
-export function clockFace(ctx, left) {
-  box(ctx, W / 2 - 27, H / 2 - 16, 54, 32, 14, left < 6 ? '#ff8a5c' : '#fff');
-  seat(ctx, 0, () => say(ctx, String(Math.max(0, Math.ceil(left))), W / 2, H / 2, 20));
+export function clockFace(ctx, left, { x = W / 2, y = H / 2 } = {}) {
+  box(ctx, x - 27, y - 16, 54, 32, 14, left < 6 ? '#ff8a5c' : '#fff');
+  seat(ctx, 0, () => say(ctx, String(Math.max(0, Math.ceil(left))), x, y, 20));
 }
 
 // ---- rounds and endings ----
@@ -145,8 +145,8 @@ export function lanes(g) {
       if (!g.noLine) midline(ctx);
       [0, 1].forEach((side) => seat(ctx, side, () => g.draw(ctx, s.p[side], s, side, names)));
       g.over?.(ctx, s, names);
-      if (!g.noScore) scores(ctx, s);
-      if (g.time) clockFace(ctx, s.left);
+      if (!g.noScore) scores(ctx, s, g.scoreAt); // scoreAt: how far from the middle, clockAt: { x, y }
+      if (g.time) clockFace(ctx, s.left, g.clockAt);
       verdict(ctx, s);
     }
   };

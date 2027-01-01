@@ -15,6 +15,7 @@ import { MovieHomeCard } from './Movies.jsx';
 import { DareCard, MoonCard } from './Snaps.jsx';
 import { InfoTip } from '../ui/InfoTip.jsx';
 import PushCard from '../ui/PushCard.jsx';
+import { getGameMeta, inviteExpired, isLiveGame } from '../lib/games.js';
 
 const WEEK = 7 * 86400000;
 
@@ -69,6 +70,9 @@ export default function Home() {
   const myRel = relationInfo(couple.profiles[me]?.relation);
   const bond = bondTitle(couple.profiles[me]?.relation, couple.profiles[partner]?.relation);
 
+  // A live game they started just now. It comes first, because they are waiting on the other side.
+  const liveInvite = couple.gameSessions.find((g) => g.invitedBy === partner && g.game && isLiveGame(g.game.type) && !g.game.finished && !inviteExpired(g.game));
+
   // The one thing to do now. Everything else stays a single line under "More for you".
   const day = localDay();
   const answers = couple.dailyQ?.[day] || {};
@@ -117,6 +121,7 @@ export default function Home() {
       </section>
 
       {couple.demo ? null : <PushCard home partnerName={nameOf(couple, partner)} />}
+      {liveInvite ? <NowCard emoji={getGameMeta(liveInvite.game.type).emoji} title={`${nameOf(couple, partner)} wants to play ${liveInvite.game.title}`} text={`Live, on both phones · ${timeAgo(liveInvite.createdAt)}`} button="Join" onClick={() => go('games', liveInvite.id)} /> : null}
       <h2 className="section-title">Do this today</h2>
       {main === 'case' ? (
         <div className={`glass glass-ink tile-wide proposal-hero pop-in ${shakeId === proposal.id ? 'anim-shake' : ''}`} style={{ animationDelay: '.08s' }}>

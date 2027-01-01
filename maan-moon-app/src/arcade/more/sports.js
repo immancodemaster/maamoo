@@ -375,7 +375,7 @@ const COLS = 8;
 const brick = (i) => ({ x: 4 + i % COLS * 44, y: H / 2 - 48 + Math.floor(i / COLS) * 24, w: 44, h: 24 });
 export const brickblast = lanes({
   info: { how: 'Slide your bat and break the bricks in the middle with your ball. Each brick is a point. A lost ball costs 2.' },
-  floor: 'night', noLine: true, time: 90,
+  floor: 'night', noLine: true, time: 90, scoreAt: 78, clockAt: { x: 34, y: H / 2 + 78 },
   setup(s) { s.bricks = range(32).map(() => 1); s.balls = [0, 1].map((side) => ({ x: W / 2, y: side ? 150 : H - 150, vx: side ? -130 : 130, vy: side ? 290 : -290, r: 10, side })); },
   make: () => ({ x: W / 2, want: W / 2 }),
   down(me, q) { me.want = clamp(q.x, 42, W - 42); },

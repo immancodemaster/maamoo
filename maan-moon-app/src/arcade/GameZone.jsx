@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, DoorOpen, Pause, Play, RotateCcw } from 'lucide-react';
 import '@fontsource/lilita-one/latin-400.css';
 import './zone.css';
@@ -11,6 +11,9 @@ import { nameOf } from '../lib/couple.js';
 import { buzz, DeerMoon, useMaamoo } from '../ui/kit.jsx';
 import { clamp, DT, H, W } from './core.js';
 import { ARCADE } from './index.js';
+import { listener } from './listen.js';
+import { hush, play } from './sound.js';
+import SoundButton from './SoundButton.jsx';
 
 const TILE_COLORS = ['#ffd23f', '#5fd0ff', '#4fd68f', '#ff8a5c', '#ff8fc0', '#b79bff'];
 const tallyKey = (id) => `maamoo_zone_${id}`;
@@ -36,6 +39,19 @@ export default function GameZone({ onExit }) {
     return () => window.clearTimeout(t);
   }, []);
   const shown = ARCADE.filter(finder.fits);
+  // After a game you are back at the same place in the list.
+  const scroller = useRef(null);
+  const place = useRef(0);
+  const inGame = Boolean(playing || (side === 'two' && openId));
+  useLayoutEffect(() => { if (!inGame && scroller.current) scroller.current.scrollTop = place.current; }, [inGame]);
+  const keepPlace = () => { place.current = scroller.current?.scrollTop || 0; };
+  const openFar = (id) => { if (id && !inGame) keepPlace(); setOpenId(id); };
+  useEffect(() => {
+    const onVis = () => { if (document.hidden) hush(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => { document.removeEventListener('visibilitychange', onVis); hush(); };
+  }, []);
+  const press = (e) => { if (e.target.closest('button')) play('tap'); };
 
   const leave = () => {
     if (leaving) return;
@@ -52,14 +68,15 @@ export default function GameZone({ onExit }) {
     });
   };
 
-  if (playing) return <div className="zone"><Stage key={playing.id} game={playing} names={names} onWon={won} onExit={() => setPlaying(null)} /></div>;
+  if (playing) return <div className="zone" onClickCapture={press}><Stage key={playing.id} game={playing} names={names} onWon={won} onExit={() => setPlaying(null)} /></div>;
   return (
-    <div className={`zone ${leaving ? 'zone-out' : 'zone-in'} ${fresh ? 'zone-fresh' : ''}`}>
-      <div className="zone-splash" aria-hidden="true"><DeerMoon size={150} /><b>Game Zone</b></div>
-      <div className="zone-scroll">
+    <div className={`zone ${leaving ? 'zone-out' : fresh ? 'zone-in zone-fresh' : ''}`} onClickCapture={press}>
+      {fresh ? <div className="zone-splash" aria-hidden="true"><DeerMoon size={150} /><b>Game Zone</b></div> : null}
+      <div className="zone-scroll" ref={scroller}>
         <header className="zone-head">
           <button type="button" className="toon-btn toon-sm" data-back onClick={leave}><DoorOpen size={20} /> Exit</button>
-          <h1>Game Zone</h1>
+          <h1 className="grow">Game Zone</h1>
+          <SoundButton />
         </header>
         <div className="zone-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={side === 'one'} onClick={() => { buzz(); setSide('one'); }}>📱 One phone</button>
@@ -79,14 +96,14 @@ export default function GameZone({ onExit }) {
               ))}
             </div>
           </>
-        ) : <TwoPhones openId={openId} setOpenId={setOpenId} />}
+        ) : <TwoPhones openId={openId} setOpenId={openFar} />}
       </div>
       {picked ? (
         <div className="zone-pop" onClick={(e) => { if (e.target === e.currentTarget) setPicked(null); }} data-back>
           <div className="zone-card" role="dialog" aria-modal="true" aria-label={picked.title}>
             <h2>{picked.emoji} {picked.title}</h2>
             <p>{picked.how}</p>
-            <button type="button" className="toon-btn toon-go" onClick={() => { buzz(); setPlaying(picked); setPicked(null); }}><Play size={22} fill="currentColor" /> Play</button>
+            <button type="button" className="toon-btn toon-go" onClick={() => { buzz(); keepPlace(); setPlaying(picked); setPicked(null); }}><Play size={22} fill="currentColor" /> Play</button>
             <button type="button" className="toon-btn" onClick={() => setPicked(null)}>Back</button>
           </div>
         </div>
@@ -105,6 +122,7 @@ function Stage({ game, names, onWon, onExit }) {
   const [paused, setPaused] = useState(false);
   const [winner, setWinner] = useState(null);
   const running = useRef(false);
+  const tap = useRef('tap');
   const won = useRef(onWon);
   useEffect(() => { won.current = onWon; }, [onWon]);
   useEffect(() => { running.current = !paused && !count && winner === null; }, [paused, count, winner]);
@@ -117,13 +135,16 @@ function Stage({ game, names, onWon, onExit }) {
   }, []);
   useEffect(() => {
     if (!count || paused) return undefined;
-    const id = window.setTimeout(() => setCount(count - 1), 700);
+    play('count');
+    const id = window.setTimeout(() => { if (count === 1) play('go'); setCount(count - 1); }, 700);
     return () => window.clearTimeout(id);
   }, [count, paused]);
 
   // the game loop
   useEffect(() => {
     state.current = game.create(starter.current);
+    const ears = listener(game);
+    tap.current = ears.tap;
     const ctx = canvas.current.getContext('2d');
     const fit = () => {
       if (!wrap.current) return;
@@ -148,6 +169,7 @@ function Stage({ game, names, onWon, onExit }) {
       if (running.current) {
         owed = Math.min(owed + (now - last) / 1000, 0.1);
         while (owed >= DT && s.winner === null) { game.step(s, DT); owed -= DT; }
+        ears.hear(s, (now - last) / 1000).forEach(([name, loud]) => play(name, loud));
       } else owed = 0;
       last = now;
       const total = s.score[0] + s.score[1];
@@ -158,6 +180,7 @@ function Stage({ game, names, onWon, onExit }) {
         setWinner(s.winner);
         won.current(s.winner);
         buzz('success');
+        play(s.winner === 'draw' ? 'draw' : 'win');
       }
       frame = requestAnimationFrame(tick);
     };
@@ -180,6 +203,7 @@ function Stage({ game, names, onWon, onExit }) {
     const p = point(e, game.shared ? state.current.turn : undefined);
     fingers.current.set(e.pointerId, p.side);
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    play(tap.current);
     game.down?.(state.current, p);
   };
   const move = (e) => { if (fingers.current.has(e.pointerId) && running.current) game.move?.(state.current, point(e, fingers.current.get(e.pointerId))); };
@@ -206,7 +230,8 @@ function Stage({ game, names, onWon, onExit }) {
     <div className="stage">
       <div className="stage-bar">
         <button type="button" className="toon-btn toon-sm" data-back aria-label={open ? 'All games' : 'Pause'} onClick={() => { if (open) onExit(); else { buzz(); setPaused(true); } }}>{open ? <ArrowLeft size={20} /> : <Pause size={20} fill="currentColor" />}</button>
-        <strong>{game.title}</strong>
+        <strong className="grow">{game.title}</strong>
+        <SoundButton />
       </div>
       <div className="stage-field" ref={wrap} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
         <canvas ref={canvas} role="img" aria-label={`${game.title}. ${names[0]} plays from the bottom, ${names[1]} from the top.`} />

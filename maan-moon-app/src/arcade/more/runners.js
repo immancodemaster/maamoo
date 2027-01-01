@@ -177,7 +177,7 @@ export const spikes = lanes({
 // ---- Wheelie ----
 export const wheelie = lanes({
   info: { how: 'Hold to lift the front wheel, let go to bring it down. You only move while it is up. Do not fall back! First to 200 metres.' },
-  floor: 'sky',
+  floor: 'sky', noScore: true,
   make: () => ({ a: 0, va: 0, d: 0, hold: false, fall: 0 }),
   down(me) { me.hold = true; },
   up(me) { me.hold = false; },

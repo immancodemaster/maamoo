@@ -54,24 +54,6 @@ export const hotpotato = lanes({
   }
 });
 
-// ---- The Last Sashimi ----
-export const sashimi = lanes({
-  info: { how: 'Wait until the lid is lifted and you see the fish. Then tap first! Too early gives the point away. First to 5.' },
-  noLine: true, floor: 'wood',
-  setup(s) { s.open = between(s, 1.5, 6); s.fake = between(s, 0.8, s.open); s.trick = int(s, 3); },
-  make: () => ({}),
-  down(me, q, s, side) { if (s.t < s.open) { s.soon = side; point(s, 1 - side, 5); } else { s.soon = null; point(s, side, 5); } },
-  all(s) { if (s.t > s.open + 5) point(s, 'draw', 5); },
-  draw(ctx, me, s, side) { pic(ctx, '🥢', W / 2 + 70, (s.again || s.end) && (s.again || s.end).who === side ? 400 : 560, 70); critter(ctx, W / 2 - 60, 580, 32, COLORS[side], { ears: 'cat', mood: s.t > s.open ? 'wow' : 'happy' }); },
-  over(ctx, s) {
-    circle(ctx, W / 2, H / 2, 82, '#fff');
-    circle(ctx, W / 2, H / 2, 62, '#dff5ff', INK, 2);
-    const open = s.t >= s.open;
-    const peek = !open && Math.abs(s.t - s.fake) < 0.25;
-    if (open) pic(ctx, '🍣', W / 2, H / 2, 74); else { if (peek) pic(ctx, ['🥒', '🧦', '🥾'][s.trick], W / 2, H / 2, 60); else { circle(ctx, W / 2, H / 2, 66, '#c9cede'); circle(ctx, W / 2, H / 2, 12, '#8b8fa3'); } }
-  }
-});
-
 // ---- Light Fingers ----
 export const lightfingers = lanes({
   info: { how: 'Hold your side to steal coins while the guard sleeps. Let go before he wakes, or you lose 15! First to 60.' },
@@ -200,7 +182,7 @@ export const hammer = lanes({
     box(ctx, 250, 560 - Math.max(12, 210 * up), 34, Math.max(12, 210 * up), 12, COLORS[side]);
     pic(ctx, '🔔', 267, 345, 38);
     pic(ctx, '🔨', 120, me.hit === null ? 440 : 510, 100, me.hit === null ? 0.3 : -0.9);
-    if (me.hit !== null && me.t > 0.4) say(ctx, String(me.hit), 120, 400, 50, '#fff');
+    if (me.hit !== null && me.t > 0.4) say(ctx, String(me.hit), 120, 346, 44, '#fff');
   }
 });
 

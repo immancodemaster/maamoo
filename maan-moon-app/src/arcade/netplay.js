@@ -5,7 +5,7 @@ import { DT } from './core.js';
 
 const SEND_STATE = 1 / 20;
 const SEND_MOVE = 1 / 25;
-const MAX_LEAD = 0.25;
+const MAX_LEAD = 0.5; // round trips up to this long stay fair for both
 const copy = (v) => JSON.parse(JSON.stringify(v));
 const short = (key, v) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v);
 const KINDS = { d: 'down', m: 'move', u: 'up' };

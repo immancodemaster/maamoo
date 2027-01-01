@@ -16,7 +16,7 @@ const ROWS = [
   ['person', 'Guess the Person', '🕵️', 'board'], ['popit', 'Pop It', '🫧', 'board'], ['sudoku', 'Sudoku', '🔢', 'puzzle'], ['solitaire', 'Solitaire', '🃏', 'puzzle'], ['sliding', 'Sliding Puzzle', '🧩', 'puzzle'],
   ['water', 'Water Game', '🧪', 'puzzle'], ['bolts', 'Nuts and Bolts', '🔩', 'puzzle'], ['mazepaint', 'Maze Paint', '🖌️', 'puzzle'], ['traffic', 'Traffic Jam', '🚕', 'puzzle'], ['matchnumbers', 'Matching Numbers', '🔟', 'puzzle'],
   ['triple', 'Triple', '🍓', 'puzzle'], ['pizza', 'Pizza Memory', '🍕', 'puzzle'], ['findmatch', 'Find Match', '🔍', 'puzzle'], ['mathquiz', 'Math Quiz', '➕', 'puzzle'], ['reflexrace', 'Reflex Race', '⚡', 'quick'],
-  ['rps', 'Rock Paper Scissors', '✊', 'quick', 'own'], ['sashimi', 'The Last Sashimi', '🍣', 'quick'], ['lightfingers', 'Light Fingers', '🫳', 'quick'], ['money', 'Money Grabber', '💵', 'quick'], ['hammer', 'Hammer Hit', '🔨', 'quick'],
+  ['rps', 'Stone Paper Scissors', '✊', 'quick', 'own'], ['lightfingers', 'Light Fingers', '🫳', 'quick'], ['money', 'Money Grabber', '💵', 'quick'], ['hammer', 'Hammer Hit', '🔨', 'quick'],
   ['lumber', 'Lumber Jack', '🪓', 'quick'], ['piranha', 'Piranha Rush', '🐟', 'quick'], ['fruitduel', 'Fruit Duel', '🍍', 'quick'], ['stars', 'Star Catcher', '⭐', 'quick'], ['tongues', 'Sticky Tongues', '👅', 'quick'],
   ['fishing', 'Unfair Fishing', '🎣', 'quick'], ['targets', 'Target Practice', '🎯', 'quick'], ['ratrace', 'Rat Race', '🐀', 'race'], ['taxirace', 'Taxi Race', '🚕', 'race'], ['ballrun', 'Ball Run', '💎', 'race'],
   ['stampede', 'Stampede', '🐂', 'race'], ['spikes', 'Spike Attacks', '🔺', 'race'], ['wheelie', 'Wheelie', '🏍️', 'race'], ['bamboo', 'Shuriken Bamboo', '🎋', 'quick'], ['swordthrow', 'Sword Thrower', '🗡️', 'fight'],

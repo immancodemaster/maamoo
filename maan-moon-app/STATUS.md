@@ -29,7 +29,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Push notifications | 🧪 Code merged (Android app only); needs the Cloud Function deployed from Imman's PC |
 | Safety: block, report, both-say-yes bond card, 7-day hold after Unpair, last seen off, app lock | ✅ On `feat/safety`, tested on emulators |
 | Namma neram, Namma veedu, Maasa recap, Pallanguzhi, Gang room, try before login | ✅ On `feat/safety`, tested on emulators |
-| Game Zone: cartoon Games tab, 109 games on one phone, all of them live on two phones, old games in cartoon scenes | 🧪 On `feat/two-player-games`, tested with two accounts in a browser, not live, untested on real phones. No rules change. Live games need `play-worker` deployed |
+| Game Zone: cartoon Games tab, 108 games on one phone, all of them live on two phones, old games in cartoon scenes | 🧪 On `feat/two-player-games`, tested with two accounts in a browser, not live, untested on real phones. No rules change. Live games need `play-worker` deployed |
 | Google login | ✅ On in Firebase 2026-12-31 (web popup, Android account picker); a Play Store build needs the Play signing key's SHA-1 added too |
 
 ## Feature check (2026-12-09)
@@ -107,6 +107,12 @@ Fixed today:
 - 🟠 14-day closed test can't start until 12 testers are ready — start recruiting now.
 - 🟡 Cloudflare can retire models or change the free 10,000 neurons a day. Change `MODEL` in `ai-worker/wrangler.jsonc`; no app update needed.
 - 🟡 Keystore loss = painful. Back it up the day you create it.
+
+## Game Zone fixes and sound (versionCode 17, branch `fix/game-zone-audit`)
+- Fixed from the audit: fair first-tap games up to 250 ms each way (`MAX_LEAD` in `netplay.js`, with a test); the list keeps its place after a game and the splash shows only once; Home shows a live invite with a Join button; "left the game" text; a mark on each colour in Water Game and Nuts and Bolts; text that lay on top of other text in Hammer Hit, Happy Birds, Brick Blast and Wheelie.
+- Sound: `sound.js` makes the sounds in code (no files), `listen.js` works out from a game's state when to play one, so games have no sound code. The mute button is in the Game Zone header and in every game, and the choice stays on the phone.
+- The Last Sashimi is removed (Imman's ask). Saved games of a removed type are not shown.
+- Not checked: how it sounds on a real phone; two real phones.
 
 ## Changelog
 

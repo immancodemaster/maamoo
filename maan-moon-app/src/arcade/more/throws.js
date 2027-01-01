@@ -323,7 +323,7 @@ export const cuppong = toss({
 const NEST = grid(5, 2, 62);
 export const birds = lanes({
   info: { how: 'Pull your bird back and let go. Hit the pigs in the middle. First to 10 pigs.' },
-  floor: 'sky', noLine: true,
+  floor: 'sky', noLine: true, scoreAt: 92,
   setup(s) { s.pigs = range(10).map((i) => ({ i, up: 0 })); },
   make: () => ({ x: W / 2, y: 540, vx: 0, vy: 0, fly: 0, aim: null }),
   all(s, dt) { s.pigs.forEach((p) => { p.up = Math.max(0, p.up - dt); }); if (s.t > 90) finish(s, byBest(s)); },

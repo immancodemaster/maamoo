@@ -90,7 +90,7 @@ export const ladders = table({
   note: (s, side) => `on ${s.men[side]}`,
   draw(ctx, s) {
     plate(ctx, HUNDRED, INK, 4);
-    range(100).forEach((k) => { const m = square(k + 1); ctx.fillStyle = ['#fff6cf', '#d5f5df', '#dcebff', '#ffe0ea'][(k + Math.floor(k / 10)) % 4]; ctx.fillRect(m.x - 17, m.y - 17, 34, 34); say(ctx, String(k + 1), m.x - 7, m.y - 10, 9); });
+    range(100).forEach((k) => { const m = square(k + 1); ctx.fillStyle = ['#fff6cf', '#d5f5df', '#dcebff', '#ffe0ea'][(k + Math.floor(k / 10)) % 4]; ctx.fillRect(m.x - 17, m.y - 17, 34, 34); say(ctx, String(k + 1), m.x - 6, m.y - 9, 12); });
     Object.entries(JUMPS).forEach(([a, b]) => {
       const p = square(Number(a));
       const q = square(b);

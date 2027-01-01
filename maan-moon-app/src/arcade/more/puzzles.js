@@ -1,6 +1,6 @@
 // Puzzle races: both get the same puzzle in their own half. Faster one wins.
 import { box, circle, COLORS, INK, line, SOFT, W } from '../core.js';
-import { cellAt, finish, grid, inBox, int, lanes, mid, pic, pick, plate, point, range, say, shuffle } from '../kit.js';
+import { cellAt, finish, grid, inBox, int, lanes, mid, pic, pick, plate, point, range, say, shape, shuffle } from '../kit.js';
 
 const swipe = (me, q) => { // -1 until the finger has moved far enough, then 0 right, 1 left, 2 down, 3 up
   const dx = q.x - me.from.x;
@@ -41,6 +41,13 @@ export const sliding = lanes({
 
 // ---- Water Game and Nuts and Bolts: sort the colours ----
 const DYES = ['#ff5a7a', '#3f8cff', '#ffc933', '#35c27f'];
+// Each colour has its own mark too, for people who cannot tell red from green.
+function mark(ctx, c, x, y) {
+  if (c === 0) circle(ctx, x, y, 6, INK);
+  else if (c === 1) shape(ctx, [[x - 6, y - 6], [x + 6, y - 6], [x + 6, y + 6], [x - 6, y + 6]], '#fff', 2.5);
+  else if (c === 2) shape(ctx, [[x, y - 8], [x + 8, y + 6], [x - 8, y + 6]], INK, 0);
+  else { line(ctx, x - 6, y, x + 6, y, '#fff', 5); line(ctx, x, y - 6, x, y + 6, '#fff', 5); }
+}
 function sorter(how, one) {
   const X = (k) => 42 + k * 55;
   return lanes({
@@ -70,7 +77,7 @@ function sorter(how, one) {
         if (one) { line(ctx, X(k), 400, X(k), 570, INK, 14); line(ctx, X(k), 400, X(k), 570, '#cfd3de', 8); box(ctx, X(k) - 23, 562, 46, 16, 5, '#8b8fa3'); } else box(ctx, X(k) - 21, 392 + y, 42, 182, 18, '#ffffff');
         [...v].forEach((c, i) => {
           const last = i === v.length - 1;
-          if (one) { box(ctx, X(k) - 22, 528 - i * 34 + (last ? y : 0), 44, 30, 9, DYES[c]); circle(ctx, X(k), 543 - i * 34 + (last ? y : 0), 6, INK); } else { box(ctx, X(k) - 17, 530 - i * 40 + y, 34, 40, i ? 4 : 13, DYES[c]); }
+          if (one) { box(ctx, X(k) - 22, 528 - i * 34 + (last ? y : 0), 44, 30, 9, DYES[c]); mark(ctx, Number(c), X(k), 543 - i * 34 + (last ? y : 0)); } else { box(ctx, X(k) - 17, 530 - i * 40 + y, 34, 40, i ? 4 : 13, DYES[c]); mark(ctx, Number(c), X(k), 550 - i * 40 + y); }
         });
       });
       box(ctx, W / 2 - 50, 594, 100, 32, 12, '#fff');
