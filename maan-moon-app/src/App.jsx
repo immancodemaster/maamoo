@@ -26,7 +26,7 @@ import { startPush } from './lib/push.js';
 import { resumeNativeUploads } from './lib/nativeUpload.js';
 import { isOpen, needsMyAnswer, watchMovies } from './lib/movies.js';
 import DateQuest, { Passport } from './screens/DateQuest.jsx';
-import { TURN_GAMES } from './lib/games.js';
+import { canPlayGame } from './lib/games.js';
 import { AppLockGate } from './ui/AppLock.jsx';
 import Together from './screens/Together.jsx';
 import Veedu from './screens/Veedu.jsx';
@@ -260,7 +260,7 @@ function Room({ couple, base, demo = null }) {
   const badges = {
     proposals: couple.proposals.filter((p) => p.proposedFor === me && ['pending', 'receiver_won'].includes(p.status)).length,
     games: [...couple.proposals.filter((p) => p.status === 'game' && p.game && !p.game.finished), ...couple.gameSessions.filter((s) => s.game && !s.game.finished)]
-      .filter((x) => { const g = x.game; return TURN_GAMES.includes(g.type) ? g.turn === me : !g.moves?.[me]; }).length,
+      .filter((x) => canPlayGame(x.game, me)).length,
     chat: social.unread,
     more: unread.filter((n) => !['proposal', 'game'].includes(n.type)).length
       + movies.filter((m) => isOpen(m) && needsMyAnswer(m, me)).length

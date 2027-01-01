@@ -4,8 +4,8 @@ import { nameOf, starterTemplates } from '../lib/couple.js';
 import { Button, EmptyState, Field, Glass, PageHeader, Pill, Segmented, Sheet, timeAgo, useMaamoo, useRunner } from '../ui/kit.jsx';
 import { limitHit, limitLabels, limitsOf } from '../lib/limits.js';
 import { readyPunishment } from '../lib/readyLines.js';
-import { GameChooser, GamePlayer } from './Games.jsx';
-import { getGameMeta } from '../lib/games.js';
+import { GameChooser } from './Games.jsx';
+import { canPlayGame, getGameMeta } from '../lib/games.js';
 import { effectiveChatStyle } from '../lib/chatStyles.js';
 import { InfoTip } from '../ui/InfoTip.jsx';
 
@@ -127,13 +127,12 @@ export function ComposeProposal({ onDone, initial }) {
 }
 
 export function ProposalCard({ proposal: p, delay = 0 }) {
-  const { couple, me, actions } = useMaamoo();
+  const { couple, me, actions, go } = useMaamoo();
   const run = useRunner();
   const [chooser, setChooser] = useState(false);
   const [edit, setEdit] = useState(p.punishment);
   const isReceiver = p.proposedFor === me;
   const st = STATUS[p.status] || STATUS.pending;
-  const players = [p.proposedBy, p.proposedFor];
   // A settled case shows its game as one line, unless it only just finished.
   const closed = ['accepted', 'denied'].includes(p.status) && Date.now() - (p.game?.finishedAt || 0) > 10 * 60000;
 
@@ -150,7 +149,7 @@ export function ProposalCard({ proposal: p, delay = 0 }) {
       {closed && p.game?.finished ? (
         <p className="small muted">{getGameMeta(p.game.type).emoji} {p.game.winner ? `${p.game.winner === me ? 'You' : nameOf(couple, p.game.winner)} won ${p.game.title}` : `${p.game.title}: draw`}</p>
       ) : p.game && (p.status === 'game' || p.game.finished) ? (
-        <GamePlayer game={p.game} players={players} onMove={(mv) => run(() => actions.playProposalMove(p.id, mv), { ok: null })} onReplay={() => run(() => actions.replayProposalGame(p.id))} />
+        <Button onClick={() => go('games', p.id)}>{getGameMeta(p.game.type).emoji} {p.game.finished ? 'See the result' : canPlayGame(p.game, me) ? `Your move in ${p.game.title}` : `Open ${p.game.title}`}</Button>
       ) : null}
 
       {isReceiver && p.status === 'pending' ? (

@@ -1,4 +1,4 @@
-import { addPoint, bigScore, box, circle, clamp, COLORS, face, H, halves, line, W, waiting } from '../core.js';
+import { addPoint, bigScore, box, circle, clamp, COLORS, face, H, halves, line, toward, W, waiting } from '../core.js';
 
 const PW = 84;
 const TARGET = 5;
@@ -14,13 +14,14 @@ export default {
   id: 'pingpong', title: 'Ping Pong', emoji: '🏓', live: true,
   how: 'Slide your finger to move your bat. First to 5 points wins.',
   create(starter = 0) {
-    const s = { score: [0, 0], winner: null, x: [W / 2, W / 2] };
+    const s = { score: [0, 0], winner: null, x: [W / 2, W / 2], tx: [W / 2, W / 2] };
     serve(s, starter);
     return s;
   },
   down(s, p) { this.move(s, p); },
-  move(s, p) { s.x[p.side] = clamp(p.x, PW / 2, W - PW / 2); },
+  move(s, p) { s.tx[p.side] = clamp(p.x, PW / 2, W - PW / 2); },
   step(s, dt) {
+    [0, 1].forEach((side) => { s.x[side] = toward(s.x[side], s.tx[side], 2600 * dt); });
     if (waiting(s, dt)) return;
     const b = s.ball;
     b.x += b.vx * dt;

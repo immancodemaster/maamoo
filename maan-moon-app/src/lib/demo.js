@@ -7,6 +7,7 @@ import { deckState } from './dateDeck.js';
 import { packFor } from './questionPacks.js';
 import { canPlayGame, getGameMeta } from './games.js';
 import { allMoves } from './chess.js';
+import { botShot, randomPenalty, TABLES } from './farGames.js';
 import { legalPits } from './pallanguzhi.js';
 import { ritualDone } from './together.js';
 
@@ -86,6 +87,8 @@ function botMove(game) {
     return String(free[Math.floor(Math.random() * free.length)]);
   }
   if (game.type === 'pallanguzhi') { const pits = legalPits(game, 1); return String(pits[Math.floor(Math.random() * pits.length)]); }
+  if (TABLES[game.type]) return botShot(game.type, game.table, 1);
+  if (game.type === 'penalty') return randomPenalty();
   if (game.type === 'chess') {
     const moves = allMoves(game.chess);
     const takes = moves.filter(([, to]) => game.chess.b[to] !== '.');

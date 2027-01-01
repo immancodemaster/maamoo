@@ -109,6 +109,7 @@ npm run test:emulators      # 8 end-to-end tests: pairing, strangers blocked, ga
    - Create a free account at https://dash.cloudflare.com/sign-up. Do not add a card: without the paid plan, going over the free 10,000 neurons a day only stops the AI until 5:30 AM IST.
    - On the PC: `cd ai-worker`, then `npx wrangler login`, then `npx wrangler deploy`. The first deploy asks for a workers.dev name.
    - Done 2026-12-31: live at `https://maamoo-ai.maamoo.workers.dev`, which is the default in `src/lib/ai.js`. For another address set `VITE_AI_URL`.
+   - **Live games on two phones** use a second small Worker, `play-worker/`: `cd play-worker`, then `npx wrangler deploy`. Same account, free plan. Its address is the default in `src/lib/liveLink.js` (`VITE_PLAY_URL` changes it).
    - To try another model, change `MODEL` in `ai-worker/wrangler.jsonc` and deploy the Worker again.
 4. **Hosting:** `npm run deploy:web` publishes the web app + `privacy.html` + `delete-account.html` to `https://maamoo-ad539.web.app`.
 

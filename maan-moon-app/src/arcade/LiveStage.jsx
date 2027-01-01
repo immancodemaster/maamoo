@@ -1,0 +1,135 @@
+// A live game on two phones: both play at the same moment.
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { holdAwake } from '../lib/keepAwake.js';
+import { openLink } from '../lib/liveLink.js';
+import { buzz, DeerMoon } from '../ui/kit.jsx';
+import { clamp, H, W } from './core.js';
+import { Guest, Host } from './netplay.js';
+
+export default function LiveStage({ engine, coupleId, gameId, side, slotSide, names, onOver, onExit }) {
+  const wrap = useRef(null);
+  const canvas = useRef(null);
+  const net = useRef(null);
+  const [link, setLink] = useState('joining');
+  const [here, setHere] = useState(false); // the other person is in this game too
+  const [phase, setPhase] = useState('wait');
+  const [count, setCount] = useState(0);
+  const [lag, setLag] = useState(null);
+  const over = useRef(onOver);
+  useEffect(() => { over.current = onOver; });
+  useEffect(() => holdAwake(), []);
+
+  useEffect(() => {
+    const box = { link: null };
+    const send = (m) => box.link?.send(m);
+    const game = side === 0 ? new Host(engine, send) : new Guest(engine, send);
+    net.current = game;
+    let inRoom = false;
+    let away = false;
+    let told = false;
+    const sync = () => { const both = inRoom && !away && !document.hidden; setHere(inRoom && !away); game.ready(both); };
+    box.link = openLink(coupleId, gameId, {
+      state: (s) => { setLink(s); if (s !== 'open') { inRoom = false; sync(); } },
+      room: (on) => {
+        const was = inRoom;
+        inRoom = on[1 - slotSide];
+        if (inRoom && !was) away = false;
+        send({ t: 'eye', on: !document.hidden });
+        sync();
+      },
+      message: (m) => {
+        if (m.t === 'ping') send({ t: 'pong', at: m.at });
+        else if (m.t === 'pong') { const ms = performance.now() - m.at; game.rtt = game.rtt ? game.rtt * 0.7 + ms / 1000 * 0.3 : ms / 1000; setLag(Math.round(game.rtt * 1000)); }
+        else if (m.t === 'eye') { away = !m.on; sync(); }
+        else game.receive(m);
+      }
+    });
+    const onVis = () => { send({ t: 'eye', on: !document.hidden }); sync(); };
+    document.addEventListener('visibilitychange', onVis);
+    const pinger = window.setInterval(() => send({ t: 'ping', at: performance.now() }), 1000);
+
+    const ctx = canvas.current.getContext('2d');
+    ctx.viewer = side;
+    const fit = () => {
+      if (!wrap.current) return;
+      const { clientWidth: w, clientHeight: h } = wrap.current;
+      const scale = Math.max(0.2, Math.min(w / W, h / H));
+      const k = scale * Math.min(window.devicePixelRatio || 1, 2);
+      Object.assign(canvas.current.style, { width: `${W * scale}px`, height: `${H * scale}px` });
+      canvas.current.width = Math.round(W * k);
+      canvas.current.height = Math.round(H * k);
+      // Each person sees their own side at the bottom.
+      ctx.setTransform(side ? -k : k, 0, 0, side ? -k : k, side ? W * k : 0, side ? H * k : 0);
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(wrap.current);
+    let frame = 0;
+    let last = performance.now();
+    let points = 0;
+    const tick = (now) => {
+      game.frame(Math.min((now - last) / 1000, 0.25));
+      last = now;
+      const s = game.view;
+      const total = s.score[0] + s.score[1];
+      if (total !== points) { points = total; buzz(); }
+      setPhase(game.phase);
+      setCount(Math.ceil(game.count));
+      engine.draw(ctx, s, names);
+      if (side === 0 && game.phase === 'over' && !told) { told = true; over.current({ s: s.score, w: s.winner }); }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      window.clearInterval(pinger);
+      document.removeEventListener('visibilitychange', onVis);
+      box.link.close();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- names only change the labels; a new game gets a new key
+  }, [engine, coupleId, gameId, side, slotSide]);
+
+  const finger = useRef(null);
+  const point = (e) => {
+    const r = canvas.current.getBoundingClientRect();
+    const x = clamp((e.clientX - r.left) / r.width, 0, 1) * W;
+    const y = clamp((e.clientY - r.top) / r.height, 0, 1) * H;
+    return { id: 1, x: side ? W - x : x, y: side ? H - y : y, cancel: e.type === 'pointercancel' };
+  };
+  const down = (e) => {
+    if (finger.current !== null) return;
+    finger.current = e.pointerId;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    net.current.input('d', point(e));
+  };
+  const move = (e) => { if (finger.current === e.pointerId) net.current.input('m', point(e)); };
+  const up = (e) => { if (finger.current === e.pointerId) { finger.current = null; net.current.input('u', point(e)); } };
+
+  const rival = names[1 - side];
+  const wait = link === 'moved' ? ['You opened this game on another screen', 'Play there, or go back and open it here again.']
+    : link === 'joining' ? ['Getting ready…', '']
+      : link === 'lost' ? ['No connection', 'Trying again. Check your internet.']
+        : !here || phase === 'wait' ? [`Waiting for ${rival}`, side === 0 ? `${rival} got an invite. The game starts when both of you are here. Ask them to open Games.` : 'The game starts when both of you are here.'] : null;
+  return (
+    <div className="far-stage live-stage">
+      <div className="stage-bar">
+        <button type="button" className="toon-btn toon-sm" data-back aria-label="All games" onClick={() => { buzz(); onExit(); }}><ArrowLeft size={20} /></button>
+        <strong className="grow">{engine.title}</strong>
+        {here && lag !== null ? <span className={`lag ${lag > 220 ? 'slow' : ''}`}>{lag > 220 ? 'Slow net' : 'Live'}</span> : null}
+      </div>
+      <div className="far-table" ref={wrap} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
+        <canvas ref={canvas} role="img" aria-label={`${engine.title}, live with ${rival}. You play from the bottom.`} />
+        {!wait && phase === 'count' ? <div className="stage-count" key={count}><b>{count}</b></div> : null}
+      </div>
+      {wait && phase !== 'over' ? (
+        <div className="zone-pop"><div className="zone-card" role="status">
+          <DeerMoon size={96} /><h2>{wait[0]}</h2>{wait[1] ? <p>{wait[1]}</p> : null}
+          {link === 'open' ? <p className="how">{engine.how}</p> : null}
+          <button type="button" className="toon-btn" onClick={onExit}>All games</button>
+        </div></div>
+      ) : null}
+    </div>
+  );
+}

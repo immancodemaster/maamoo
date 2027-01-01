@@ -1,12 +1,14 @@
 // Pure two-player game logic. Players are partner slots: 'partnerA' | 'partnerB'.
 // A game object lives inside a proposal or a casual game session in the couple document.
 
+import { LIVE_GAMES } from '../arcade/list.js';
 import { chessEnd, chessMove, START } from './chess.js';
+import { penaltyGoals, PENALTY_MOVE, playShot, TABLES } from './farGames.js';
 import { legalPits, newBoard, ownerOf, settle, sow } from './pallanguzhi.js';
 
 export const LUDO_FINISH = 20;
 // Games played in turns; the others are one move each.
-export const TURN_GAMES = ['tictactoe', 'ludo', 'pallanguzhi', 'chess'];
+export const TURN_GAMES = ['tictactoe', 'ludo', 'pallanguzhi', 'chess', 'pool', 'minigolf'];
 
 export const gameCatalog = [
   { type: 'rps', title: 'Stone Paper Scissors', emoji: '✊', choices: ['rock', 'paper', 'scissors'], mode: 'choice', blurb: 'Classic. Rock beats scissors.' },
@@ -21,12 +23,21 @@ export const gameCatalog = [
   { type: 'memory', title: 'Memory Pair Duel', emoji: '🧠', choices: ['heart', 'ring', 'coffee', 'star'], mode: 'choice', blurb: 'Find the secret pair.' },
   { type: 'ludo', title: 'Ludo Race', emoji: '🏁', choices: ['roll'], mode: 'ludo', blurb: 'Race to square 20. Take turns.' },
   { type: 'pallanguzhi', title: 'Pallanguzhi', emoji: '🐚', choices: [], mode: 'pallanguzhi', blurb: 'The old shell game. Drop shells, win shells.' },
-  { type: 'chess', title: 'Chess', emoji: '♟️', choices: [], mode: 'chess', blurb: 'Take your time. Play a move whenever you are free.' }
+  { type: 'chess', title: 'Chess', emoji: '♟️', choices: [], mode: 'chess', blurb: 'Take your time. Play a move whenever you are free.' },
+  { type: 'pool', title: 'Pool', emoji: '🎱', choices: [], mode: 'table', blurb: 'Pocket your 4 balls, then the black one.' },
+  { type: 'minigolf', title: 'Mini Golf', emoji: '⛳', choices: [], mode: 'table', blurb: '3 holes. Fewer hits wins.' },
+  { type: 'penalty', title: 'Penalty Kicks', emoji: '⚽', choices: [], mode: 'penalty', blurb: 'Pick 5 kicks and 5 saves. Then watch.' },
+  ...LIVE_GAMES.map((g) => ({ type: g.type, title: g.title, emoji: g.emoji, kind: g.kind, choices: [], mode: 'live', blurb: 'Live: both of you play at the same time.' }))
 ];
 
 // Games allowed when fighting a proposal. Quick Tap is excluded: whoever starts it can tap first and always win.
-// Pallanguzhi and Chess are excluded because one game takes long.
-export const PROPOSAL_GAMES = gameCatalog.filter((g) => !['quicktap', 'pallanguzhi', 'chess'].includes(g.type)).map((g) => g.type);
+// Games that take long are excluded too. Penalty Kicks stays out until Imman wants it in fights.
+export const PROPOSAL_GAMES = gameCatalog.filter((g) => g.mode !== 'live' && !['quicktap', 'pallanguzhi', 'chess', 'pool', 'minigolf', 'penalty'].includes(g.type)).map((g) => g.type);
+
+export const isLiveGame = (type) => gameCatalog.some((g) => g.type === type && g.mode === 'live');
+const LIVE_INVITE_MS = 3 * 3600000;
+// A live invite that nobody came to for three hours is over.
+export const inviteExpired = (game) => Boolean(game && !game.finished && game.startedAt && Date.now() - game.startedAt > LIVE_INVITE_MS);
 
 export function getGameMeta(type) {
   return gameCatalog.find((item) => item.type === type) || gameCatalog[0];
@@ -40,7 +51,8 @@ export function createGame(gameType, startedBy) {
     type: meta.type,
     title: meta.title,
     startedBy,
-    moves: {},
+    // Live games have no moves here, only the end result. The one who invites is ready from the start.
+    moves: meta.mode === 'live' ? { [startedBy]: 'ready' } : {},
     revealed: {},
     board: Array(9).fill(null),
     turn: startedBy,
@@ -53,13 +65,16 @@ export function createGame(gameType, startedBy) {
     positions: meta.type === 'ludo' ? { partnerA: 0, partnerB: 0 } : null,
     lastRoll: meta.type === 'ludo' ? {} : null,
     ...(meta.type === 'pallanguzhi' ? { ...newBoard(), lastPit: null } : {}),
+    ...(meta.mode === 'live' ? { startedAt: Date.now() } : {}),
     // White is whoever starts.
-    ...(meta.type === 'chess' ? { chess: START, white: startedBy, lastMove: null, endedBy: null } : {})
+    ...(meta.type === 'chess' ? { chess: START, white: startedBy, lastMove: null, endedBy: null } : {}),
+    // Side 0 of the table is the first player, who also starts.
+    ...(TABLES[meta.type] ? { table: TABLES[meta.type].create(0), before: null, shot: null } : {})
   };
 }
 
 export function canPlayGame(game, me) {
-  if (!game || game.finished) return false;
+  if (!game || game.finished || inviteExpired(game)) return false;
   if (TURN_GAMES.includes(game.type)) return game.turn === me;
   return !game.moves?.[me];
 }
@@ -72,7 +87,10 @@ export function applyGameMove(game, actor, move, players) {
   if (game.type === 'ludo') return applyLudoMove(game, actor, first, second);
   if (game.type === 'pallanguzhi') return applySozhi(game, actor, move, first, second);
   if (game.type === 'chess') return applyChess(game, actor, move, first, second);
+  if (isLiveGame(game.type)) return applyLiveResult(game, actor, move, players);
+  if (TABLES[game.type]) return applyShot(game, actor, move, players);
   if (game.moves?.[actor]) return game;
+  if (game.type === 'penalty' && !PENALTY_MOVE.test(move)) return game;
 
   const value = resolveMoveValue(game, move);
   const moves = { ...game.moves, [actor]: move };
@@ -94,6 +112,28 @@ function applySozhi(game, actor, move, first, second) {
   const { pits, won, over } = settle(sow(game, pit), 1 - side);
   const winner = over && won[0] !== won[1] ? (won[0] > won[1] ? first : second) : null;
   return { ...game, pits, won, lastPit: pit, turn: side ? first : second, winner, finished: over, draw: over && !winner, finishedAt: over ? Date.now() : null };
+}
+
+// The result of a live game, as JSON: {"s": [5, 3], "w": 0}. Only the phone that ran the game (the first player's) reports it.
+function applyLiveResult(game, actor, move, players) {
+  let end = null;
+  try { end = JSON.parse(move); } catch { return game; }
+  if (actor !== players[0] || ![0, 1, 'draw'].includes(end?.w) || !Array.isArray(end.s)) return game;
+  return { ...game, score: [Number(end.s[0]) || 0, Number(end.s[1]) || 0], winner: end.w === 'draw' ? null : players[end.w], draw: end.w === 'draw', finished: true, finishedAt: Date.now() };
+}
+
+// A move is the speed of the ball, as JSON: {"vx": 10, "vy": -300}.
+function applyShot(game, actor, move, players) {
+  const side = players.indexOf(actor);
+  const table = game.turn === actor ? playShot(game.type, game.table, side, move) : null;
+  if (!table) return game;
+  const { vx, vy } = JSON.parse(move);
+  const over = table.winner !== null;
+  const draw = table.winner === 'draw';
+  return {
+    ...game, table, before: game.table, shot: { side, vx, vy, n: (game.shot?.n || 0) + 1 },
+    turn: players[table.turn], winner: over && !draw ? players[table.winner] : null, finished: over, draw, finishedAt: over ? Date.now() : null
+  };
 }
 
 // A move is 'from-to' (squares 0 to 63), or 'giveup' on your own turn.
@@ -160,6 +200,11 @@ function getWinner(game, a, b, first, second) {
     const dbb = Math.abs(game.targetNumber - b);
     if (da === dbb) return null;
     return da < dbb ? first : second;
+  }
+  if (game.type === 'penalty') {
+    const ga = penaltyGoals(a, b);
+    const gb = penaltyGoals(b, a);
+    return ga === gb ? null : ga > gb ? first : second;
   }
   if (a === b) return null;
   return a > b ? first : second;

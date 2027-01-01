@@ -1,4 +1,4 @@
-import { box, bump, circle, COLORS, dist, H, halves, INK, line, pullShot, roll, stick, still, turnLines, W } from '../core.js';
+import { box, bump, canRead, circle, COLORS, dist, H, halves, INK, line, pullShot, roll, stick, still, turnLines, W } from '../core.js';
 
 export const TABLE = { l: 34, r: W - 34, t: 74, b: H - 74 };
 const BR = 10.5;
@@ -62,8 +62,11 @@ export default {
     const shot = p.cancel ? null : pullShot(s.aim, MAX_PULL, 950);
     s.aim = null;
     if (!shot || s.rolling) return;
-    s.balls[0].vx = shot.vx;
-    s.balls[0].vy = shot.vy;
+    this.shoot(s, shot.vx, shot.vy);
+  },
+  shoot(s, vx, vy) {
+    s.balls[0].vx = vx;
+    s.balls[0].vy = vy;
     s.rolling = true;
     s.note = '';
   },
@@ -105,7 +108,7 @@ export default {
     turnLines(ctx, [0, 1].map((side) => {
       const n = left(s, side);
       const todo = n ? `${n} left` : 'now the black';
-      if (s.turn !== side || s.winner !== null) return `${names[side]}: ${todo}`;
+      if (s.turn !== side || s.winner !== null || !canRead(ctx, side)) return `${names[side]}: ${todo}`;
       return s.note && !s.rolling ? `${s.note} (${todo})` : `Your turn: ${todo}`;
     }), s.turn, 26);
   }

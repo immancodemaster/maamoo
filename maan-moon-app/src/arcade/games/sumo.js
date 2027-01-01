@@ -1,4 +1,4 @@
-import { addPoint, bigScore, box, bump, circle, COLORS, face, H, halves, INK, line, W, waiting } from '../core.js';
+import { addPoint, bigScore, box, bump, circle, COLORS, face, H, halves, INK, line, upFor, W, waiting } from '../core.js';
 
 const C = { x: W / 2, y: H / 2 };
 const TARGET = 3;
@@ -59,7 +59,7 @@ export default {
       circle(ctx, 14, -m.r + 3, 10, '#ffdcc2');
       circle(ctx, 14, m.r - 3, 10, '#ffdcc2');
       ctx.restore();
-      const up = side ? -1 : 1;
+      const up = upFor(ctx, side);
       circle(ctx, m.x, m.y - up * (m.r + 1), 9, INK); // top knot
       circle(ctx, m.x, m.y, m.r, '#ffdcc2');
       ctx.save();

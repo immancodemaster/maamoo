@@ -4,8 +4,10 @@ import '@fontsource/lilita-one/latin-400.css';
 import './zone.css';
 import { holdAwake } from '../lib/keepAwake.js';
 import { canPlayGame } from '../lib/games.js';
+import { Finder, useFinder } from './Finder.jsx';
+import Preview from './Preview.jsx';
+import TwoPhones from './TwoPhones.jsx';
 import { nameOf } from '../lib/couple.js';
-import TwoPhoneGames from '../screens/Games.jsx';
 import { buzz, DeerMoon, useMaamoo } from '../ui/kit.jsx';
 import { clamp, DT, H, W } from './core.js';
 import { ARCADE } from './index.js';
@@ -18,14 +20,22 @@ function readTally(id) {
 
 // The Games tab: its own full-screen cartoon world. It opens with the moon growing over the screen.
 export default function GameZone({ onExit }) {
-  const { couple, me, partner } = useMaamoo();
+  const { couple, me, partner, intent } = useMaamoo();
+  const [openId, setOpenId] = useState(intent); // a case can send you straight to its game
   const [leaving, setLeaving] = useState(false);
   const waitingForMe = [...couple.proposals, ...couple.gameSessions].filter((x) => canPlayGame(x.game, me)).length;
-  const [side, setSide] = useState(waitingForMe ? 'two' : 'one');
+  const [side, setSide] = useState(waitingForMe || intent ? 'two' : 'one');
   const [picked, setPicked] = useState(null);
   const [playing, setPlaying] = useState(null);
   const [tally, setTally] = useState(() => readTally(couple.id));
   const names = [nameOf(couple, me), nameOf(couple, partner)];
+  const finder = useFinder();
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setFresh(false), 2000);
+    return () => window.clearTimeout(t);
+  }, []);
+  const shown = ARCADE.filter(finder.fits);
 
   const leave = () => {
     if (leaving) return;
@@ -44,7 +54,7 @@ export default function GameZone({ onExit }) {
 
   if (playing) return <div className="zone"><Stage key={playing.id} game={playing} names={names} onWon={won} onExit={() => setPlaying(null)} /></div>;
   return (
-    <div className={`zone ${leaving ? 'zone-out' : 'zone-in'}`}>
+    <div className={`zone ${leaving ? 'zone-out' : 'zone-in'} ${fresh ? 'zone-fresh' : ''}`}>
       <div className="zone-splash" aria-hidden="true"><DeerMoon size={150} /><b>Game Zone</b></div>
       <div className="zone-scroll">
         <header className="zone-head">
@@ -59,16 +69,17 @@ export default function GameZone({ onExit }) {
           <>
             <p className="zone-note">Sit face to face and share this phone. Bottom side: {names[0]}. Top side: {names[1]}.</p>
             <div className="zone-score"><span>{names[0]}</span><b>{tally[0]} : {tally[1]}</b><span>{names[1]}</span></div>
+            <Finder finder={finder} count={shown.length} />
             <div className="zone-grid">
-              {ARCADE.map((g, i) => (
-                <button key={g.id} type="button" className="zone-tile" style={{ '--tile': TILE_COLORS[i % TILE_COLORS.length], '--i': i }} onClick={() => { buzz(); setPicked(g); }}>
+              {shown.map((g, i) => (
+                <button key={g.id} type="button" className="zone-tile" style={{ '--tile': TILE_COLORS[i % TILE_COLORS.length], '--i': Math.min(i, 8) }} onClick={() => { buzz(); setPicked(g); }}>
                   <Preview game={g} names={names} />
                   <strong>{g.title}</strong>
                 </button>
               ))}
             </div>
           </>
-        ) : <div className="zone-two"><p className="zone-note">Each of you plays on your own phone, from anywhere.</p><TwoPhoneGames /></div>}
+        ) : <TwoPhones openId={openId} setOpenId={setOpenId} />}
       </div>
       {picked ? (
         <div className="zone-pop" onClick={(e) => { if (e.target === e.currentTarget) setPicked(null); }} data-back>
@@ -82,43 +93,6 @@ export default function GameZone({ onExit }) {
       ) : null}
     </div>
   );
-}
-
-// What each tile shows: the height to look at, and how to pose the game for the picture.
-const POSES = {
-  pingpong: { y: 515, set: (s) => { s.ball.x = 245; s.ball.y = 475; s.x[0] = 200; } },
-  hockey: { y: 520, set: (s) => { s.puck.x = 235; s.puck.y = 470; s.mallets[0].x = 180; s.mallets[0].y = 535; } },
-  pool: { y: 215, set: (s) => { s.balls[0].y = 300; } },
-  penalty: { y: 150, set: (s) => { s.ball.x = 255; s.ball.y = 190; s.keeper = 160; } },
-  sumo: { set: (s) => { s.men[0].y = 358; s.men[1].y = 288; s.hold = [1, 2]; } },
-  spinner: { set: (s) => { Object.assign(s.tops[0], { x: 150, y: 345 }); Object.assign(s.tops[1], { x: 200, y: 300 }); } },
-  snakes: { set: (s) => {
-    s.snakes[0].body = [[7, 17], [6, 17], [5, 17], [5, 18], [4, 18], [3, 18]].map(([x, y]) => ({ x, y }));
-    s.snakes[0].dir = { x: 1, y: 0 };
-    s.snakes[1].body = [[11, 14], [12, 14], [13, 14], [13, 13], [14, 13]].map(([x, y]) => ({ x, y }));
-    s.snakes[1].dir = { x: -1, y: 0 };
-    s.food = [{ x: 9, y: 17 }];
-  } },
-  racing: { y: 420, set: (s) => { s.cars[1].d = 40; } },
-  swords: { set: (s) => { s.men[0].x = 205; s.men[1].x = 160; } },
-  minigolf: { y: 170, set: (s) => { Object.assign(s.balls[0], { x: 245, y: 225 }); Object.assign(s.balls[1], { x: 110, y: 200 }); } },
-  chess: { y: 440 },
-  tictactoe: { set: (s) => { s.board = ['X', null, 'O', 'O', 'X', null, null, 'O', 'X']; } }
-};
-
-// The tile picture is the game itself.
-function Preview({ game, names }) {
-  const ref = useRef(null);
-  const label = names.join('|');
-  useEffect(() => {
-    const ctx = ref.current.getContext('2d');
-    const s = game.create(0);
-    const { y = H / 2, set } = POSES[game.id] || {};
-    set?.(s);
-    ctx.setTransform(300 / W, 0, 0, 300 / W, 0, -y * 300 / W + 100);
-    game.draw(ctx, s, label.split('|'));
-  }, [game, label]);
-  return <canvas ref={ref} width="300" height="200" aria-hidden="true" />;
 }
 
 function Stage({ game, names, onWon, onExit }) {
@@ -152,6 +126,7 @@ function Stage({ game, names, onWon, onExit }) {
     state.current = game.create(starter.current);
     const ctx = canvas.current.getContext('2d');
     const fit = () => {
+      if (!wrap.current) return;
       const { clientWidth: w, clientHeight: h } = wrap.current;
       const scale = Math.min(w / W, h / H);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -201,7 +176,8 @@ function Stage({ game, names, onWon, onExit }) {
   };
   const down = (e) => {
     if (!running.current) return;
-    const p = point(e);
+    // At a shared board whoever's turn it is may touch anywhere.
+    const p = point(e, game.shared ? state.current.turn : undefined);
     fingers.current.set(e.pointerId, p.side);
     e.currentTarget.setPointerCapture?.(e.pointerId);
     game.down?.(state.current, p);

@@ -106,10 +106,11 @@ export function stick(ctx, x1, y1, x2, y2, color, width) {
 // A small cartoon face. look is a direction (length up to 1), up is 1 or -1: which player sees it the right way round.
 export function face(ctx, x, y, size, { look = { x: 0, y: 0 }, up = 1, mood = 'happy' } = {}) {
   ctx.save();
+  const way = typeof ctx.viewer === 'number' ? (ctx.viewer === (ctx.seat === 1 ? 1 : 0) ? 1 : -1) : up;
   ctx.translate(x, y);
-  ctx.scale(up, up);
-  const lx = look.x * up;
-  const ly = look.y * up;
+  ctx.scale(way, way);
+  const lx = look.x * way;
+  const ly = look.y * way;
   [-1, 1].forEach((i) => {
     ctx.beginPath();
     ctx.ellipse(i * size * 0.36, -size * 0.15, size * 0.27, size * 0.33, 0, 0, Math.PI * 2);
@@ -133,11 +134,15 @@ export function face(ctx, x, y, size, { look = { x: 0, y: 0 }, up = 1, mood = 'h
   ctx.stroke();
   ctx.restore();
 }
+// On two phones one person looks at the whole table: ctx.viewer is their side. On one phone it is not set.
+export const canRead = (ctx, side) => typeof ctx.viewer !== 'number' || ctx.viewer === side;
+// 1 when things of this side stand upright on the field, -1 when they stand on their head.
+export const upFor = (ctx, side) => ((typeof ctx.viewer === 'number' ? ctx.viewer : side) ? -1 : 1);
 // Text that the given player can read from their end of the phone. Big text gets a fat outline.
 export function textFor(ctx, side, str, x, y, size, color) {
   ctx.save();
   ctx.translate(x, y);
-  if (side === 1) ctx.rotate(Math.PI);
+  if ((typeof ctx.viewer === 'number' ? ctx.viewer : side) === 1) ctx.rotate(Math.PI);
   ctx.font = `400 ${size}px 'Lilita One', 'Manrope Variable', system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

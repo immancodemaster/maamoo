@@ -1,0 +1,13 @@
+{
+  // Cloudflare Worker for live games on two phones. It only passes messages between the two people of one room.
+  // Deploy from the PC: cd play-worker, then npx wrangler deploy (same Cloudflare account as ai-worker).
+  "name": "maamoo-play",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "vars": { "FIREBASE_PROJECT_ID": "maamoo-ad539", "FIRESTORE_URL": "https://firestore.googleapis.com" },
+  "durable_objects": { "bindings": [{ "name": "MATCH", "class_name": "Match" }] },
+  // SQLite-backed objects are the kind that the free plan has. Nothing is stored in them.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Match"] }],
+  "observability": { "enabled": false }
+}

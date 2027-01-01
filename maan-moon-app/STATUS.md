@@ -29,7 +29,7 @@ _Living tracker. Update the date, the board and the changelog every work session
 | Push notifications | 🧪 Code merged (Android app only); needs the Cloud Function deployed from Imman's PC |
 | Safety: block, report, both-say-yes bond card, 7-day hold after Unpair, last seen off, app lock | ✅ On `feat/safety`, tested on emulators |
 | Namma neram, Namma veedu, Maasa recap, Pallanguzhi, Gang room, try before login | ✅ On `feat/safety`, tested on emulators |
-| Game Zone: cartoon Games tab, 12 games for two people on one phone, chess on two phones | 🧪 On `feat/two-player-games`, tested in a browser, not live, untested on a real phone. No rules change |
+| Game Zone: cartoon Games tab, 109 games on one phone, all of them live on two phones, old games in cartoon scenes | 🧪 On `feat/two-player-games`, tested with two accounts in a browser, not live, untested on real phones. No rules change. Live games need `play-worker` deployed |
 | Google login | ✅ On in Firebase 2026-12-31 (web popup, Android account picker); a Play Store build needs the Play signing key's SHA-1 added too |
 
 ## Feature check (2026-12-09)
@@ -109,6 +109,13 @@ Fixed today:
 - 🟡 Keystore loss = painful. Back it up the day you create it.
 
 ## Changelog
+
+### 2027-01-01 — All the games, and live play on two phones (same branch)
+- 109 games in `src/arcade/` (`list.js` is the list; the new ones are in `more/`, built with the helpers in `kit.js`). The names come from public lists of the Play Store app; the rules, code and art are our own. Search and kinds: `Finder.jsx`.
+- Every game also plays live on two phones: `play-worker/` (Cloudflare Durable Object) only passes messages between the two members of a room and stores nothing. `netplay.js`: one phone runs the game, the other guesses ahead and is corrected. `LiveStage.jsx` is the screen.
+- Live games need both people there at the same time. Pool, Mini Golf, Penalty Kicks, Chess, Tic Tac Toe, Stone Paper Scissors and the old short games can also be played at different times.
+- An invite to a live game ends after 3 hours. privacy.html names Cloudflare for live games.
+- Deploy order: `play-worker` first, then the web. Not tried yet: real phones, a real mobile network, the Worker on Cloudflare.
 
 ### 2027-01-01 — Game Zone (branch `feat/two-player-games`, from `rebuild` a898222)
 - The Games tab is now a full-screen cartoon world (`src/arcade/GameZone.jsx`, `zone.css`), without the bottom menu. Exit or the phone's back button leaves it.

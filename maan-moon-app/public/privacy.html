@@ -44,7 +44,7 @@
 <p>When you tap an AI button (Naatamai judge, AI pick-up line, AI punishment suggestion), the related text (for example, the panchayat chat, or the topics on your partner's "Not for me" list for a punishment suggestion) is sent to Cloudflare Workers AI, where an open AI model writes the reply. Your own words are sent only when you tap one of these buttons. If you pick a chat style other than Tanglish, the app also sends our ready-made daily question and date cards to Cloudflare to rewrite them in that style; those requests contain nothing you wrote. Your login token goes along so we can check that you are signed in. We do not store this text on Cloudflare, and Cloudflare says it does not use it to train AI models. See <a href="https://developers.cloudflare.com/workers-ai/platform/privacy/">how Workers AI handles data</a>.</p>
 
 <h2>4. Service providers</h2>
-<p>We use Google Firebase (Authentication, Cloud Firestore, Cloud Storage, Hosting) to run the app, and Cloudflare for the AI features. Your data is stored on Google Cloud servers and encrypted in transit.</p>
+<p>We use Google Firebase (Authentication, Cloud Firestore, Cloud Storage, Hosting) to run the app, and Cloudflare for the AI features and for live games. Your data is stored on Google Cloud servers and encrypted in transit.</p>
 <p>Movie Night can play YouTube videos using YouTube API Services. When you open one, YouTube receives data directly from your device under the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
 
 <h2>5. Keeping and deleting your data</h2>

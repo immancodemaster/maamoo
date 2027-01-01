@@ -25,8 +25,8 @@ export default [
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.node } }
   },
   {
-    files: ['ai-worker/**/*.js'],
-    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.worker } }
+    files: ['ai-worker/**/*.js', 'play-worker/**/*.js'],
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.worker, WebSocketPair: 'readonly' } }
   },
   {
     files: ['public/sw.js'],

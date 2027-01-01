@@ -1,4 +1,4 @@
-import { box, circle, clamp, COLORS, dist, face, H, halves, INK, line, pullShot, roll, stick, still, turnLines, W } from '../core.js';
+import { box, canRead, circle, clamp, COLORS, dist, face, H, halves, INK, line, pullShot, roll, stick, still, turnLines, W } from '../core.js';
 
 export const FIELD = { l: 24, r: W - 24, t: 56, b: H - 56 };
 // Walls are [x, y, width, height].
@@ -43,9 +43,12 @@ export default {
     const shot = p.cancel ? null : pullShot(s.aim, MAX_PULL, 640);
     s.aim = null;
     if (!shot || s.rolling) return;
+    this.shoot(s, shot.vx, shot.vy);
+  },
+  shoot(s, vx, vy) {
     const b = s.balls[s.turn];
-    b.vx = shot.vx;
-    b.vy = shot.vy;
+    b.vx = vx;
+    b.vy = vy;
     b.strokes += 1;
     s.score[s.turn] += 1;
     s.rolling = true;
@@ -112,7 +115,7 @@ export default {
         line(ctx, b.x + ux * 14, b.y + uy * 14, b.x + ux * (30 + 110 * shot.power), b.y + uy * (30 + 110 * shot.power), '#fff', 4, [2, 9]);
       }
     } else if (!s.rolling && !b.done) circle(ctx, b.x, b.y, BR + 6, null, COLORS[s.turn], 3);
-    const text = (side) => `Hole ${s.hole + 1} of ${HOLES.length} · ${s.turn === side && !s.wait ? 'Your hit' : names[side]} · hits: ${s.score[side]}`;
+    const text = (side) => `Hole ${s.hole + 1} of ${HOLES.length} · ${s.turn === side && !s.wait && canRead(ctx, side) ? 'Your hit' : names[side]} · hits: ${s.score[side]}`;
     turnLines(ctx, [text(0), text(1)], s.wait ? null : s.turn, 21);
   }
 };

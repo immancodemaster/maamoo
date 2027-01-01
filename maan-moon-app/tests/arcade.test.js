@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE } from '../src/arcade/index.js';
+import { local } from '../src/arcade/kit.js';
 import { DT, H, W } from '../src/arcade/core.js';
 import { decided } from '../src/arcade/games/penalty.js';
 import minigolf, { FIELD, HOLES } from '../src/arcade/games/minigolf.js';
@@ -8,47 +9,72 @@ import racing, { risk, TRACK } from '../src/arcade/games/racing.js';
 import snakes from '../src/arcade/games/snakes.js';
 import swords from '../src/arcade/games/swords.js';
 import { allMoves, chessEnd, chessMove, START } from '../src/lib/chess.js';
+import { barrierSteps, checkerMoves, flips, sowMancala } from '../src/arcade/more/boards.js';
+import { bgMoves, bgXY, canMake, ludoCell, yazyValue } from '../src/arcade/more/dice.js';
+import { fairMaze, JAMS, rollTo } from '../src/arcade/more/puzzles.js';
 import { applyGameMove, createGame, PROPOSAL_GAMES } from '../src/lib/games.js';
 
 const game = (id) => ARCADE.find((g) => g.id === id);
 const run = (g, s, seconds) => { for (let i = 0; i < seconds / DT && s.winner === null; i += 1) g.step(s, DT); return s; };
 const numbersOk = (v) => (typeof v === 'number' ? Number.isFinite(v) : v && typeof v === 'object' ? Object.values(v).every(numbersOk) : true);
+const plain = (v) => v === null || ['number', 'string', 'boolean'].includes(typeof v) || (typeof v === 'object' && [Object.prototype, Array.prototype].includes(Object.getPrototypeOf(v)) && Object.values(v).every(plain));
 // Swallows every canvas call, so draw() runs for real without a screen.
 const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
 globalThis.Path2D ||= class {};
 
+// Random taps hardly ever find a legal move in these two, so pick one of the legal ones.
+const smart = (id, s) => {
+  if (id === 'checkers') {
+    const m = s.sel === null ? checkerMoves(s) : checkerMoves(s).filter((k) => k.from === s.sel);
+    const i = s.sel === null ? m[Math.floor(Math.random() * m.length)]?.from : m[Math.floor(Math.random() * m.length)]?.to;
+    return i === undefined ? null : { x: 12 + (i % 8 + 0.5) * 42, y: 152 + (Math.floor(i / 8) + 0.5) * 42 };
+  }
+  if (id === 'backgammon' && s.dice.length) {
+    const m = s.sel === null ? bgMoves(s) : bgMoves(s).filter((k) => k.from === s.sel);
+    const one = m[Math.floor(Math.random() * m.length)];
+    const to = one && (s.sel === null ? one.from : one.to);
+    return to === undefined ? null : to === 'off' ? { x: 180, y: 520 } : to === 24 ? { x: 180, y: 320 } : { x: bgXY(to).x, y: bgXY(to).top ? 200 : 440 };
+  }
+  if (id === 'sudoku') {
+    if (s.sel < 0) { const i = s.open[0]; return local({ side: s.turn, x: 13.5 + (i % 9 + 0.5) * 37, y: 101.5 + (Math.floor(i / 9) + 0.5) * 37 }); }
+    return local({ side: s.turn, x: 31.5 + Math.floor(Math.random() * 9) * 37.2, y: 488 });
+  }
+  return null;
+};
+
 describe('same-phone games', () => {
   // Two random players poke at every game. It must stay sane, draw, and reach an end.
   it.each(ARCADE.map((g) => [g.id, g]))('%s: random play ends with a winner', (id, g) => {
-    const ends = new Set();
-    for (let match = 0; match < 4; match += 1) {
-      const s = g.create(match % 2);
+    for (let match = 0; match < 2; match += 1) {
+      const s = g.create(match);
       const held = [null, null];
-      for (let i = 0; i < 900 / DT && s.winner === null; i += 1) {
-        [0, 1].forEach((side) => {
-          if (Math.random() > 0.06) return;
-          const at = { id: side + 1, side, x: Math.random() * W, y: (side ? 0 : H / 2) + Math.random() * H / 2 };
-          if (id === 'chess' || id === 'tictactoe') { g.down(s, { ...at, y: Math.random() * H }); return; }
+      const board = g.shared || id === 'chess' || id === 'tictactoe';
+      for (let i = 0; i < 1500 / DT && s.winner === null; i += 1) {
+        (board ? [s.turn] : [0, 1]).forEach((side) => {
+          if (Math.random() > (board ? 0.3 : 0.06)) return;
+          const good = smart(id, s);
+          if (good) { g.down(s, { id: 1, side, ...good }); return; }
+          const at = { id: side + 1, side, x: Math.random() * W, y: board ? Math.random() * H : (side ? 0 : H / 2) + Math.random() * H / 2 };
           if (!held[side]) { held[side] = at; g.down?.(s, at); } else if (Math.random() < 0.5) g.move?.(s, at);
           else { held[side] = null; g.up?.(s, at); }
         });
         g.step(s, DT);
         if (i % 2000 === 0) { expect(numbersOk(s)).toBe(true); g.draw(ctx, s, ['A', 'B']); }
+        if (i % 20000 === 0) expect(plain(s)).toBe(true); // can travel to the other phone
         if (id === 'chess' && i > 40000) break; // random chess can go on for long
       }
       g.draw(ctx, s, ['A', 'B']);
       expect(numbersOk(s)).toBe(true);
       if (id !== 'chess') expect([0, 1, 'draw']).toContain(s.winner);
-      ends.add(s.winner);
     }
   }, 60000);
 
   it('ping pong: the ball comes back off the bat and a miss is a point for the other side', () => {
     const g = game('pingpong');
     const s = g.create(0);
-    while (s.ball.vy > 0) { s.x[0] = s.ball.x; g.step(s, DT); if (s.score[1]) break; }
+    while (s.ball.vy > 0) { s.x[0] = s.tx[0] = s.ball.x; g.step(s, DT); if (s.score[1]) break; }
     expect(s.score).toEqual([0, 0]);
-    s.x[1] = s.ball.x > W / 2 ? 50 : W - 50;
+    s.x[1] = s.tx[1] = s.ball.x > W / 2 ? 50 : W - 50;
     s.ball.vx = 0;
     run(g, s, 0.1);
     while (!s.score[0]) g.step(s, DT);
@@ -178,5 +204,65 @@ describe('chess', () => {
     expect(applyGameMove(createGame('chess', 'partnerB'), 'partnerB', 'giveup', players).winner).toBe('partnerA');
     expect(JSON.stringify(createGame('chess', 'partnerB'))).not.toMatch(/\[\[/);
     expect(PROPOSAL_GAMES).not.toContain('chess');
+  });
+
+  const play = (id, taps) => { const g = game(id); const s = g.create(0); taps.forEach(([x, y]) => { g.down(s, { id: 1, side: s.turn, x, y }); run(g, s, 0); }); return { g, s }; };
+  it('4 in a row, 5 in a row: a full line wins, a shorter one does not', () => {
+    const col = (c) => [12 + (c + 0.5) * 48, 300];
+    expect(play('fourrow', [0, 1, 0, 1, 0, 1].map(col)).s.end).toBeUndefined();
+    expect(play('fourrow', [0, 1, 0, 1, 0, 1, 0].map(col)).s.end.who).toBe(0);
+    const spot = (c, r) => [9.5 + (c + 0.5) * 31, 149.5 + (r + 0.5) * 31];
+    const moves = [0, 1, 2, 3, 4].flatMap((k) => [spot(k, k), spot(k, 9)]);
+    expect(play('fiverow', moves.slice(0, 8)).s.end).toBeUndefined();
+    expect(play('fiverow', moves.slice(0, 9)).s.end.who).toBe(0);
+  });
+  it('reversi, mancala, checkers, barrier: the rules', () => {
+    const b = game('reversi').create(0).board;
+    expect(b.map((_, i) => i).filter((i) => flips(b, i, 0).length)).toHaveLength(4);
+    expect(sowMancala([4, 4, 4, 4, 4, 4, 0, 4, 4, 4, 4, 4, 4, 0], 2, 0)).toEqual({ pits: [4, 4, 0, 5, 5, 5, 1, 4, 4, 4, 4, 4, 4, 0], again: true });
+    // last seed in my own empty bowl takes the seeds across
+    expect(sowMancala([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0], 0, 0).pits[6]).toBe(6);
+    const c = game('checkers').create(0);
+    expect(checkerMoves(c)).toHaveLength(7);
+    c.board = Array(64).fill(null);
+    c.board[44] = 0; c.board[35] = 1; c.board[40] = 0;
+    expect(checkerMoves(c)).toEqual([{ from: 44, to: 26, take: 35 }]); // taking is a must
+    const w = game('barrier').create(0);
+    expect(barrierSteps(w).sort((x, y) => x - y)).toEqual([38, 44, 46]);
+    w.walls = [{ d: 'h', i: 37, side: 1 }];
+    expect(barrierSteps(w)).not.toContain(38);
+  });
+  it('dice games: Yazy lines, Shut the Box, Ludo and Backgammon', () => {
+    expect([yazyValue('full', [2, 2, 3, 3, 3]), yazyValue('full', [2, 2, 2, 2, 3]), yazyValue('low', [1, 2, 3, 4, 6]), yazyValue('high', [1, 2, 3, 4, 6]), yazyValue('high', [2, 3, 4, 5, 6]), yazyValue('yazy', [4, 4, 4, 4, 4]), yazyValue('3', [3, 3, 1, 1, 3])]).toEqual([25, 0, 30, 0, 40, 50, 9]);
+    expect([canMake([1, 2, 9], 3), canMake([4, 9], 5), canMake([2, 3, 4], 9)]).toEqual([true, false, true]);
+    const road = (side) => Array.from({ length: 57 }, (_, k) => ludoCell(side, k, 0));
+    [0, 1].forEach((side) => road(side).slice(1).forEach(([x, y], k) => { const [a, b] = road(side)[k]; expect(Math.max(Math.abs(x - a), Math.abs(y - b))).toBe(1); }));
+    expect(road(0).at(-1)).toEqual([7, 8]);
+    const s = game('backgammon').create(0);
+    s.dice = [6, 5];
+    expect(bgMoves(s).some((m) => m.from === 23 && m.to === 18)).toBe(false); // five blue pieces stand there
+    expect(bgMoves(s).some((m) => m.from === 12 && m.to === 7)).toBe(true);
+  });
+  it('puzzles can always be solved', () => {
+    for (let n = 0; n < 8; n += 1) { const q = game('mazepaint').create(0).p[0]; expect(fairMaze(q.walls, q.at)).toBe(true); }
+    expect(rollTo([3], 0, 0)).toEqual([0, 1, 2]);
+    JAMS.forEach((jam) => {
+      const cars = jam.split(' ').map((k) => ({ h: k[0] === 'h', f: +k[1], n: +k[3] }));
+      const first = jam.split(' ').map((k) => +k[2]);
+      const seen = new Set([first.join('')]);
+      const todo = [first];
+      let out = false;
+      while (todo.length && !out) {
+        const p = todo.shift();
+        const taken = new Set(cars.flatMap((c, i) => Array.from({ length: c.n }, (_, j) => (c.h ? c.f * 6 + p[i] + j : (p[i] + j) * 6 + c.f))));
+        cars.forEach((c, i) => [-1, 1].forEach((d) => {
+          const e = d > 0 ? p[i] + c.n : p[i] - 1;
+          if (e < 0 || e > 5 || taken.has(c.h ? c.f * 6 + e : e * 6 + c.f)) return;
+          const q = [...p]; q[i] += d;
+          if (!seen.has(q.join(''))) { seen.add(q.join('')); todo.push(q); if (q[0] === 4) out = true; }
+        }));
+      }
+      expect(out).toBe(true);
+    });
   });
 });
