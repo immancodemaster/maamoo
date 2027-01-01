@@ -152,7 +152,10 @@ describe('app lock', () => {
     expect(await lock.tryPin('4826', Date.now() + 31000)).toBe(true);
     const { quietIf } = await import('../src/lib/quiet.js');
     expect(quietIf({ id: 1, title: 'Movie', body: 'Our film' })).toEqual({ id: 1, title: 'maamOo', body: 'New message' });
+    lock.setPhoneLock(); // the phone's own lock: no PIN is kept and none opens it
+    expect([lock.lockKind(), lock.hasLock(), await lock.tryPin('4826'), [...box.values()].join()]).toEqual(['phone', true, false, '{"phone":true}']);
     lock.clearLock();
+    expect(lock.lockKind()).toBe(null);
     expect(quietIf({ body: 'x' }).body).toBe('x');
     vi.unstubAllGlobals();
   });
